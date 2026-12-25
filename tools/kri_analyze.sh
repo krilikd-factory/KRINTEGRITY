@@ -5,13 +5,14 @@
 # Запуск: su -c 'sh /sdcard/Download/kri_analyze.sh'
 # KA_ROOT и KA_OUT нужны только для проверки на компьютере.
 set -u
-VER=1
+VER=2
 R="${KA_ROOT:-}"
 ADB=$R/data/adb
 M=$ADB/modules
 TS=$ADB/tricky_store
 SPD=$ADB/specter
-KZD=$ADB/krizygisk
+KZD=$R/data/system_de/kzd          # рабочий каталог KriZygisk
+BR=$ADB/brene/config.sh
 OUTDIR="${KA_OUT:-/sdcard/Download}"
 OUT=$OUTDIR/kri_analyze_$(date +%Y%m%d_%H%M%S).txt
 NL='
@@ -90,14 +91,15 @@ done
 H "3. Модули"
 zy=''; ks=''
 for d in "$M"/*; do
-  [ -f "$d/module.prop" ] || continue
   m=${d##*/}
+  [ -d "$d" ] || continue
+  if [ ! -f "$d/module.prop" ]; then printf '  %-24s %-9s %s\n' "$m" "$(state "$m")" "без module.prop, в менеджере не виден"; fi
   parts=''
   [ -d "$d/zygisk" ] && parts="$parts zygisk"
   [ -f "$d/system.prop" ] && parts="$parts system.prop"
   [ -d "$d/system" ] && parts="$parts system"
   for f in post-fs-data service boot-completed action; do [ -f "$d/$f.sh" ] && parts="$parts $f"; done
-  printf '  %-24s %-9s %s | %s |%s\n' "$m" "$(state "$m")" "$(prop "$d/module.prop" version)" "$(prop "$d/module.prop" name)" "$parts"
+  [ -f "$d/module.prop" ] && printf '  %-24s %-9s %s | %s |%s\n' "$m" "$(state "$m")" "$(prop "$d/module.prop" version)" "$(prop "$d/module.prop" name)" "$parts"
   alive "$m" || continue
   case "$m" in
     zygisksu|rezygisk|krizygisk|yukizygisk|nyazygisk) zy="$zy $m" ;;
@@ -116,7 +118,20 @@ done
 a=$(bootval vbmeta.digest | cut -c1-8); b=$(getprop ro.boot.vbmeta.digest | cut -c1-8)
 printf '  %-28s %-14s %s\n' "vbmeta.digest (начало)" "${a:--}" "${b:--}"
 [ -z "$b" ] && note '?' "ro.boot.vbmeta.digest пуст"
-[ -n "$a" ] && [ -n "$b" ] && [ "$a" != "$b" ] && note '?' "vbmeta.digest в свойстве не тот, что дал загрузчик"
+for x in "specter/boot_hash:кэш Specter" "specter/config/val/custom_boot_hash.val:задан вручную в Specter" "boot_hash:файл Tricky Addon"; do
+  f=$ADB/${x%%:*}
+  [ -s "$f" ] && KV "  ${x#*:}" "$(head -c 8 "$f"), изменён $(stat -c %y "$f" 2>/dev/null | cut -c1-16)"
+done
+KV "  сборка прошивки" "$(getprop ro.build.date)"
+if [ -n "$a" ] && [ -n "$b" ] && [ "$a" != "$b" ]; then
+  if [ "$(head -c 8 "$SPD/boot_hash" 2>/dev/null)" = "$b" ]; then note '!' "vbmeta.digest: загрузчик дал $a, а Specter ставит из своего кэша $b"
+  else note '!' "vbmeta.digest: загрузчик дал $a, а в свойстве $b"; fi
+fi
+a=$(bootval vbmeta.size); b=$(getprop ro.boot.vbmeta.size)
+if [ -n "$a" ] && [ -n "$b" ] && [ "$a" != "$b" ]; then
+  w=''; alive brene && [ "$(prop "$BR" config_spoof_system_properties)" = 1 ] && w=' (похоже на BRENE: он пишет размер раздела)'
+  note '!' "vbmeta.size: загрузчик дал $a, а в свойстве $b$w"
+fi
 for k in ro.build.type ro.build.tags ro.debuggable ro.secure ro.adb.secure sys.oem_unlock_allowed; do KV "$k" "$(getprop "$k")"; done
 KV "режим разработчика / adb" "$(settings get global development_settings_enabled 2>/dev/null) / $(settings get global adb_enabled 2>/dev/null)"
 case "$(getprop ro.boot.flash.locked):$(getprop ro.boot.verifiedbootstate):$(getprop ro.boot.vbmeta.device_state)" in
@@ -144,6 +159,14 @@ KV "KriZygisk spoof_props" "$kzp"
 if alive specter; then KV "Specter toggle_prop_handler" "${sph:-не задан (у Specter это включено)}"; fi
 if alive specter && [ "${sph:-1}" != 0 ] && [ "$kzp" = 1 ] && { alive zygisksu || alive krizygisk; }; then
   note '!' "свойства загрузчика меняют сразу двое: KriZygisk (spoof_props=1) и Specter (toggle_prop_handler)"
+fi
+if [ -f "$BR" ]; then
+  S "-- BRENE: включённые переключатели"
+  sed -n 's/^\(config_[A-Za-z0-9_]*\)=1[[:space:]]*$/    \1/p' "$BR"
+  [ -n "$(prop "$BR" config_spoof_verified_boot_hash | tr -d "\"'")" ] && S "    config_spoof_verified_boot_hash задан"
+fi
+if alive brene && alive specter && [ "$(cat "$SPD/config/val/conflict_brene.val" 2>/dev/null)" = priority_module ] && [ "${sph:-1}" != 0 ]; then
+  note '!' "в Specter приоритет отдан BRENE, но свойства загрузчика Specter всё равно меняет: boot_state_props.sh этот выбор не проверяет"
 fi
 [ -e "$ADB/disable_prop_handler" ] && KV "флаг" "disable_prop_handler"
 [ -e "$ADB/disable_vbmeta_digest_spoof" ] && KV "флаг" "disable_vbmeta_digest_spoof"
@@ -183,14 +206,18 @@ if [ -d "$TS" ]; then
     dup=$(tr -d '\r?! ' < "$t" | grep -E '^[A-Za-z]' | sort | uniq -d | grep -c .)
     [ "$dup" -gt 0 ] && note '?' "в target.txt повторяются приложения: $dup"
   fi
-  show "$TS/tee_status" 6; show "$TS/config.ini" 0; show "$TS/config.toml" 60
+  show "$TS/tee_status" 6
+  grep -qE '^teeBroken=true' "$TS/tee_status" 2>/dev/null && note '?' "Tricky Store считает TEE сломанным (teeBroken=true)"
+  c=$(grep -cE '^[[:space:]]*[A-Za-z]' "$t" 2>/dev/null); [ "${c:-0}" -gt 60 ] && note '?' "в target.txt $c приложений: подмена аттестации идёт почти всем"
+  show "$TS/config.ini" 0; show "$TS/config.toml" 60
 else S "  каталога нет"; fi
 
 H "8. Плагин Tricky Store и другие, кто правит его файлы"
 ed=''
 for m in TA_utl TA_enhanced specter; do
   [ -d "$M/$m" ] || continue
-  KV "$m" "$(prop "$M/$m/module.prop" version), $(state "$m")"
+  KV "$m" "$(prop "$M/$m/module.prop" version) $(state "$m")"
+  for f in prop.sh prop.sh.bak service.sh; do [ -f "$M/$m/$f" ] && [ "$m" != specter ] && KV "  $f" "есть"; done
   alive "$m" && ed="$ed $m"
 done
 showtail "$ADB/Tricky-addon-enhanced/logs/conflict.log" 15
@@ -211,10 +238,10 @@ if [ -d "$M/specter" ] || [ -d "$SPD" ]; then
 else S "  не установлен"; fi
 
 H "10. Play Integrity Fork / Fix"
-P=$M/playintegrityfix
+P=$M/playintegrityfork; [ -d "$P" ] || P=$M/playintegrityfix
 if [ -d "$P" ]; then
-  KV "модуль" "$(prop "$P/module.prop" name) $(prop "$P/module.prop" version), $(state playintegrityfix)"
-  for f in scripts-only-mode skipdelprop skippersistprop skipmatchdevice; do [ -e "$P/$f" ] && KV "флаг" "$f"; done
+  KV "модуль" "$(prop "$P/module.prop" name) $(prop "$P/module.prop" version), $(state "${P##*/}")"
+  for f in scripts-only-mode skipaddprop skipdelprop skippersistprop skipmatchdevice; do [ -e "$P/$f" ] && KV "флаг" "$f"; done
   n=0; act=''
   for f in custom.pif.prop custom.pif.json pif.prop pif.json; do
     [ -f "$P/$f" ] || continue
@@ -233,7 +260,7 @@ if [ -d "$P" ]; then
   KV "дата патча в профиле" "$(pv SECURITY_PATCH)$(pv '\*\.security_patch')"
   for k in spoofBuild spoofProps spoofProvider spoofSignature spoofVendingFinger spoofVendingSdk; do KV "$k" "$(pv "$k")"; done
   [ "$(pv spoofVendingSdk)" = 1 ] && note '!' "spoofVendingSdk=1: автор PIF Fork не советует держать это включённым"
-  if alive playintegrityfix && [ "$(pv spoofProvider)" = 1 ] && [ -n "$ks" ]; then
+  if alive "${P##*/}" && [ "$(pv spoofProvider)" = 1 ] && [ -n "$ks" ]; then
     note '?' "ключами занимаются и PIF (spoofProvider=1), и$ks"
   fi
   S "-- журнал PIF"
@@ -247,7 +274,7 @@ for f in config.prop kernel_hiding.status launch.status modules.status safe-rese
   # Списки приложений в config.prop не выводятся.
   grep -vE '(com|org|ru|net|io)\.[a-z]' "$KZD/$f" | head -n 40 | redact | sed 's/^/    /'
 done
-[ -e "$KZD/safe_mode" ] && note '!' "KriZygisk в безопасном режиме"
+[ -e "$ADB/krizygisk/safe_mode" ] && note '!' "KriZygisk в безопасном режиме"
 
 H "12. Скрытие приложений"
 for d in "$M"/*hma* "$M"/*hide_my_applist*; do [ -d "$d" ] && KV "${d##*/}" "$(prop "$d/module.prop" version), $(state "${d##*/}")"; done
@@ -262,6 +289,7 @@ for p in com.google.android.gms com.google.android.gms.unstable com.android.vend
   if [ -n "$pid" ]; then
     c=$(grep -cE '/adb/|KSU|APatch|magisk' "$R/proc/$pid/mountinfo" 2>/dev/null)
     KV "$p" "pid $pid, следов модулей в монтированиях: ${c:-?}"
+    grep -E '/adb/|KSU|APatch|magisk' "$R/proc/$pid/mountinfo" 2>/dev/null | cut -d' ' -f4,5,9- | head -n 10 | redact | sed 's/^/    /'
     [ "${c:-0}" -gt 0 ] && note '?' "$p видит монтирования модулей: $c"
   else KV "$p" "не запущен"; fi
 done
