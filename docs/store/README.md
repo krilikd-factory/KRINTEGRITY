@@ -1,0 +1,21 @@
+# KRINTEGRITY — store / listing icons
+
+The KRINTEGRITY mark is a hexagonal-bow **Key** with a keyhole, on the
+krilikd-factory family tile (emerald → gold on AMOLED). Source of truth is
+[`icon.svg`](icon.svg) — a 256×256 vector; the PNGs below are rendered from it.
+
+| File | Size | Use |
+|------|------|-----|
+| `icon-48.png`   | 48×48     | mdpi launcher / list row |
+| `icon-72.png`   | 72×72     | hdpi |
+| `icon-96.png`   | 96×96     | xhdpi |
+| `icon-144.png`  | 144×144   | xxhdpi |
+| `icon-192.png`  | 192×192   | xxxhdpi / adaptive foreground base |
+| `icon-512.png`  | 512×512   | store listing icon |
+| `icon-1024.png` | 1024×1024 | hi-res master |
+
+These assets ship with the repository only; they are excluded from the
+flashable module zip (the module itself uses `webroot/icon.svg`).
+
+To regenerate after editing `icon.svg`, re-render each size at 1× from the
+vector (no upscaling of the raster).

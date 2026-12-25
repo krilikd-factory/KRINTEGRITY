@@ -17,7 +17,7 @@ OUT="$(cd "$(dirname "$OUT")" 2>/dev/null && pwd)/$(basename "$OUT")" || OUT="$R
 
 rm -f "$OUT"
 zip -r9 -X "$OUT" . \
-  -x '.git/*' '.github/*' 'scripts/*' '*.zip' 'update.json' \
+  -x '.git/*' '.github/*' 'scripts/*' 'docs/*' '*.zip' 'update.json' \
      'README.md' 'CHANGELOG.md' '.gitignore' '.gitattributes' >/dev/null
 
 echo "Built: $OUT"
