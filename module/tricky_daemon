@@ -1,0 +1,16 @@
+#!/system/bin/sh
+# Renamed from Tricky Store OSS's "daemon" launcher; only the classpath filename changed
+# (tricky_store.dex instead of classes.dex) to avoid colliding with PIF's own classes.dex
+# at the KRINTEGRITY module root. Logic otherwise unmodified from upstream beakthoven/TrickyStoreOSS.
+MODDIR=$1
+
+if [ -f "$MODDIR/tricky_store.dex" ]; then
+    CLASSPATH="$MODDIR/tricky_store.dex"
+elif [ -f "$MODDIR/service.apk" ]; then
+    CLASSPATH="$MODDIR/service.apk"
+else
+    echo "Error: Neither tricky_store.dex nor service.apk found in $MODDIR"
+    exit 1
+fi
+
+exec /system/bin/app_process -Djava.class.path="$CLASSPATH" "$MODDIR" --nice-name=TrickyStoreOSS io.github.beakthoven.TrickyStoreOSS.MainKt

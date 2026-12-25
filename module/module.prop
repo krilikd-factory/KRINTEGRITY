@@ -1,7 +1,7 @@
 id=krintegrity
 name=-𝗞𝗥𝗜𝗡𝗧𝗘𝗚𝗥𝗜𝗧𝗬
-version=v0.1.0
-versionCode=100
+version=v0.2.0
+versionCode=200
 author=𝗗𝗶𝗺𝗮_𝗞𝗿𝘆𝗹𝗼𝘃 🌙
-description=ALL IN ONE Integrity fix from Krilikd. Status: scaffold, no components enabled.
+description=ALL IN ONE Integrity fix from Krilikd: Play Integrity Fork device-prop spoofing + Tricky Store OSS keystore attestation in one module. Tap [Action] after boot to match device props.
 updateJson=https://raw.githubusercontent.com/krilikd-factory/KRINTEGRITY/main/update.json

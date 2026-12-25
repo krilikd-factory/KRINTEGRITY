@@ -1,5 +1,1 @@
-{
-  "engine": "none",
-  "components": { "keystore": false, "playIntegrity": false, "teeSimulator": false },
-  "keyboxPath": ""
-}
+{"title":"KRINTEGRITY","icon":"icon.png","windowResize":false,"exitConfirm":false}
