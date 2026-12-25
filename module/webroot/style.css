@@ -1,0 +1,26 @@
+/* Tokens copied from KriZygisk webroot/style.css (light and dark). */
+:root { --bg:#000; --panel:#0A0C0F; --text:#ECEEF1; --muted:#A3AAB5; --line:#262B33;
+  --accent:#3EE6B0; --on-accent:#02130E; --good:#72D898; --bad:#FF9E94; --warn:#F2B366;
+  --radius:20px; --font:system-ui,-apple-system,"Segoe UI",sans-serif; --mono:ui-monospace,"Roboto Mono",Menlo,monospace; }
+[data-theme="light"] { --bg:#F1F2F4; --panel:#FFF; --text:#15171A; --muted:#585E68; --line:#E2E4E8; --accent:#007C63; --on-accent:#FFF; --good:#11713A; --bad:#B42318; --warn:#A14A05; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font-family:var(--font); }
+main { max-width: 640px; margin: 0 auto; padding: 16px; }
+.header { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.brand { display:flex; align-items:center; gap:12px; }
+.logo svg { width:36px; height:36px; fill:none; stroke:var(--accent); stroke-width:1.8; stroke-linecap:round; }
+.title { margin:0; font-size:20px; }
+.subtitle, .mono, .value { font-family:var(--mono); color:var(--muted); font-size:12px; }
+.theme-toggle { display:flex; background:var(--panel); border:1px solid var(--line); border-radius:999px; padding:3px; }
+.theme-choice { background:none; border:0; padding:6px 10px; border-radius:999px; color:var(--muted); cursor:pointer; }
+.theme-choice[aria-checked="true"], .theme-choice[data-theme-choice][aria-checked="true"] { color:var(--accent); }
+.theme-choice svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; }
+.hero, .card { background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:16px; margin-top:14px; }
+.hero-head { display:flex; gap:12px; align-items:center; }
+.hero-icon svg { width:28px; height:28px; fill:none; stroke:var(--warn); stroke-width:2; stroke-linecap:round; }
+.hero-title { margin:0; font-size:18px; }
+.hero-sub { color:var(--muted); font-size:13px; }
+.sec { font-size:13px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:0 0 8px; }
+.status-row { display:flex; justify-content:space-between; padding:10px 0; border-top:1px solid var(--line); }
+.status-row:first-child { border-top:0; }
+.label { font-size:14px; }

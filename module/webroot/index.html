@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <title>KRINTEGRITY</title>
+  <link rel="icon" href="icon.png">
+  <script>
+    (function () {
+      var d = document.documentElement, t = null;
+      try { t = localStorage.getItem("krintegrity.theme"); } catch (e) {}
+      if (t !== "dark" && t !== "light" && t !== "glass") {
+        t = window.matchMedia && matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+      }
+      d.setAttribute("data-theme", t);
+    })();
+  </script>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <header class="header">
+      <div class="brand">
+        <div class="logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M7 3c0 5 10 4 10 9s-10 4-10 9 M17 3c0 5-10 4-10 9s10 4 10 9 M9.2 6.5h5.6 M9.2 17.5h5.6"/></svg>
+        </div>
+        <div class="brand-text">
+          <h1 class="title">KRINTEGRITY</h1>
+          <span class="subtitle mono" id="v-subtitle">v0.1.0</span>
+        </div>
+      </div>
+      <div class="header-actions">
+        <div class="theme-toggle" role="radiogroup" aria-label="Theme">
+          <button class="theme-choice" type="button" role="radio" data-theme-choice="dark" aria-label="Dark">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
+          </button>
+          <button class="theme-choice" type="button" role="radio" data-theme-choice="light" aria-label="Light">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2 M12 20v2 M2 12h2 M20 12h2"/></svg>
+          </button>
+          <button class="theme-choice" type="button" role="radio" data-theme-choice="glass" aria-label="Glass">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c3.5 4.2 6 7.4 6 10.5a6 6 0 0 1-12 0C6 10.4 8.5 7.2 12 3z"/></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <section class="hero tone-neutral" aria-labelledby="hero-title">
+      <div class="hero-head">
+        <div class="hero-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M12 7v6 M12 17h.01"/></svg>
+        </div>
+        <div>
+          <h2 class="hero-title" id="hero-title">No component enabled</h2>
+          <span class="hero-sub">Scaffold build. Nothing is written to the system yet.</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="h-components">
+      <h2 class="sec"><span id="h-components">Components</span></h2>
+      <div class="list" id="component-list"></div>
+    </section>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+{
+  "engine": "none",
+  "components": { "keystore": false, "playIntegrity": false, "teeSimulator": false },
+  "keyboxPath": ""
+}
