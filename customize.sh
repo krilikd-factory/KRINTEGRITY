@@ -20,7 +20,7 @@ print_credits() {
   ui_print "  ── built on open source ──"
   ui_print "   · Specter            — dpejoh"
   ui_print "   · TrickyStoreOSS     — beakthoven"
-  ui_print "   · TEESimulator-RS    — JingMatrix & upstream"
+  ui_print "   · TEESimulator       — JingMatrix & upstream"
   ui_print "   · PlayIntegrityFork  — osm0sis & chiteroman"
   ui_print "   · Tricky Addon       — KOWX712"
   ui_print "   full licenses: CREDITS.md / LICENSES/"
@@ -119,23 +119,49 @@ if [ -n "$TS_DST" ] && [ -d "$TS_DST" ]; then
     chmod 0755 "$TS_DST/inject"
   fi
   [ -f "$TS_DST/daemon" ] && chmod 0755 "$TS_DST/daemon"
-  # TEESimulator-RS engine (bundled; selectable via tee_engine, default auto).
-  # Flatten the native stack for this ABI into tee/, drop the other ABIs.
-  if [ -d "$TS_DST/tee/lib/$ABI_DIR" ]; then
-    _tl="$TS_DST/tee/lib/$ABI_DIR"
-    [ -f "$_tl/libTEESimulator.so" ] && mv -f "$_tl/libTEESimulator.so" "$TS_DST/tee/libTEESimulator.so"
-    [ -f "$_tl/libinject.so" ]     && { mv -f "$_tl/libinject.so" "$TS_DST/tee/inject"; chmod 0755 "$TS_DST/tee/inject"; }
-    [ -f "$_tl/libsupervisor.so" ] && { mv -f "$_tl/libsupervisor.so" "$TS_DST/tee/supervisor"; chmod 0755 "$TS_DST/tee/supervisor"; }
-    [ -f "$_tl/libcertgen.so" ]    && mv -f "$_tl/libcertgen.so" "$TS_DST/tee/libcertgen.so"
-    rm -rf "$TS_DST/tee/lib"
-    [ -f "$TS_DST/tee/daemon" ] && chmod 0755 "$TS_DST/tee/daemon"
-    ui_print "  TEESimulator-RS engine staged ($ABI_DIR)"
-    unset _tl
-  fi
   mkdir -p "$TRICKY_DIR"
   [ -f "$TRICKY_DIR/keybox.xml" ] || cp "$TS_DST/keybox.xml" "$TRICKY_DIR/keybox.xml" 2>/dev/null || true
   [ -f "$TRICKY_DIR/target.txt" ] || cp "$TS_DST/target.txt" "$TRICKY_DIR/target.txt" 2>/dev/null || true
   ui_print "  keybox + target scope staged in $TRICKY_DIR"
+fi
+
+# ---- TEESimulator (JingMatrix) — software-TEE keystore engine --------------
+# New in-process reference-KeyMint-TA architecture (jingmatrix/teesimulator),
+# patched so getHardwareInfo reports a KeyMint version to keystore2 and the
+# CREATION_DATETIME tag is stamped at the KEYSTORE level like a real device.
+# It is its OWN keystore2 interceptor (data in $TEESIM_DIR, config.json),
+# mutually exclusive with tricky_store — only one may hook keystore2 at a time
+# (resolved below by ksm_enforce_singleton; default auto prefers teesim).
+TEESIM_DST=$(install_backend teesim teesim "TEESimulator (JingMatrix, patched)")
+if [ -n "$TEESIM_DST" ] && [ -d "$TEESIM_DST" ]; then
+  # Keep only this device's ABI; the daemon looks in $MODDIR/<abi>/.
+  for _abi in arm64-v8a x86_64; do
+    [ "$_abi" = "$ABI_DIR" ] || rm -rf "$TEESIM_DST/$_abi"
+  done
+  if [ ! -d "$TEESIM_DST/$ABI_DIR" ]; then
+    ui_print "  ! TEESimulator has no $ABI_DIR build (64-bit arm64/x86_64 only) — removing"
+    rm -rf "$TEESIM_DST"
+  else
+    [ -f "$TEESIM_DST/$ABI_DIR/inject" ]     && chmod 0755 "$TEESIM_DST/$ABI_DIR/inject"
+    [ -f "$TEESIM_DST/$ABI_DIR/teesim-uds" ] && chmod 0755 "$TEESIM_DST/$ABI_DIR/teesim-uds"
+    for _s in stage.sh supervise.sh service.sh daemon late-load.sh hotinstall.sh uninstall.sh; do
+      [ -f "$TEESIM_DST/$_s" ] && chmod 0755 "$TEESIM_DST/$_s"
+    done
+    # Seed the teesim data dir without clobbering an existing config/keybox.
+    mkdir -p "$TEESIM_DIR"
+    [ -f "$TEESIM_CONFIG" ] || cp "$TEESIM_DST/config.default.json" "$TEESIM_CONFIG" 2>/dev/null || true
+    [ -f "$TEESIM_KEYBOX" ] || cp "$TRICKY_DIR/keybox.xml" "$TEESIM_KEYBOX" 2>/dev/null || true
+    ui_print "  TEESimulator engine staged ($ABI_DIR); data in $TEESIM_DIR"
+  fi
+  unset _abi _s
+fi
+
+# One keystore hook at a time: now that both engines are staged and enabled,
+# pick the active one (keystore_manager; auto -> teesim) and disable the other.
+if command -v ksm_enforce_singleton >/dev/null 2>&1; then
+  ksm_enforce_singleton | while IFS= read -r _ksm_id; do
+    [ -n "$_ksm_id" ] && ui_print "  engine singleton: disabled $_ksm_id"
+  done
 fi
 
 # ---- PlayIntegrityFork (fingerprint / basic+device verdict) ----

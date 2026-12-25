@@ -333,7 +333,7 @@
 
     // ---- overview card
     setText("ov-keybox", keyboxSummary(kb), kb.installed ? (ver.kbHealthy ? "good" : "warn") : "bad");
-    var eng = String(cfg("tee_engine", "auto"));
+    var eng = String(cfg("keystore_manager", "auto"));
     setText("ov-engine", engineLabel(eng) + (ks.name ? " · " + ks.name : ""), ks.id && ks.id !== "none" ? "good" : "warn");
     setText("ov-pif", info.pif_model || t("st_none"), ver.pif ? "good" : "warn");
     setText("ov-patch", info.security_patch || "—");
@@ -456,7 +456,7 @@
         "krilikd — Packager & Maintainer",
         "Specter control plane — dpejoh",
         "TrickyStoreOSS — beakthoven",
-        "TEESimulator-RS — JingMatrix & upstream",
+        "TEESimulator — JingMatrix & upstream",
         "PlayIntegrityFork — osm0sis & chiteroman",
         "Tricky Addon — KOWX712"
       ];
@@ -565,7 +565,7 @@
     L.push("android: " + (info.android || "?") + "  kernel: " + (info.kernel || "?"));
     L.push("root: " + (info.root || "?") + " " + (info.root_sol || ""));
     L.push("patch: " + (info.security_patch || "?"));
-    L.push("engine: " + engineLabel(String(cfg("tee_engine", "auto"))) + "  keystore: " + (ks.name || "none") + " (" + (ks.format || "-") + ")");
+    L.push("engine: " + engineLabel(String(cfg("keystore_manager", "auto"))) + "  keystore: " + (ks.name || "none") + " (" + (ks.format || "-") + ")");
     L.push("pif: " + (info.pif_model || "none"));
     L.push("keybox: " + (kb.installed ? ((kb.source || "?") + " " + (kb.text || kb.source_version || "") +
       "  cert=" + (kb.cert_validity || "?") +
@@ -649,7 +649,7 @@
       b.addEventListener("click", function () {
         var e = b.getAttribute("data-engine");
         $$("#seg-engine button").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); });
-        cfgSet("tee_engine", e).then(function () { toast(t("toast_reboot")); render(); });
+        cfgSet("keystore_manager", e).then(function () { toast(t("toast_reboot")); render(); });
       });
     });
     $("btn-pif-update").addEventListener("click", function () {

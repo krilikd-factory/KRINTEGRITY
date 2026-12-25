@@ -26,14 +26,33 @@ _ksm_auto_pick() {
 }
 
 ksm_enforce_singleton() {
+  # Resolve the DESIRED engine from the keystore_manager override, falling back
+  # to auto (prefer teesim, then tricky_store, then omk — by what is installed).
+  # teesim and tricky_store are now separate modules that each inject into
+  # keystore2, so exactly one may be enabled: the winner is (re-)enabled and
+  # every other staged engine is disabled. Selection is by module_staged (not
+  # module_enabled) so the WebUI engine switch can re-enable a module that an
+  # earlier boot disabled.
   _kes_w=""
   case "$(cfg_get keystore_manager auto 2>/dev/null)" in
-    teesim) module_enabled teesim >/dev/null && _kes_w=teesim ;;
-    trickystore) module_enabled tricky_store >/dev/null && _kes_w=trickystore ;;
-    omk) module_enabled "${OMK_MODULE##*/}" >/dev/null && _kes_w=omk ;;
+    teesim) module_staged teesim && _kes_w=teesim ;;
+    trickystore) module_staged tricky_store && _kes_w=trickystore ;;
+    omk) module_staged "${OMK_MODULE##*/}" && _kes_w=omk ;;
   esac
-  [ -n "$_kes_w" ] || _kes_w=$(_ksm_auto_pick)
+  if [ -z "$_kes_w" ]; then
+    if module_staged teesim; then _kes_w=teesim
+    elif module_staged tricky_store; then _kes_w=trickystore
+    elif module_staged "${OMK_MODULE##*/}"; then _kes_w=omk
+    fi
+  fi
   [ -n "$_kes_w" ] || { unset _kes_w; return 0; }
+
+  # Make sure the chosen engine is loadable (undo a previous disable).
+  case "$_kes_w" in
+    teesim) module_enable teesim ;;
+    trickystore) module_enable tricky_store ;;
+    omk) module_enable "${OMK_MODULE##*/}" ;;
+  esac
 
   if [ "$_kes_w" != teesim ] && module_enabled teesim >/dev/null; then
     module_disable teesim

@@ -1,0 +1,6 @@
+id=teesim
+name=TEESimulator
+version=v4.0-krintegrity (83f75fc +keystore-datetime)
+versionCode=1
+author=JingMatrix
+description=In-process reference KeyMint TA — redirects key attestation for selected apps. Bundled & patched by KRINTEGRITY (see CREDITS.md); driven by the KRINTEGRITY control plane.

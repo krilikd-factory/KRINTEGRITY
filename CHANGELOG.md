@@ -1,5 +1,35 @@
 # KRINTEGRITY — Changelog
 
+## v1.0.2
+
+Keystore engine migration: TEESimulator moves to its own module.
+
+### Changed
+- **TEESimulator is now a standalone keystore engine** (`id=teesim`, data in
+  `/data/adb/teesim`), built from source at upstream commit `83f75fc` of
+  JingMatrix/TEESimulator — the current in-process reference-KeyMint-TA
+  architecture, replacing the old TEESimulator-RS native stack that was
+  staged inside the Tricky Store module. TEESimulator and TrickyStoreOSS are
+  mutually-exclusive keystore2 interceptors; exactly one is enabled at a time.
+- **Engine selection is unified under `keystore_manager`** (`auto | teesim |
+  trickystore`); `auto` prefers the software TEE. The WebUI engine switch now
+  drives the real selector and can re-enable a previously disabled engine (new
+  `module_enable`), so changing the engine and rebooting actually takes effect.
+
+### Fixed
+- **`CREATION_DATETIME` is stamped at the KEYSTORE security level**, like a
+  real device. KRINTEGRITY patches TEESimulator's `getHardwareInfo` to report
+  a KeyMint version ≥ 100 to keystore2 (and intercepts that call), so keystore2
+  adds the tag the authentic way instead of the simulator injecting it into the
+  TA parameters — removing a generate-mode fingerprint. Corresponding source is
+  in `patches/teesim/` (GPL-3.0).
+
+### Notes
+- 64-bit only (arm64-v8a / x86_64). On a 32-bit device the teesim engine is not
+  staged and the stack falls back to the TrickyStoreOSS hardware engine.
+- If the software TEE cannot inject on a given device, switch the engine to
+  TrickyStore in the WebUI and reboot.
+
 ## v1.0.1
 
 True all-in-one: safe to remove the four standalone modules.

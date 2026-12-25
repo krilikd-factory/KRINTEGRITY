@@ -45,6 +45,25 @@ module_disable() {
   unset _mdi_id _mdi_dir
 }
 
+# Clear the "disable" marker so the manager loads the module again on next boot.
+module_enable() {
+  _men_id="$1"
+  for _men_dir in "$MODULES_BASE/$_men_id" "${MODULES_BASE}_update/$_men_id"; do
+    [ -f "$_men_dir/module.prop" ] || continue
+    rm -f "$_men_dir/disable" 2>/dev/null || true
+  done
+  unset _men_id _men_dir
+}
+
+# True if the module is present on disk (installed), regardless of enable state.
+module_staged() {
+  _ms_id="$1"
+  [ -f "$MODULES_BASE/$_ms_id/module.prop" ] && { unset _ms_id; return 0; }
+  [ -f "${MODULES_BASE}_update/$_ms_id/module.prop" ] && { unset _ms_id; return 0; }
+  unset _ms_id
+  return 1
+}
+
 install_module_from_github() {
   _mg_repo="$1"
   _mg_name="${2:-$_mg_repo}"
