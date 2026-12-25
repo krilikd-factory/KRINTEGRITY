@@ -438,28 +438,27 @@
 
   function renderCredits() {
     var body = $("credits-body");
-    var dev = S.dev || {};
     var lines = [];
-    // dev.json may carry a list of contributors / upstreams.
-    var ups = dev.upstream || dev.credits || dev.contributors;
+    // dev.json is an array of { name, role } (krilikd lodge + upstreams).
+    var ups = S.dev;
     if (Array.isArray(ups) && ups.length) {
       ups.forEach(function (u) {
         if (typeof u === "string") lines.push(u);
-        else if (u && u.name) lines.push(u.name + (u.author ? " — " + u.author : ""));
+        else if (u && u.name) lines.push(u.name + (u.role ? " — " + u.role : ""));
       });
     }
     if (!lines.length) {
       lines = [
+        "krilikd — Packager & Maintainer",
         "Specter control plane — dpejoh",
         "TrickyStoreOSS — beakthoven",
-        "PlayIntegrityFork — osm0sis & chiteroman",
-        "Tricky Addon — KOWX712",
         "TEESimulator-RS — JingMatrix & upstream",
-        "AlwaysStrong (idea) — Evokerr & al."
+        "PlayIntegrityFork — osm0sis & chiteroman",
+        "Tricky Addon — KOWX712"
       ];
     }
     body.innerHTML = lines.map(function (l) { return "· " + escapeHTML(l); }).join("<br>") +
-      '<br><br><span style="opacity:.7">' + escapeHTML("Packaged by krilikd · see CREDITS.md") + "</span>";
+      '<br><br><span style="opacity:.7">' + escapeHTML("Packaged by krilikd · AlwaysStrong idea by Evokerr & al. · see CREDITS.md") + "</span>";
   }
   function escapeHTML(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]; }); }
 

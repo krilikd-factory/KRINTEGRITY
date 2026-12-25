@@ -1,44 +1,51 @@
 [
   {
+    "name": "krilikd",
+    "username": "krilikd",
+    "role": "Packager & Maintainer — the lodge",
+    "github": "https://github.com/krilikd",
+    "avatar": "https://github.com/krilikd.png"
+  },
+  {
     "name": "dpejoh",
     "username": "dpejoh",
-    "role": "Founder & Lead Developer",
+    "role": "Upstream — Specter control plane",
     "github": "https://github.com/dpejoh",
     "avatar": "https://github.com/dpejoh.png"
   },
   {
-    "name": "bocho",
-    "username": "bocho8",
-    "role": "WebUI & Backend Contributor",
-    "github": "https://github.com/bocho8",
-    "avatar": "https://github.com/bocho8.png"
+    "name": "beakthoven",
+    "username": "beakthoven",
+    "role": "Upstream — TrickyStoreOSS keystore",
+    "github": "https://github.com/beakthoven",
+    "avatar": "https://github.com/beakthoven.png"
   },
   {
-    "name": "Juan Martín",
-    "username": "juanma0511",
-    "role": "Backend Contributor",
-    "github": "https://github.com/juanma0511",
-    "avatar": "https://github.com/juanma0511.png"
+    "name": "JingMatrix",
+    "username": "JingMatrix",
+    "role": "Upstream — TEESimulator-RS engine",
+    "github": "https://github.com/JingMatrix",
+    "avatar": "https://github.com/JingMatrix.png"
   },
   {
-    "name": "myzanori",
-    "username": "myzanori",
-    "role": "WebUI Contributor",
-    "github": "https://github.com/myzanori",
-    "avatar": "https://github.com/myzanori.png"
+    "name": "chiteroman",
+    "username": "chiteroman",
+    "role": "Upstream — PlayIntegrityFork",
+    "github": "https://github.com/chiteroman",
+    "avatar": "https://github.com/chiteroman.png"
   },
   {
-    "name": "lyf",
-    "username": "li-yifei",
-    "role": "Backend Contributor",
-    "github": "https://github.com/li-yifei",
-    "avatar": "https://github.com/li-yifei.png"
+    "name": "osm0sis",
+    "username": "osm0sis",
+    "role": "Upstream — PlayIntegrityFork",
+    "github": "https://github.com/osm0sis",
+    "avatar": "https://github.com/osm0sis.png"
   },
   {
-    "name": "pannal",
-    "username": "pannal",
-    "role": "WebUI & Backend Contributor",
-    "github": "https://github.com/pannal",
-    "avatar": "https://github.com/pannal.png"
+    "name": "KOWX712",
+    "username": "KOWX712",
+    "role": "Upstream — Tricky Addon",
+    "github": "https://github.com/KOWX712",
+    "avatar": "https://github.com/KOWX712.png"
   }
 ]
