@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 220" fill="none">
+  <defs>
+    <radialGradient id="kseal-bg" cx="50%" cy="42%" r="62%">
+      <stop offset="0" stop-color="#0e2c23"/><stop offset=".55" stop-color="#061410"/><stop offset="1" stop-color="#010302"/>
+    </radialGradient>
+    <linearGradient id="kseal-tri" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#c9fff0"/><stop offset=".5" stop-color="#3ee6b0"/><stop offset="1" stop-color="#0f7a5a"/>
+    </linearGradient>
+    <linearGradient id="kseal-fill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3ee6b0" stop-opacity=".16"/><stop offset="1" stop-color="#3ee6b0" stop-opacity=".02"/>
+    </linearGradient>
+    <radialGradient id="kseal-iris" cx="50%" cy="45%" r="60%">
+      <stop offset="0" stop-color="#f6fffb"/><stop offset=".4" stop-color="#8af3d4"/><stop offset="1" stop-color="#0c5e46"/>
+    </radialGradient>
+    <linearGradient id="kseal-gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe9a8"/><stop offset="1" stop-color="#c79a3a"/>
+    </linearGradient>
+    <path id="kseal-ring" d="M110 110m-92 0a92 92 0 1 1 184 0a92 92 0 1 1 -184 0"/>
+  </defs>
+
+  <circle cx="110" cy="110" r="109" fill="url(#kseal-bg)"/>
+  <circle cx="110" cy="110" r="105" fill="none" stroke="#3ee6b0" stroke-opacity=".35" stroke-width="1.4"/>
+  <circle cx="110" cy="110" r="100" fill="none" stroke="#3ee6b0" stroke-opacity=".14" stroke-width="1"/>
+
+  <!-- motto ring -->
+  <text font-family="'JetBrains Mono',ui-monospace,monospace" font-weight="700" font-size="9.5" letter-spacing="3.1" fill="#7ff6d2" fill-opacity=".85">
+    <textPath href="#kseal-ring" startOffset="0">INTEGRITY · ATTEST · STRONG · INTEGRITY · ATTEST · STRONG · </textPath>
+  </text>
+  <circle cx="110" cy="110" r="88" fill="none" stroke="#5ff0c2" stroke-width="2" stroke-opacity=".8"/>
+
+  <!-- faint sacred geometry: hexagram + inner circle -->
+  <g fill="none" stroke="#3ee6b0" stroke-opacity=".10" stroke-width="1.4">
+    <circle cx="110" cy="110" r="64"/>
+    <path d="M110 46L165 141H55Z"/><path d="M110 174L55 79H165Z"/>
+  </g>
+
+  <!-- pyramid -->
+  <path d="M110 40L176 170H44Z" fill="url(#kseal-fill)" stroke="url(#kseal-tri)" stroke-width="2.6" stroke-linejoin="round"/>
+  <path d="M110 58L162 160H58Z" fill="none" stroke="#3ee6b0" stroke-opacity=".3" stroke-width="1.2" stroke-linejoin="round"/>
+  <!-- detached capstone course -->
+  <path d="M86 94H134" stroke="url(#kseal-gold)" stroke-width="2" stroke-opacity=".75" stroke-linecap="round"/>
+
+  <!-- radiant all-seeing eye in the capstone -->
+  <g stroke="#5ff0c2" stroke-opacity=".55" stroke-width="1.4" stroke-linecap="round">
+    <path d="M110 44V34M93 48l-4-8M127 48l4-8M78 60l-7-5M142 60l7-5"/>
+  </g>
+  <path d="M95 74 Q110 62 125 74 Q110 86 95 74 Z" fill="#031510" stroke="#c9fff0" stroke-width="1.8" stroke-linejoin="round"/>
+  <circle cx="110" cy="74" r="4.6" fill="url(#kseal-iris)"/>
+  <circle cx="110" cy="74" r="1.7" fill="#02130e"/>
+
+  <!-- keystone monogram -->
+  <g transform="translate(110 150)">
+    <path d="M-17 -12H17L12 12H-12Z" fill="#03100c" stroke="url(#kseal-gold)" stroke-width="1.8" stroke-linejoin="round"/>
+    <text x="0" y="5" text-anchor="middle" font-family="'JetBrains Mono',ui-monospace,monospace" font-weight="800" font-size="13" letter-spacing="1" fill="#ffe9a8">KI</text>
+  </g>
+  <g fill="#5ff0c2"><circle cx="110" cy="40" r="2.6"/><circle cx="44" cy="170" r="2.6"/><circle cx="176" cy="170" r="2.6"/></g>
+</svg>
