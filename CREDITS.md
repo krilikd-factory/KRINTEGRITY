@@ -9,13 +9,22 @@ respective authors, used under their own licenses. Keep this file intact.
 |-----------|-------------------|-----------|----------|
 | **Specter** | Control plane, WebUI, root/boot/ROM hiding, keybox & target management | **dpejoh** | https://github.com/dpejoh/specter |
 | **TrickyStoreOSS** | Keystore / TEE attestation daemon (leaf patch + cert chain) | **beakthoven** | https://github.com/beakthoven/TrickyStoreOSS |
+| **TEESimulator-RS** | Software TEE attestation engine (STRONG without a working hardware TEE) — bundled as a selectable engine inside the keystore slot (`tee_engine`) | **JingMatrix** & upstream | https://github.com/JingMatrix/TEE-Simulator |
 | **PlayIntegrityFork** | Play Integrity fingerprint spoof (BASIC/DEVICE verdict, Wallet/RCS) | **osm0sis** & **chiteroman** @ XDA | https://github.com/osm0sis/PlayIntegrityFork |
 | **Tricky Addon – Update Target List** | WebUI to configure Tricky Store `target.txt` | **KOWX712** | https://github.com/KOWX712/Tricky-Addon-Update-Target-List |
 
-### Also acknowledged (not bundled, but part of this ecosystem)
+### Also acknowledged
 - **AlwaysStrong** — Evokerr, JingMatrix, Enginex0, osm0sis, KOWX712 — https://gitlab.com/Evokerr/AlwaysStrong
-  (The "always-strong auto-refresh" behavior is covered here by Specter's keybox-watch / auto-keybox features.)
-- **TEE-Simulator / OhMyKeymint** and related keystore backends — their respective authors.
+  (The "always-strong" idea — a bundled software TEE plus auto-refreshed keybox/fingerprint — is matched here by the bundled TEESimulator-RS engine and Specter's keybox-watch / autopif features.)
+- **OhMyKeymint** and related keystore backends — their respective authors (detected and driven when installed; not bundled).
+
+### TEESimulator-RS — bundling note
+The TEESimulator-RS native engine (`libTEESimulator.so`, `libinject.so`,
+`libsupervisor.so`, `libcertgen.so`, `tee_classes.dex`) is redistributed in
+unmodified binary form under the keystore backend as a **selectable engine**
+(`tee_engine=teesim|trickystore|auto`). It is the work of its upstream
+authors; KRINTEGRITY only wires it into the engine selector and supervisor.
+No attestation logic was authored here.
 
 ### Licenses
 Each bundled component is distributed under the license of its upstream

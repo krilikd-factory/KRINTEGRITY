@@ -2,3 +2,5 @@ allow keystore system_file unix_dgram_socket *
 allow system_file keystore unix_dgram_socket *
 allow keystore system_file file *
 allow crash_dump keystore process *
+# TEESimulator-RS engine (bundled; selectable via tee_engine)
+allow keystore { adb_data_file shell_data_file } file *

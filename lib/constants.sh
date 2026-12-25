@@ -138,6 +138,7 @@ toggle_action_security_patch_synthetic:1
 toggle_action_gms_force_stop:1 toggle_action_gms_clear_data:0
 toggle_auto_hma:0
 toggle_auto_target:1 toggle_keybox_info:1 toggle_keybox_auto_replace:1 toggle_autopif:0
+tee_engine:auto
 "
 
 _apply_toggle_defaults() {

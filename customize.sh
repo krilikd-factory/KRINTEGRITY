@@ -20,6 +20,7 @@ print_credits() {
   ui_print "  ── built on open source ──"
   ui_print "   · Specter            — dpejoh"
   ui_print "   · TrickyStoreOSS     — beakthoven"
+  ui_print "   · TEESimulator-RS    — JingMatrix & upstream"
   ui_print "   · PlayIntegrityFork  — osm0sis & chiteroman"
   ui_print "   · Tricky Addon       — KOWX712"
   ui_print "   full licenses: CREDITS.md / LICENSES/"
@@ -91,10 +92,22 @@ if [ -n "$TS_DST" ] && [ -d "$TS_DST" ]; then
     chmod 0755 "$TS_DST/inject"
   fi
   [ -f "$TS_DST/daemon" ] && chmod 0755 "$TS_DST/daemon"
+  # TEESimulator-RS engine (bundled; selectable via tee_engine, default auto).
+  # Flatten the native stack for this ABI into tee/, drop the other ABIs.
+  if [ -d "$TS_DST/tee/lib/$ABI_DIR" ]; then
+    _tl="$TS_DST/tee/lib/$ABI_DIR"
+    [ -f "$_tl/libTEESimulator.so" ] && mv -f "$_tl/libTEESimulator.so" "$TS_DST/tee/libTEESimulator.so"
+    [ -f "$_tl/libinject.so" ]     && { mv -f "$_tl/libinject.so" "$TS_DST/tee/inject"; chmod 0755 "$TS_DST/tee/inject"; }
+    [ -f "$_tl/libsupervisor.so" ] && { mv -f "$_tl/libsupervisor.so" "$TS_DST/tee/supervisor"; chmod 0755 "$TS_DST/tee/supervisor"; }
+    [ -f "$_tl/libcertgen.so" ]    && mv -f "$_tl/libcertgen.so" "$TS_DST/tee/libcertgen.so"
+    rm -rf "$TS_DST/tee/lib"
+    [ -f "$TS_DST/tee/daemon" ] && chmod 0755 "$TS_DST/tee/daemon"
+    ui_print "  TEESimulator-RS engine staged ($ABI_DIR)"
+    unset _tl
+  fi
   mkdir -p "$TRICKY_DIR"
   [ -f "$TRICKY_DIR/keybox.xml" ] || cp "$TS_DST/keybox.xml" "$TRICKY_DIR/keybox.xml" 2>/dev/null || true
   [ -f "$TRICKY_DIR/target.txt" ] || cp "$TS_DST/target.txt" "$TRICKY_DIR/target.txt" 2>/dev/null || true
-  [ -f "$TS_DST/sepolicy.rule" ] && cp "$TS_DST/sepolicy.rule" "$TS_DST/sepolicy.rule" 2>/dev/null || true
   ui_print "  keybox + target scope staged in $TRICKY_DIR"
 fi
 

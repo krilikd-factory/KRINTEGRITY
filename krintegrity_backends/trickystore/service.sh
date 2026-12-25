@@ -5,6 +5,40 @@ MODDIR=${0%/*}
 [ "$MODDIR" = "$0" ] && MODDIR=.
 MODDIR=$(unset CDPATH; cd -- "$MODDIR" 2>/dev/null && pwd) || exit 1
 
+# --- KRINTEGRITY attestation-engine selection -------------------------------
+# One keystore slot, two interchangeable engines over the same
+# /data/adb/tricky_store/{keybox.xml,target.txt}:
+#   trickystore  -> TrickyStoreOSS native daemon (real-TEE leaf patch)
+#   teesim       -> TEESimulator-RS (software TEE; STRONG even when the
+#                   hardware TEE is broken — teeBroken=true)
+# Chosen by /data/adb/specter/config/val/tee_engine.val (teesim|trickystore|
+# auto). "auto" prefers the bundled TEESimulator-RS when present. If the
+# chosen engine cannot stay alive, the supervisor falls back to the other.
+KRIN_CFG_DIR="${SPECTER_DIR:-/data/adb/specter}/config/val"
+
+tee_cfg() {
+  _tc_v=""
+  [ -f "$KRIN_CFG_DIR/$1.val" ] && IFS= read -r _tc_v < "$KRIN_CFG_DIR/$1.val"
+  printf '%s' "${_tc_v:-$2}"
+  unset _tc_v
+}
+
+tee_engine_available() {
+  [ -x "$MODDIR/tee/supervisor" ] && [ -f "$MODDIR/tee/tee_classes.dex" ]
+}
+
+resolve_engine() {
+  _re=$(tee_cfg tee_engine auto)
+  case "$_re" in
+    teesim|trickystore) ;;
+    *) if tee_engine_available; then _re=teesim; else _re=trickystore; fi ;;
+  esac
+  # Never hand back an engine we cannot launch.
+  if [ "$_re" = teesim ] && ! tee_engine_available; then _re=trickystore; fi
+  printf '%s' "$_re"
+  unset _re
+}
+
 MAX_FAILURES=${TSOSS_SUPERVISOR_MAX_FAILURES:-5}
 STABILITY_SECONDS=${TSOSS_SUPERVISOR_STABILITY_SECONDS:-30}
 BACKOFF_MAX=${TSOSS_SUPERVISOR_BACKOFF_MAX:-16}
@@ -132,13 +166,21 @@ run_supervisor() {
   trap cleanup EXIT
   trap 'exit 1' HUP INT TERM
 
+  engine=$(resolve_engine)
+  echo "KRINTEGRITY: attestation engine = $engine"
   failures=0
   backoff=1
 
   while [ "$failures" -lt "$MAX_FAILURES" ]; do
     attempt=$((failures + 1))
     started=$(date +%s)
-    ./daemon "$MODDIR"
+    if [ "$engine" = teesim ]; then
+      # TEESimulator-RS: supervisor keeps the app_process daemon alive; our
+      # outer loop restarts the supervisor itself if it dies.
+      ./tee/supervisor ./tee/daemon "$MODDIR/tee"
+    else
+      ./daemon "$MODDIR"
+    fi
     status=$?
     finished=$(date +%s)
     runtime=$((finished - started))
@@ -146,14 +188,23 @@ run_supervisor() {
     if [ "$runtime" -ge "$STABILITY_SECONDS" ]; then
       failures=0
       backoff=1
-      echo "TrickyStoreOSS: daemon attempt $attempt exited $status after ${runtime}s; stability reset"
+      echo "KRINTEGRITY($engine): daemon attempt $attempt exited $status after ${runtime}s; stability reset"
       continue
     fi
 
     failures=$((failures + 1))
-    echo "TrickyStoreOSS: daemon attempt $attempt exited $status after ${runtime}s; failure $failures/$MAX_FAILURES"
+    echo "KRINTEGRITY($engine): daemon attempt $attempt exited $status after ${runtime}s; failure $failures/$MAX_FAILURES"
     if [ "$failures" -ge "$MAX_FAILURES" ]; then
-      echo "TrickyStoreOSS: daemon failure budget exhausted"
+      if [ "$engine" = teesim ]; then
+        # TEESimulator-RS could not stay up on this device/boot: fall back to
+        # the TrickyStoreOSS native daemon so keystore attestation still runs.
+        echo "KRINTEGRITY: TEESimulator-RS unstable, falling back to TrickyStoreOSS"
+        engine=trickystore
+        failures=0
+        backoff=1
+        continue
+      fi
+      echo "KRINTEGRITY($engine): daemon failure budget exhausted"
       return 1
     fi
 
