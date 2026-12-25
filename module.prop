@@ -1,0 +1,8 @@
+id=krintegrity
+name=KRINTEGRITY
+version=v1.0.0
+versionCode=10000
+author=krilikd (packager) — Specter: dpejoh; TrickyStoreOSS: beakthoven; PlayIntegrityFork: osm0sis & chiteroman; Tricky Addon: KOWX712
+description=Unified Play Integrity + TEE/keystore attestation + root-hiding stack. One drop-in: Specter control plane with bundled TrickyStoreOSS keystore backend, PlayIntegrityFork fingerprint spoof, and Tricky Addon target manager. Packaged by krilikd. Upstream authors credited in CREDITS.md.
+updateJson=https://raw.githubusercontent.com/krilikd/KRINTEGRITY/main/update.json
+banner=banner.png

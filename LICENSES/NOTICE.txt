@@ -1,0 +1,14 @@
+KRINTEGRITY bundles the following open-source modules. Each is the work of
+its author(s) and is used under that project's license. This NOTICE and the
+per-component module.prop files must be kept with any redistribution.
+
+- Specter — (c) dpejoh — https://github.com/dpejoh/specter
+- TrickyStoreOSS — (c) beakthoven — GPL-3.0 — https://github.com/beakthoven/TrickyStoreOSS
+- PlayIntegrityFork — (c) osm0sis & chiteroman — https://github.com/osm0sis/PlayIntegrityFork
+- Tricky Addon (Update Target List) — (c) KOWX712 — GPL-3.0 — https://github.com/KOWX712/Tricky-Addon-Update-Target-List
+
+Acknowledged (not bundled): AlwaysStrong — Evokerr, JingMatrix, Enginex0,
+osm0sis, KOWX712 — https://gitlab.com/Evokerr/AlwaysStrong
+
+Packaged by krilikd. Packaging (installer, layout, branding) only; no
+claim of authorship over the engines above.

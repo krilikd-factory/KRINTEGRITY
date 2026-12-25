@@ -1,0 +1,112 @@
+# shellcheck shell=sh
+# shellcheck disable=SC2034
+#
+# KRINTEGRITY — unified installer
+# Packaged by krilikd. Built on open-source upstreams (see CREDITS.md).
+#
+MODDIR="$MODPATH"
+
+print_banner() {
+  ui_print ""
+  ui_print "  ╔═══════════════════════════════════════╗"
+  ui_print "  ║        K R I N T E G R I T Y          ║"
+  ui_print "  ║   play integrity · tee · root-hide    ║"
+  ui_print "  ╚═══════════════════════════════════════╝"
+  ui_print "          packaged by krilikd"
+  ui_print ""
+}
+
+print_credits() {
+  ui_print "  ── built on open source ──"
+  ui_print "   · Specter            — dpejoh"
+  ui_print "   · TrickyStoreOSS     — beakthoven"
+  ui_print "   · PlayIntegrityFork  — osm0sis & chiteroman"
+  ui_print "   · Tricky Addon       — KOWX712"
+  ui_print "   full licenses: CREDITS.md / LICENSES/"
+  ui_print ""
+}
+
+print_banner
+print_credits
+
+# --- Context checks ---
+if [ "$BOOTMODE" != true ]; then
+  abort "! Install from Magisk / KernelSU / APatch manager — recovery is not supported"
+fi
+ui_print "- Android SDK: $API   ARCH: $ARCH"
+case "$ARCH" in
+  arm64) ABI_DIR="arm64-v8a" ;;
+  arm)   ABI_DIR="armeabi-v7a" ;;
+  x64)   ABI_DIR="x86_64" ;;
+  x86)   ABI_DIR="x86" ;;
+  *)     abort "! Unsupported architecture: $ARCH" ;;
+esac
+
+# --- Specter control-plane setup ---
+. "$MODPATH/lib/common.sh"
+
+ui_print "- Detecting root solution..."
+detect_root_solution
+[ "$ROOT_TYPE" != "Unknown" ] && ui_print "  $ROOT_TYPE"
+
+# Enforce a single keystore manager (disable competing tricky_store/teesim)
+if command -v ksm_enforce_singleton >/dev/null 2>&1; then
+  ksm_enforce_singleton | while IFS= read -r _ksm_id; do
+    [ -n "$_ksm_id" ] && ui_print "  disabled $_ksm_id (keystore conflict)"
+  done
+fi
+
+mkdir -p "$SPECTER_DIR" "$SPECTER_DIR/config" "$SPECTER_DIR/backup"
+touch "$SPECTER_DIR/.first_boot_pending"
+mkdir -p "$MODPATH/webroot/json"
+echo "{\"MODDIR\": \"$MODPATH\", \"SPECTER_DIR\": \"$SPECTER_DIR\"}" > "$MODPATH/webroot/json/module_paths.json"
+cp "$MODPATH/module.prop" "$MODPATH/module.prop.bak"
+cp "$MODPATH/config/conflicts.txt" "$SPECTER_DIR/config/conflicts.txt" 2>/dev/null || true
+install_inotifyd "$MODPATH"
+[ -f "$MODPATH/deps/classes.dex" ] && set_perm "$MODPATH/deps/classes.dex" 0 0 0644
+
+# ======================================================================
+# Bundled backends -> /data/adb/modules (installed in place, no network)
+# ======================================================================
+MODULES_DIR=/data/adb/modules
+BK="$MODPATH/krintegrity_backends"
+TRICKY_DIR=/data/adb/tricky_store
+
+install_backend() {  # <src_subdir> <dest_id> <label>
+  _src="$BK/$1"; _dst="$MODULES_DIR/$2"
+  [ -d "$_src" ] || { ui_print "! backend $1 missing, skipped"; return 1; }
+  ui_print "- Installing $3 -> modules/$2"
+  rm -rf "$_dst"; mkdir -p "$_dst"
+  cp -a "$_src/." "$_dst/"
+  rm -f "$_dst/remove" "$_dst/disable"
+  set_perm_recursive "$_dst" 0 0 0755 0644
+  echo "$_dst"
+}
+
+# ---- TrickyStoreOSS (keystore / TEE attestation daemon) ----
+TS_DST=$(install_backend trickystore tricky_store "TrickyStoreOSS (beakthoven)")
+if [ -n "$TS_DST" ] && [ -d "$TS_DST" ]; then
+  if [ -f "$TS_DST/lib/$ABI_DIR/libinject.so" ]; then
+    mv -f "$TS_DST/lib/$ABI_DIR/libinject.so" "$TS_DST/inject"
+    chmod 0755 "$TS_DST/inject"
+  fi
+  [ -f "$TS_DST/daemon" ] && chmod 0755 "$TS_DST/daemon"
+  mkdir -p "$TRICKY_DIR"
+  [ -f "$TRICKY_DIR/keybox.xml" ] || cp "$TS_DST/keybox.xml" "$TRICKY_DIR/keybox.xml" 2>/dev/null || true
+  [ -f "$TRICKY_DIR/target.txt" ] || cp "$TS_DST/target.txt" "$TRICKY_DIR/target.txt" 2>/dev/null || true
+  [ -f "$TS_DST/sepolicy.rule" ] && cp "$TS_DST/sepolicy.rule" "$TS_DST/sepolicy.rule" 2>/dev/null || true
+  ui_print "  keybox + target scope staged in $TRICKY_DIR"
+fi
+
+# ---- PlayIntegrityFork (fingerprint / basic+device verdict) ----
+install_backend pif playintegrityfork "PlayIntegrityFork (osm0sis & chiteroman)" >/dev/null
+
+# ---- Tricky Addon (target.txt WebUI) ----
+install_backend addon TA_utl "Tricky Addon (KOWX712)" >/dev/null
+
+ui_print ""
+ui_print "- Stack installed. Reboot to activate."
+ui_print "  Control: open KRINTEGRITY WebUI (KSU/APatch) after reboot."
+ui_print ""
+set_perm_recursive "$MODPATH" 0 0 0755 0644
+return 0
