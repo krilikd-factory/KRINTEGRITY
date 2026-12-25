@@ -18,9 +18,12 @@ OUT="$(cd "$(dirname "$OUT")" 2>/dev/null && pwd)/$(basename "$OUT")" || OUT="$R
 rm -f "$OUT"
 zip -r9 -X "$OUT" . \
   -x '.git/*' '.github/*' 'scripts/*' 'docs/*' '*.zip' 'update.json' \
-     'README.md' 'CHANGELOG.md' '.gitignore' '.gitattributes' >/dev/null
+     'README.md' 'CHANGELOG.md' '.gitignore' '.gitattributes' \
+     'banner.png' >/dev/null
 
 echo "Built: $OUT"
 echo "Size:  $(du -h "$OUT" | cut -f1)"
 echo "--- contents (top) ---"
-unzip -l "$OUT" | awk 'NR<=4 || /module.prop|update-binary|customize.sh|webroot\/index.html|banner.png/'
+unzip -l "$OUT" | awk 'NR<=4 || /module.prop|update-binary|customize.sh|action.sh|webroot\/index.html/'
+# banner.png is intentionally NOT bundled: module.prop pulls it from raw.githubusercontent.
+if unzip -l "$OUT" | grep -q 'banner.png'; then echo "! banner.png leaked into zip" >&2; exit 1; fi
