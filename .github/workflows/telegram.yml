@@ -1,0 +1,51 @@
+name: Telegram deliver
+
+# On-demand: build the flashable zip from the chosen branch/tag and send it to a
+# Telegram chat — the group, a forum topic, or your private DM — without cutting a
+# GitHub release. Run it from the Actions tab (pick the branch/tag in "Run workflow").
+#
+# Needs the TELEGRAM_BOT_TOKEN secret. To receive it in your DM, send the bot /start
+# once first and pass your numeric chat id.
+
+on:
+  workflow_dispatch:
+    inputs:
+      chat:
+        description: 'Target chat: @group or a numeric id (your DM)'
+        required: true
+        default: '@KRILIKD'
+      topic:
+        description: 'Forum topic id (optional, groups only)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    env:
+      TG_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read version
+        id: v
+        run: echo "ver=$(sed -n 's/^version=//p' module.prop | head -1)" >> "$GITHUB_OUTPUT"
+
+      - name: Build flashable zip
+        run: |
+          chmod +x scripts/build-zip.sh
+          scripts/build-zip.sh "KRINTEGRITY-${{ steps.v.outputs.ver }}.zip"
+
+      - name: Send to Telegram
+        if: ${{ env.TG_TOKEN != '' }}
+        env:
+          TG_CHAT: ${{ github.event.inputs.chat }}
+          TG_TOPIC: ${{ github.event.inputs.topic }}
+        run: python3 .github/scripts/tg_send.py "KRINTEGRITY-${{ steps.v.outputs.ver }}.zip" "${{ steps.v.outputs.ver }}"
+
+      - name: No token configured
+        if: ${{ env.TG_TOKEN == '' }}
+        run: echo "::warning::TELEGRAM_BOT_TOKEN is not set — nothing was sent"

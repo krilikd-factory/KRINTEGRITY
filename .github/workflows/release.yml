@@ -7,8 +7,12 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag, e.g. v1.0.0'
+        description: 'Release tag, e.g. v1.0.1'
         required: true
+      private_chat:
+        description: 'Also deliver the build to this private Telegram chat id (optional)'
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -16,6 +20,10 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      # Shared family bot. Set TELEGRAM_BOT_TOKEN as a repo or org Actions secret;
+      # without it the Telegram steps are skipped and the release still publishes.
+      TG_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
     steps:
       - uses: actions/checkout@v4
 
@@ -43,6 +51,7 @@ jobs:
           scripts/build-zip.sh "KRINTEGRITY-${{ steps.v.outputs.tag }}.zip"
 
       - name: Publish release
+        id: release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.v.outputs.tag }}
@@ -50,3 +59,19 @@ jobs:
           body_path: CHANGELOG.md
           files: KRINTEGRITY-${{ steps.v.outputs.tag }}.zip
           fail_on_unmatched_files: true
+
+      # ---- Telegram (runs on the GitHub runner; the build sandbox cannot) ----
+      - name: Announce on Telegram (@KRILIKD)
+        if: ${{ env.TG_TOKEN != '' }}
+        env:
+          TG_CHAT: '@KRILIKD'
+          TG_TOPIC: ${{ secrets.TELEGRAM_TOPIC_KRINTEGRITY }}
+          RELEASE_URL: ${{ steps.release.outputs.url }}
+        run: python3 .github/scripts/tg_send.py "KRINTEGRITY-${{ steps.v.outputs.tag }}.zip" "${{ steps.v.outputs.tag }}"
+
+      - name: Deliver to a private Telegram chat
+        if: ${{ env.TG_TOKEN != '' && github.event_name == 'workflow_dispatch' && github.event.inputs.private_chat != '' }}
+        env:
+          TG_CHAT: ${{ github.event.inputs.private_chat }}
+          RELEASE_URL: ${{ steps.release.outputs.url }}
+        run: python3 .github/scripts/tg_send.py "KRINTEGRITY-${{ steps.v.outputs.tag }}.zip" "${{ steps.v.outputs.tag }}"
