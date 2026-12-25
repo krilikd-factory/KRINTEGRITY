@@ -71,6 +71,7 @@
       cancel: "Отмена", confirm: "Подтвердить", close: "Закрыть", run: "Запустить",
       foot_by: "ложа krilikd",
       st_installed: "установлен", st_missing: "не установлен", st_aosp: "AOSP (заменить)",
+      kb_expires_soon: "Keybox скоро истекает —",
       st_revoked: "отозван", st_expired: "просрочен", st_softban: "soft-ban", st_valid: "здоров",
       st_on: "вкл", st_off: "выкл", st_none: "нет", st_valid_cert: "действителен", st_invalid_cert: "недействителен",
       e_auto: "Авто", e_teesim: "TEE-Simulator", e_trickystore: "TrickyStore",
@@ -124,6 +125,7 @@
       cancel: "Cancel", confirm: "Confirm", close: "Close", run: "Run",
       foot_by: "krilikd lodge",
       st_installed: "installed", st_missing: "missing", st_aosp: "AOSP (replace)",
+      kb_expires_soon: "Keybox expires soon —",
       st_revoked: "revoked", st_expired: "expired", st_softban: "soft-ban", st_valid: "healthy",
       st_on: "on", st_off: "off", st_none: "none", st_valid_cert: "valid", st_invalid_cert: "invalid",
       e_auto: "Auto", e_teesim: "TEE-Simulator", e_trickystore: "TrickyStore",
@@ -420,7 +422,9 @@
   function keyboxNote(kb, ver) {
     if (!kb || kb.installed !== true) return t("d_none");
     if (kb.revoked && kb.revocation_source) return t("st_revoked") + " · " + kb.revocation_source + (kb.revocation_reason ? " (" + kb.revocation_reason + ")" : "");
+    if (kb.expired) return t("st_expired") + (kb.expires_at ? " · " + fmtDate(kb.expires_at) : "");
     if (kb.aosp) return t("kb_auto_replace_sub");
+    if (kb.expires_soon && kb.expires_at) return t("kb_expires_soon") + " " + fmtDate(kb.expires_at);
     return "";
   }
   function certLabel(v) {

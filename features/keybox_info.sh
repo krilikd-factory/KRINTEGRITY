@@ -189,6 +189,42 @@ if [ -f "$KEYBOX_FILE" ]; then
   fi
 fi
 
+# --- STRONG readiness + expiry (canonical, server-computed) ---
+# Fall back to the X.509 leaf NotAfter when the catalog gave no RKP expiry, so
+# the AOSP placeholder and offline keyboxes still surface an expiry date.
+if [ "$_installed" = "true" ] && [ -z "$_expires_at" ]; then
+  _expires_at=$(keybox_leaf_expiry "$KEYBOX_FILE" 2>/dev/null || true)
+fi
+_expires_soon=false
+if [ -n "$_expires_at" ] && [ "$_expired" != "true" ]; then
+  _exp_epoch=$(date -u -D '%Y-%m-%dT%H:%M:%SZ' -d "$_expires_at" +%s 2>/dev/null \
+            || date -u -d "$_expires_at" +%s 2>/dev/null || echo "")
+  _now_epoch=$(date -u +%s 2>/dev/null || echo "")
+  if [ -n "$_exp_epoch" ] && [ -n "$_now_epoch" ]; then
+    _delta=$(( _exp_epoch - _now_epoch ))
+    [ "$_delta" -gt 0 ] && [ "$_delta" -le 2592000 ] && _expires_soon=true   # <= 30 days
+  fi
+  unset _exp_epoch _now_epoch _delta
+fi
+
+_strong_ready=false
+if [ "$_installed" != "true" ]; then
+  _strong_reason="no keybox installed"
+elif [ "$_aosp" = "true" ]; then
+  _strong_reason="AOSP software keybox - BASIC/DEVICE only; add a valid hardware keybox for STRONG"
+elif [ "$_revoked" = "true" ]; then
+  _strong_reason="keybox revoked by Google"
+elif [ "$_softbanned" = "true" ]; then
+  _strong_reason="keybox suspended / soft-banned"
+elif [ "$_expired" = "true" ]; then
+  _strong_reason="keybox certificate expired"
+elif [ "$_cert_validity" != "valid" ]; then
+  _strong_reason="keybox certificate not valid ($_cert_validity)"
+else
+  _strong_ready=true
+  _strong_reason="valid keybox, not revoked - STRONG ready"
+fi
+
 # Escape only once per field; command substitution would fork a shell per
 # value and dominates the runtime on-device.
 _esc_source=$_source; _esc_source=${_esc_source//\\/\\\\}; _esc_source=${_esc_source//\"/\\\"}
@@ -203,6 +239,7 @@ _esc_rev_source=$_revocation_source; _esc_rev_source=${_esc_rev_source//\\/\\\\}
 _esc_rev_checked=$_revocation_checked_at; _esc_rev_checked=${_esc_rev_checked//\\/\\\\}; _esc_rev_checked=${_esc_rev_checked//\"/\\\"}
 _esc_file_path=$_file_path; _esc_file_path=${_esc_file_path//\\/\\\\}; _esc_file_path=${_esc_file_path//\"/\\\"}
 _esc_file_modified=$_file_modified; _esc_file_modified=${_esc_file_modified//\\/\\\\}; _esc_file_modified=${_esc_file_modified//\"/\\\"}
+_esc_reason=$_strong_reason; _esc_reason=${_esc_reason//\\/\\\\}; _esc_reason=${_esc_reason//\"/\\\"}
 
 _expires_json="null"
 [ -n "$_expires_at" ] && {
@@ -225,6 +262,9 @@ cat <<EOF > "$INFO_PATH"
   "expires_at": $_expires_json,
   "expired": $_expired,
   "cert_validity": "$_cert_validity",
+  "strong_ready": $_strong_ready,
+  "strong_reason": "$_esc_reason",
+  "expires_soon": $_expires_soon,
   "serial": "$_esc_serial",
   "is_private": $_is_private_val,
   "checked_at": "$_esc_checked",
@@ -252,8 +292,14 @@ if [ "$_installed" = "true" ]; then
   else
     log_i "KEYBOX_INFO" "Keybox is installed"
   fi
+  if [ "$_strong_ready" = "true" ]; then
+    log_i "KEYBOX_INFO" "STRONG readiness: READY ($_strong_reason)"
+  else
+    log_w "KEYBOX_INFO" "STRONG readiness: NOT READY - $_strong_reason"
+  fi
+  [ "$_expires_soon" = "true" ] && log_w "KEYBOX_INFO" "Keybox expires soon: $_expires_at"
 fi
-unset _installed _aosp _source _source_version _text _up_to_date _latest_version _revoked _softbanned _rkp _expires_at _expires_json _expired _serial _serial_dec _history_json _entry _provider _latest_for_source _is_private_val _checked_at _revocation_status _revocation_reason _revocation_source _revocation_checked_at _file_path _file_size _file_modified _cat_rev_status _esc_source _esc_source_version _esc_text _esc_latest _esc_serial _esc_checked _esc_rev_status _esc_rev_reason _esc_rev_source _esc_rev_checked _esc_file_path _esc_file_modified _esc_expires
+unset _installed _aosp _source _source_version _text _up_to_date _latest_version _revoked _softbanned _rkp _expires_at _expires_json _expired _serial _serial_dec _history_json _entry _provider _latest_for_source _is_private_val _checked_at _revocation_status _revocation_reason _revocation_source _revocation_checked_at _file_path _file_size _file_modified _cat_rev_status _esc_source _esc_source_version _esc_text _esc_latest _esc_serial _esc_checked _esc_rev_status _esc_rev_reason _esc_rev_source _esc_rev_checked _esc_file_path _esc_file_modified _esc_expires _expires_soon _strong_ready _strong_reason _esc_reason
 log_i "KEYBOX_INFO" "Keybox info check complete"
 write_webui_state
 exit 0

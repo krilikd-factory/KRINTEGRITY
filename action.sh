@@ -131,6 +131,25 @@ _force_keybox=$(cfg_get toggle_action_force_keybox 0)
   sh "$MODDIR/features/keybox_info.sh" --if-needed >/dev/null 2>&1 || true
   sh "$MODDIR/features/keystore_info.sh" >/dev/null 2>&1 || true
   sh "$MODDIR/features/modules_state.sh" >/dev/null 2>&1 || true
+
+  # STRONG readiness summary (verdict computed by keybox_info.sh above)
+  _ki="$MODDIR/webroot/json/keybox_info.json"
+  if [ -f "$_ki" ]; then
+    _sr=$(sed -n 's/.*"strong_ready"[[:space:]]*:[[:space:]]*\(true\|false\).*/\1/p' "$_ki" | head -1)
+    _rsn=$(sed -n 's/.*"strong_reason"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$_ki" | head -1)
+    _exp=$(sed -n 's/.*"expires_at"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$_ki" | head -1)
+    _soon=$(sed -n 's/.*"expires_soon"[[:space:]]*:[[:space:]]*\(true\|false\).*/\1/p' "$_ki" | head -1)
+    log_u "ACTION" ""
+    if [ "$_sr" = "true" ]; then
+      log_i "ACTION" "STRONG readiness: READY - ${_rsn:-valid keybox}"
+    else
+      log_w "ACTION" "STRONG readiness: NOT READY - ${_rsn:-add a valid keybox}"
+    fi
+    [ "$_soon" = "true" ] && [ -n "$_exp" ] && log_w "ACTION" "Keybox expires soon: $_exp"
+    unset _sr _rsn _exp _soon
+  fi
+  unset _ki
+
   write_webui_state
   # Build the setup snapshot in a detached background process; the WebUI
   # serves the previous copy immediately and replaces it when this finishes.

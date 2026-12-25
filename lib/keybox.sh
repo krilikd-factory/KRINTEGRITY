@@ -99,6 +99,80 @@ keybox_cert_validity() {
   )
 }
 
+# Earliest X.509 NotAfter among the leaf/intermediate certificates of a keybox,
+# as YYYY-MM-DDTHH:MM:SSZ. Self-signed roots are trust anchors (not date-gated
+# by verifiers) and are used only when no non-root certificate is present.
+# Empty output on parse failure. Lets the WebUI show an expiry date and warn
+# before a keybox (including the AOSP placeholder) lapses.
+keybox_leaf_expiry() {
+  (
+    _ke_file="$1"
+    [ -f "$_ke_file" ] || exit 0
+    _ke_tmp="${SPECTER_DIR:-/data/adb/specter}/tmp"
+    mkdir -p "$_ke_tmp" 2>/dev/null || exit 0
+    chmod 700 "$_ke_tmp" 2>/dev/null || true
+    _ke_dir=$(mktemp -d "$_ke_tmp/specter-exp.XXXXXX") || exit 0
+    trap 'rm -rf "$_ke_dir" "$_ke_dir.der"' EXIT
+    sed 's/-----BEGIN CERTIFICATE-----/\n-----BEGIN CERTIFICATE-----\n/g; s/-----END CERTIFICATE-----/\n-----END CERTIFICATE-----\n/g' "$_ke_file" \
+    | awk -v dir="$_ke_dir" '
+      /-----BEGIN CERTIFICATE-----/ { if (inside) { bad=1; exit } inside=1; n++; next }
+      /-----END CERTIFICATE-----/ { if (!inside) { bad=1; exit } close(dir "/" n); inside=0; next }
+      inside { gsub(/[[:space:]]/, ""); print > (dir "/" n) }
+      END { if (bad || inside || !n) exit 1 }
+    ' || exit 0
+    _ke_best=""; _ke_best_any=""
+    for _ke_c in "$_ke_dir"/*; do
+      [ -f "$_ke_c" ] || continue
+      base64 -d < "$_ke_c" > "$_ke_dir.der" 2>/dev/null || continue
+      _ke_line=$(od -An -v -tx1 "$_ke_dir.der" | tr -d ' \n' | awk '
+        function byte(p){return index("0123456789abcdef",substr(hex,p,1))-1}
+        function number(p){return byte(p)*16+byte(p+1)}
+        function tlv(p,limit, len,n,i){
+          if(p+3>limit||byte(p)<0||byte(p+1)<0)return 0
+          tag=substr(hex,p,2);len=number(p+2);p+=4
+          if(len>=128){n=len-128;if(n<1||n>4||p+n*2-1>limit)return 0;len=0;for(i=0;i<n;i++)len=len*256+number(p+i*2);p+=n*2}
+          start=p;end=p+len*2-1;nextpos=end+1;return end<=limit
+        }
+        function xtime(p,e, s,i,c,y){
+          s="";for(i=p;i<=e;i+=2){c=number(i);if(c<0||c>127)return "";s=s sprintf("%c",c)}
+          if(tag=="17"&&s~/^[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]Z$/){y=substr(s,1,2)+0;return (y>=50?"19":"20") substr(s,1,12)}
+          if(tag=="18"&&s~/^[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]Z$/)return substr(s,1,14)
+          return ""
+        }
+        { hex=tolower($0);limit=length(hex)
+          if(!tlv(1,limit)||tag!="30"||nextpos!=limit+1)exit 1
+          if(!tlv(start,end)||tag!="30")exit 1
+          tbsend=end;p=start
+          if(!tlv(p,tbsend))exit 1
+          if(tag=="a0"){p=nextpos;if(!tlv(p,tbsend))exit 1}
+          if(tag!="02")exit 1
+          p=nextpos;if(!tlv(p,tbsend)||tag!="30")exit 1
+          p=nextpos;ip=p;if(!tlv(p,tbsend)||tag!="30")exit 1
+          issuer=substr(hex,ip,nextpos-ip)
+          p=nextpos;if(!tlv(p,tbsend)||tag!="30")exit 1
+          vnext=nextpos;vend=end;p=start
+          if(!tlv(p,vend))exit 1;before=xtime(start,end);p=nextpos
+          if(!tlv(p,vend))exit 1;after=xtime(start,end)
+          if(before==""||after=="")exit 1
+          p=vnext;sp=p;if(!tlv(p,tbsend)||tag!="30")exit 1
+          subject=substr(hex,sp,nextpos-sp)
+          print after "|" (issuer==subject?"root":"leaf")
+        }
+      ') || continue
+      _ke_after=${_ke_line%|*}
+      case "$_ke_after" in *[!0-9]*|"") continue ;; esac
+      if [ -z "$_ke_best_any" ] || [ "$_ke_after" -lt "$_ke_best_any" ]; then _ke_best_any=$_ke_after; fi
+      case "$_ke_line" in
+        *"|leaf") if [ -z "$_ke_best" ] || [ "$_ke_after" -lt "$_ke_best" ]; then _ke_best=$_ke_after; fi ;;
+      esac
+    done
+    rm -f "$_ke_dir.der"
+    [ -n "$_ke_best" ] || _ke_best=$_ke_best_any
+    [ -n "$_ke_best" ] || exit 0
+    printf '%s\n' "$_ke_best" | sed 's/\(....\)\(..\)\(..\)\(..\)\(..\)\(..\)/\1-\2-\3T\4:\5:\6Z/'
+  )
+}
+
 # True when FILE is the standard AOSP software-attestation keybox shipped as
 # the default template by keystore backends (Tricky Store, TEESimulator,
 # OhMyKeymint). Its certificates are valid and unrevoked, but it is not a
