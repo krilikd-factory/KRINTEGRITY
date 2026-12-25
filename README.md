@@ -55,12 +55,20 @@ Acknowledged: **AlwaysStrong** (Evokerr, JingMatrix, Enginex0, osm0sis, KOWX712)
 
 | Step | |
 |:---:|:---|
-| 0️⃣ | Remove other keystore managers (Tricky Store / TEE Simulator / OhMyKeymint) and standalone PIF/PlayIntegrityFork from your root manager — the installer disables obvious conflicts, but a clean start is safer. |
+| 0️⃣ | Remove the standalone modules this one replaces — **Specter, Tricky Store OSS, Tricky Addon, Play Integrity Fork** (and any other keystore manager: TEE Simulator / OhMyKeymint). All four are bundled here; your data is carried over (see below). |
 | 1️⃣ | Flash `KRINTEGRITY-v*.zip` in KernelSU / APatch / Magisk. |
 | 2️⃣ | Reboot. |
 | 3️⃣ | Open the **KRINTEGRITY** WebUI, pick a keybox, set your target apps, run the Action. |
 
 Requirements: Android 8+ (API 29+), arm64-v8a / armeabi-v7a / x86_64 / x86.
+
+> [!TIP]
+> **Migrating from the separate modules?** You can delete all four safely:
+> - `keybox.xml`, `target.txt`, `security_patch.txt` live in `/data/adb/tricky_store` — outside the modules, so they survive on their own.
+> - The control config lives in `/data/adb/specter` and is never wiped.
+> - Your **PIF fingerprint** is carried across automatically: the installer preserves `custom.pif.*` and keeps a copy in `/data/adb/specter/pif`. If you prefer to delete everything *first*, run the backup helper ([`docs/krintegrity-backup.sh`](docs/krintegrity-backup.sh), Termux + root) once beforehand — it also drops a restore anchor in `/data/adb/.krintegrity_migrate` that the installer picks up.
+>
+> If no custom fingerprint is found, PIF simply auto-generates a fresh valid one on first boot.
 
 > [!NOTE]
 > A valid **keybox** is required for STRONG/DEVICE hardware attestation. KRINTEGRITY ships the AOSP software keybox only; a hardware keybox is yours to supply.

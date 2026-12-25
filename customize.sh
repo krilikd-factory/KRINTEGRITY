@@ -112,7 +112,57 @@ if [ -n "$TS_DST" ] && [ -d "$TS_DST" ]; then
 fi
 
 # ---- PlayIntegrityFork (fingerprint / basic+device verdict) ----
+# True all-in-one: preserve the user's PIF fingerprint across this in-place
+# reinstall so the standalone PIF module — and the other three — can be
+# removed with nothing lost. keybox / target / security_patch already live
+# outside the module dirs (in $TRICKY_DIR) and survive on their own; the
+# Specter control config lives in $SPECTER_DIR and is never wiped here.
+PIF_DST="$MODULES_DIR/playintegrityfork"
+PIF_STORE="$SPECTER_DIR/pif"                        # module-independent, persists
+PIF_MIGRATE="/data/adb/.krintegrity_migrate/pif"   # drop written by the backup helper
+PIF_HOLD="$SPECTER_DIR/backup/pif"
+PIF_CFG_FILES="custom.pif.json custom.pif.prop custom.app_replace_list.txt pif.json autopif.json skipaddprop skipdelprop skipmatchdevice skippersistprop"
+
+# 1) capture existing config BEFORE the backend is wiped & reinstalled.
+#    priority (most current first): live module dir > our store > migrate drop.
+_pif_src=""
+for _d in "$PIF_DST" "${PIF_DST}_update" "$PIF_STORE" "$PIF_MIGRATE"; do
+  [ -d "$_d" ] || continue
+  for _f in $PIF_CFG_FILES; do
+    if [ -f "$_d/$_f" ]; then _pif_src="$_d"; break; fi
+  done
+  [ -n "$_pif_src" ] && break
+done
+if [ -n "$_pif_src" ]; then
+  mkdir -p "$PIF_HOLD"
+  for _f in $PIF_CFG_FILES; do
+    [ -f "$_pif_src/$_f" ] && cp -af "$_pif_src/$_f" "$PIF_HOLD/$_f" 2>/dev/null
+  done
+  ui_print "- PIF config found — will be preserved"
+fi
+
 install_backend pif playintegrityfork "PlayIntegrityFork (osm0sis & chiteroman)" >/dev/null
+
+# 2) restore the captured config over the freshly staged default
+if [ -d "$PIF_HOLD" ] && [ -d "$PIF_DST" ]; then
+  _pif_restored=0
+  for _f in $PIF_CFG_FILES; do
+    if [ -f "$PIF_HOLD/$_f" ]; then
+      cp -af "$PIF_HOLD/$_f" "$PIF_DST/$_f" 2>/dev/null && _pif_restored=1
+    fi
+  done
+  [ "$_pif_restored" = 1 ] && ui_print "  PIF custom fingerprint restored"
+fi
+
+# 3) persist the active config where module churn cannot reach it
+if [ -d "$PIF_DST" ]; then
+  mkdir -p "$PIF_STORE"
+  for _f in $PIF_CFG_FILES; do
+    [ -f "$PIF_DST/$_f" ] && cp -af "$PIF_DST/$_f" "$PIF_STORE/$_f" 2>/dev/null
+  done
+  set_perm_recursive "$PIF_DST" 0 0 0755 0644 2>/dev/null || true
+fi
+unset _pif_src _pif_restored _d _f
 
 # ---- Tricky Addon (target.txt WebUI) ----
 install_backend addon TA_utl "Tricky Addon (KOWX712)" >/dev/null

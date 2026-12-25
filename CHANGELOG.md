@@ -1,5 +1,29 @@
 # KRINTEGRITY — Changelog
 
+## v1.0.1
+
+True all-in-one: safe to remove the four standalone modules.
+
+### Changed
+- **Installer now preserves your Play Integrity Fork fingerprint.** The
+  bundled PIF is staged in place, but the installer first captures any
+  existing PIF config (`custom.pif.json` / `custom.pif.prop` / app-replace
+  and skip lists), reinstalls, then restores it — and keeps a copy in a
+  module-independent store (`/data/adb/specter/pif`). So you can delete the
+  old **Specter + Tricky Store OSS + Tricky Addon + Play Integrity Fork**
+  and lose nothing: keybox / target / security-patch already live in
+  `/data/adb/tricky_store`, the control config in `/data/adb/specter`, and
+  the fingerprint is now carried across too.
+- **Backup helper drops a restore anchor on `/data`.** The migration backup
+  additionally stages PIF config to `/data/adb/.krintegrity_migrate`, which
+  survives module deletion, so even "delete all four first, then flash"
+  restores the fingerprint automatically.
+
+### Notes
+- Bundled engines are at their latest upstream tags: TrickyStore OSS
+  `v3.1.0`, Play Integrity Fork `v19`, Tricky Addon `v5.0-beta.4`
+  (latest tag; `v4.4` is the latest stable).
+
 ## v1.0.0
 
 First public build of the KRINTEGRITY attestation stack.
