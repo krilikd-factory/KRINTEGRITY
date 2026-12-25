@@ -4,7 +4,7 @@
 </p>
 
 <p align="center">
-  <img src="banner.png" alt="KRINTEGRITY — Play Integrity · TEE · root-hide" width="100%">
+  <img src="docs/assets/readme-banner.svg" alt="KRINTEGRITY — Play Integrity · TEE · root-hide" width="100%">
 </p>
 
 <p align="center"><strong>Play Integrity, hardware keystore attestation and root-hiding — one drop-in stack.</strong></p>
