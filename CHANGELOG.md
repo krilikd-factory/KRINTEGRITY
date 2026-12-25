@@ -2,7 +2,7 @@
 
 ## v1.0.0
 
-First public build of the △ KRINTEGRITY attestation stack.
+First public build of the KRINTEGRITY attestation stack.
 
 ### Added
 - **Bundled software TEE — TEESimulator-RS.** A selectable attestation
@@ -14,8 +14,8 @@ First public build of the △ KRINTEGRITY attestation stack.
   `/data/adb/tricky_store/{keybox.xml,target.txt}`.
 - **New masonic WebUI** in the AutoSystemBoost / KriZygisk visual
   language — emerald + AMOLED, three themes (dark / light / Liquid
-  Glass), RU + EN — with a masonic layer (all-seeing-eye seal, pyramid
-  keystone, gold hairlines). Live BASIC / DEVICE / STRONG verdicts, a
+  Glass), RU + EN — with a masonic layer (the Key seal, compass wards,
+  gold hairlines). Live BASIC / DEVICE / STRONG verdicts, a
   one-tap integrity rite, keybox status & refresh, the engine selector,
   fingerprint refresh, Widevine L1 and automation toggles.
 - **Widevine L1** is now a first-class action: a manual WebUI button and

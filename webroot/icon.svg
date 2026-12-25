@@ -1,32 +1,36 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
   <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#5FF0C2"/>
-      <stop offset=".55" stop-color="#3EE6B0"/>
-      <stop offset="1" stop-color="#0F9E73"/>
-    </linearGradient>
-    <radialGradient id="eye" cx="50%" cy="50%" r="60%">
-      <stop offset="0" stop-color="#eafff8"/>
-      <stop offset="1" stop-color="#063d2d"/>
+    <radialGradient id="bg" cx="50%" cy="45%" r="70%">
+      <stop offset="0" stop-color="#0f4a38"/><stop offset=".6" stop-color="#072a20"/><stop offset="1" stop-color="#03130e"/>
     </radialGradient>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#00CC99"/><stop offset="1" stop-color="#006852"/>
+    </linearGradient>
+    <linearGradient id="hl" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="glow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="10"/></filter>
   </defs>
-  <rect width="64" height="64" rx="16" fill="#02130E"/>
-  <rect x="3" y="3" width="58" height="58" rx="14" fill="url(#g)"/>
-  <!-- pyramid -->
-  <g fill="none" stroke="#02130E" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round">
-    <path d="M32 13 L54 52 H10 Z"/>
-    <!-- detached capstone course -->
-    <path d="M21 31 H43"/>
-    <!-- masonry courses -->
-    <path d="M16.5 41 H47.5" stroke-width="2" stroke-opacity=".5"/>
+  <rect width="256" height="256" fill="url(#bg)"/>
+  <g stroke="#00f0b4" stroke-opacity=".18" stroke-width="2" fill="none">
+    <path d="M0 70 C60 70 60 110 128 110 S196 70 256 70"/>
+    <path d="M0 186 C60 186 60 146 128 146 S196 186 256 186"/>
   </g>
-  <!-- rays from the apex -->
-  <g stroke="#02130E" stroke-width="2" stroke-linecap="round" stroke-opacity=".55">
-    <path d="M32 7 V2.5"/><path d="M24 8 l-2.2 -3.4"/><path d="M40 8 l2.2 -3.4"/>
+  <rect x="46" y="46" width="164" height="164" rx="22" fill="#00f0b4" opacity=".35" filter="url(#glow)"/>
+  <rect x="46" y="46" width="164" height="164" rx="22" fill="url(#g)"/>
+  <rect x="53" y="51" width="150" height="61" rx="20" fill="url(#hl)"/>
+
+  <!-- KRINTEGRITY mark: a hexagonal-bow key (unique to this module) -->
+  <g fill="none" stroke="#02130e" stroke-width="13" stroke-linejoin="round" stroke-linecap="round">
+    <!-- bow: pointy-top hexagon -->
+    <path d="M128 56 L159 74 L159 110 L128 128 L97 110 L97 74 Z"/>
+    <!-- shaft -->
+    <path d="M128 128 V190" stroke-width="15"/>
+    <!-- teeth -->
+    <path d="M128 165 H151"/>
+    <path d="M128 185 H143"/>
   </g>
-  <!-- all-seeing eye in the capstone -->
-  <g fill="none" stroke="#02130E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M25 23 Q32 17 39 23 Q32 29 25 23 Z"/>
-  </g>
-  <circle cx="32" cy="23" r="2.6" fill="url(#eye)" stroke="#02130E" stroke-width="1.1"/>
+  <!-- keyhole inside the bow -->
+  <circle cx="128" cy="88" r="7" fill="#02130e"/>
+  <path d="M128 92 V104" stroke="#02130e" stroke-width="5" stroke-linecap="round"/>
 </svg>

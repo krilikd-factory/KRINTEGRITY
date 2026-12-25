@@ -33,7 +33,7 @@ KRINTEGRITY is a **packaging** — it bundles existing open-source modules into 
 >
 > 🜂 **STRONG even on a broken TEE.** The bundled TEESimulator-RS engine is selectable (`Auto / TEE-Sim / TrickyStore`); on devices whose hardware TEE is broken (`teeBroken=true`) it supplies attestation in software so STRONG stays reachable, with automatic fallback to the hardware daemon.
 >
-> 🎛️ **Convenient control.** A bespoke WebUI in the AutoSystemBoost / KriZygisk visual language (emerald + AMOLED, three themes: dark / light / Liquid Glass, RU + EN) with a masonic layer — all-seeing-eye seal, pyramid keystone — drives the integrity rite, keybox install/refresh, engine choice, fingerprint, Widevine L1, target scope and automation.
+> 🎛️ **Convenient control.** A bespoke WebUI in the AutoSystemBoost / KriZygisk visual language (emerald + AMOLED, three themes: dark / light / Liquid Glass, RU + EN) with a masonic layer — the Key seal, gold hairlines and compass wards — drives the integrity rite, keybox install/refresh, engine choice, fingerprint, Widevine L1, target scope and automation.
 >
 > 🤝 **House style.** Sits next to [KriZygisk](https://github.com/krilikd-factory/KriZygisk) and [AutoSystemBoost](https://github.com/krilikd-factory/AutoSystemBoost): same packaging discipline, same honesty about upstream.
 
