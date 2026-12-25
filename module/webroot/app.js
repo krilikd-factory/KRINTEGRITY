@@ -117,8 +117,18 @@
     b.classList.toggle("active", b.getAttribute("data-theme-choice") === current);
   });
 
+  async function collectLogs() {
+    $("btn-logs").disabled = true;
+    $("action-log").hidden = false;
+    $("action-log").textContent = "Collecting logs...";
+    var r = await run("sh " + MOD + "/collect_logs.sh 2>&1");
+    $("action-log").textContent = (r.stdout || "") + (r.stderr || "");
+    $("btn-logs").disabled = false;
+  }
+
   $("btn-refresh").addEventListener("click", refresh);
   $("btn-action").addEventListener("click", runAction);
+  $("btn-logs").addEventListener("click", collectLogs);
   $("btn-save-target").addEventListener("click", saveTarget);
   $("btn-reload-target").addEventListener("click", loadTarget);
 
