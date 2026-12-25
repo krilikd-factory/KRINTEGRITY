@@ -58,6 +58,7 @@
       en_pif_title: "Play Integrity Fix", en_pif_model: "Профиль устройства", en_pif_update: "Обновить отпечаток",
       en_wv_title: "Widevine L1", en_wv_run: "Восстановить L1",
       en_wv_note: "Восстановление уровня защиты DRM L1 для HD-стриминга. Делайте это осознанно.",
+      en_wv_boot: "Восстанавливать при ритуале", en_wv_boot_sub: "Впрыск L1 в составе «Освятить» (кроме первой загрузки)",
       en_wv_confirm: "Запустить впрыск аттестации Widevine? Требуется устройство Qualcomm и сеть.",
       en_auto_title: "Автоматика",
       en_auto_target: "Авто-таргетинг приложений",
@@ -110,6 +111,7 @@
       en_pif_title: "Play Integrity Fix", en_pif_model: "Device profile", en_pif_update: "Update fingerprint",
       en_wv_title: "Widevine L1", en_wv_run: "Restore L1",
       en_wv_note: "Restores DRM L1 protection level for HD streaming. Do this deliberately.",
+      en_wv_boot: "Restore during the rite", en_wv_boot_sub: "Inject L1 as part of \u201cConsecrate\u201d (except first boot)",
       en_wv_confirm: "Run Widevine attestation injection? Needs a Qualcomm device and network.",
       en_auto_title: "Automation",
       en_auto_target: "App auto-targeting",
@@ -363,6 +365,7 @@
     });
     $("en-active").textContent = engineLabel(eng);
     setText("pif-model", info.pif_model || t("st_none"), ver.pif ? "good" : "warn");
+    setSwitch("sw-wv-boot", cfgBool("toggle_action_widevine", false));
     setSwitch("sw-auto-target", cfgBool("toggle_auto_target", true));
     setSwitch("sw-autopif", cfgBool("toggle_autopif", false));
     setSwitch("sw-scheduler", cfgBool("toggle_scheduler", true));
@@ -657,6 +660,7 @@
         });
       });
     });
+    $("sw-wv-boot").addEventListener("click", function () { onSwitch(this, "toggle_action_widevine"); });
     $("sw-auto-target").addEventListener("click", function () { onSwitch(this, "toggle_auto_target"); });
     $("sw-autopif").addEventListener("click", function () { onSwitch(this, "toggle_autopif"); });
     $("sw-scheduler").addEventListener("click", function () { onSwitch(this, "toggle_scheduler"); });

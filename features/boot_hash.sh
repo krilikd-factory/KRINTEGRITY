@@ -12,7 +12,15 @@ _is_valid_hash() {
 }
 
 _hash_file="$SPECTER_DIR/boot_hash"
+# The bundled Tricky Addon reads /data/adb/boot_hash in its own prop.sh. Keep
+# that store in sync with the value Specter resolves so both services apply the
+# same ro.boot.vbmeta.digest instead of two independent (divergent) stores.
+_addon_hash_file="/data/adb/boot_hash"
 _dex="${SPECTER_DEX:-$MODDIR/../deps/classes.dex}"
+
+_mirror_addon_store() {
+  [ -n "$1" ] && printf '%s\n' "$1" > "$_addon_hash_file" 2>/dev/null || true
+}
 
 case "${1:-}" in
   --get)
@@ -42,7 +50,7 @@ case "${1:-}" in
     exit 1
     ;;
   --clear-cache)
-    rm -f "$_hash_file"
+    rm -f "$_hash_file" "$_addon_hash_file"
     log_i "BOOT_HASH" "Boot hash cache removed"
     exit 0
     ;;
@@ -52,6 +60,7 @@ case "${1:-}" in
       _is_valid_hash "$_val" || die "Invalid boot hash (must be 64 hex characters)"
       cfg_set "custom_boot_hash" "$_val"
       sp_force "ro.boot.vbmeta.digest" "$_val"
+      _mirror_addon_store "$_val"
       log_i "BOOT_HASH" "Custom boot hash set: $_val"
     else
       cfg_set "custom_boot_hash" ""
@@ -124,6 +133,7 @@ if [ -n "$_winner" ]; then
   ensure_dir "$SPECTER_DIR"
   [ "$_source" != "cache" ] && [ "$_source" != "custom" ] && printf '%s' "$_winner" > "$_hash_file"
   sp_force "ro.boot.vbmeta.digest" "$_winner"
+  _mirror_addon_store "$_winner"
   log_i "BOOT_HASH" "Set ro.boot.vbmeta.digest: $_winner (source: $_source)"
   exit 0
 else

@@ -91,6 +91,15 @@ _force_keybox=$(cfg_get toggle_action_force_keybox 0)
       sh "$MODDIR/features/pif.sh" || true
     fi
   fi
+  if _feature_should_run "widevine" 0; then
+    if [ "$_first_boot" = "1" ]; then
+      log_i "ACTION" "First boot, skipping Widevine L1 injection"
+    else
+      log_u "ACTION" ""
+      log_u "ACTION" "-> Widevine L1:"
+      sh "$MODDIR/features/widevine.sh" || log_w "ACTION" "Widevine L1 injection skipped/failed (needs Qualcomm + network)"
+    fi
+  fi
   _feature_should_run "gms" && {
     log_u "ACTION" ""
     log_u "ACTION" "-> GMS:"
