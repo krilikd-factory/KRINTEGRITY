@@ -1,0 +1,6 @@
+id=krintegrity
+name=KRINTEGRITY
+version=v0.1.0
+versionCode=1
+author=krilikd
+description=Порядок в связке целостности: vbmeta от загрузчика, свой список приложений, копия и откат.

@@ -5,7 +5,7 @@
 # Запуск: su -c 'sh /sdcard/Download/kri_analyze.sh'
 # KA_ROOT и KA_OUT нужны только для проверки на компьютере.
 set -u
-VER=2
+VER=3
 R="${KA_ROOT:-}"
 ADB=$R/data/adb
 M=$ADB/modules
@@ -281,6 +281,7 @@ for d in "$M"/*hma* "$M"/*hide_my_applist*; do [ -d "$d" ] && KV "${d##*/}" "$(p
 for d in "$R"/data/misc/hide_my_applist*; do [ -d "$d" ] && KV "данные HMA" "есть"; done
 
 H "13. Google: процессы и следы монтирования"
+S "  Список читает root. SUSFS может прятать эти строки от самих приложений, отсюда это не видно."
 for p in com.google.android.gms com.android.vending; do
   KV "$p" "$(run dumpsys package "$p" 2>/dev/null | sed -n 's/^ *versionName=//p' | head -n 1)"
 done
@@ -289,8 +290,8 @@ for p in com.google.android.gms com.google.android.gms.unstable com.android.vend
   if [ -n "$pid" ]; then
     c=$(grep -cE '/adb/|KSU|APatch|magisk' "$R/proc/$pid/mountinfo" 2>/dev/null)
     KV "$p" "pid $pid, следов модулей в монтированиях: ${c:-?}"
-    grep -E '/adb/|KSU|APatch|magisk' "$R/proc/$pid/mountinfo" 2>/dev/null | cut -d' ' -f4,5,9- | head -n 10 | redact | sed 's/^/    /'
-    [ "${c:-0}" -gt 0 ] && note '?' "$p видит монтирования модулей: $c"
+    grep -E '/adb/|KSU|APatch|magisk' "$R/proc/$pid/mountinfo" 2>/dev/null | cut -d' ' -f4,5 | head -n 10 | redact | sed 's/^/    /'
+    [ "${c:-0}" -gt 0 ] && note 'i' "$p: монтирований модулей $c (видно root; видит ли их приложение, отсюда не узнать)"
   else KV "$p" "не запущен"; fi
 done
 
