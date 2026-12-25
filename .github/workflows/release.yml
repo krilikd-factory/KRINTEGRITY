@@ -21,8 +21,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      # Shared family bot. Set TELEGRAM_BOT_TOKEN as a repo or org Actions secret;
-      # without it the Telegram steps are skipped and the release still publishes.
+      # Shared family bot (org-level Actions secrets). Without the token the
+      # Telegram steps are skipped and the release still publishes.
       TG_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
     steps:
       - uses: actions/checkout@v4
@@ -61,15 +61,17 @@ jobs:
           fail_on_unmatched_files: true
 
       # ---- Telegram (runs on the GitHub runner; the build sandbox cannot) ----
-      - name: Announce on Telegram (@KRILIKD)
+      - name: Announce in the group
         if: ${{ env.TG_TOKEN != '' }}
         env:
-          TG_CHAT: '@KRILIKD'
+          # Org-level secret used across the family; falls back to the handle.
+          TG_CHAT: ${{ secrets.TELEGRAM_CHAT_ID != '' && secrets.TELEGRAM_CHAT_ID || '@KRILIKD' }}
+          # Optional dedicated forum topic for KRINTEGRITY; General topic if unset.
           TG_TOPIC: ${{ secrets.TELEGRAM_TOPIC_KRINTEGRITY }}
           RELEASE_URL: ${{ steps.release.outputs.url }}
         run: python3 .github/scripts/tg_send.py "KRINTEGRITY-${{ steps.v.outputs.tag }}.zip" "${{ steps.v.outputs.tag }}"
 
-      - name: Deliver to a private Telegram chat
+      - name: Deliver to a private chat
         if: ${{ env.TG_TOKEN != '' && github.event_name == 'workflow_dispatch' && github.event.inputs.private_chat != '' }}
         env:
           TG_CHAT: ${{ github.event.inputs.private_chat }}
