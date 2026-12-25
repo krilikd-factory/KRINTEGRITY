@@ -1,0 +1,52 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag, e.g. v1.0.0'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve tag
+        id: v
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            tag='${{ github.event.inputs.tag }}'
+          else
+            tag="${GITHUB_REF_NAME}"
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Check module.prop version
+        run: |
+          mp="$(sed -n 's/^version=//p' module.prop | head -1)"
+          echo "module.prop=$mp  tag=${{ steps.v.outputs.tag }}"
+          if [ "$mp" != "${{ steps.v.outputs.tag }}" ]; then
+            echo "::warning::module.prop version ($mp) does not match tag (${{ steps.v.outputs.tag }})"
+          fi
+
+      - name: Build flashable zip
+        run: |
+          chmod +x scripts/build-zip.sh
+          scripts/build-zip.sh "KRINTEGRITY-${{ steps.v.outputs.tag }}.zip"
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.v.outputs.tag }}
+          name: KRINTEGRITY ${{ steps.v.outputs.tag }}
+          body_path: CHANGELOG.md
+          files: KRINTEGRITY-${{ steps.v.outputs.tag }}.zip
+          fail_on_unmatched_files: true
