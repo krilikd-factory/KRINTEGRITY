@@ -57,6 +57,33 @@ if command -v ksm_enforce_singleton >/dev/null 2>&1; then
   done
 fi
 
+# --- Migrate from the standalone Specter control plane ------------------------
+# KRINTEGRITY is the rebranded Specter and shares /data/adb/specter. A separate
+# module with id "specter" would run a SECOND control plane over the very same
+# data dir, daemons, locks and backends — they would race and corrupt state.
+# Disable it so only KRINTEGRITY drives the stack. Do NOT schedule it for
+# removal: its uninstall.sh does `rm -rf $CONFIG_DIR` and wipes the shared
+# config we are inheriting. Neutralise that uninstall.sh too, so a later manual
+# removal of the now-dead module cannot delete KRINTEGRITY's live settings.
+for _legacy in specter; do
+  [ "$_legacy" = krintegrity ] && continue           # never touch ourselves
+  _lp="$MODULES_BASE/$_legacy"
+  [ -f "$_lp/module.prop" ] || _lp="${MODULES_BASE}_update/$_legacy"
+  [ -f "$_lp/module.prop" ] || continue
+  [ "$_lp" = "$MODPATH" ] && continue
+  # Only act if it looks like the Specter control plane (has its own pipeline).
+  if [ -f "$_lp/action.sh" ] || [ -f "$_lp/service.sh" ]; then
+    touch "$_lp/disable" 2>/dev/null || true
+    if [ -f "$_lp/uninstall.sh" ]; then
+      printf '#!/system/bin/sh\nexit 0\n' > "$_lp/uninstall.sh" 2>/dev/null || true
+      chmod 0755 "$_lp/uninstall.sh" 2>/dev/null || true
+    fi
+    ui_print "- Legacy Specter module disabled — KRINTEGRITY takes over"
+    ui_print "  (your settings are kept; remove the old module later if you like)"
+  fi
+done
+unset _legacy _lp
+
 mkdir -p "$SPECTER_DIR" "$SPECTER_DIR/config" "$SPECTER_DIR/backup"
 touch "$SPECTER_DIR/.first_boot_pending"
 mkdir -p "$MODPATH/webroot/json"
