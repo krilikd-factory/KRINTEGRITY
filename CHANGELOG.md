@@ -1,5 +1,28 @@
 # KRINTEGRITY — Changelog
 
+## v2.2.7
+
+Fix: installing a fresh keybox from the embedded **TAKR** repository (keybox.kowx712.cc) no
+longer fails.
+
+### Fixed
+- `features/keybox_import.sh` (the TAKR import path) was too strict and rejected perfectly
+  valid fresh keyboxes. It ran under `set -e` and hard-failed whenever the openssl-free X.509
+  parser could not read a certificate's dates (it fails **closed** to `unknown` on some RKP
+  chains) or when the `<Key algorithm="ecdsa">` tag differed only cosmetically. The importer
+  now matches the key-algorithm tag tolerantly (case / quotes / spacing), falls back to
+  generic key-and-certificate evidence, and treats an unreadable-date certificate as a warning
+  (installs anyway) instead of a hard refusal — the same lenience the upstream Tricky Addon
+  uses, which writes the fetched keybox verbatim. The genuine safety guards stay: the
+  AOSP/software placeholder is refused, a certificate that is positively **expired/not-yet-valid**
+  is refused, and a Google-**revoked** keybox is refused.
+
+### Notes
+- The freshest keyboxes (e.g. TAKR 84) are only downloadable through the in-WebUI TAKR iframe:
+  the repository's download step is Cloudflare-gated and can only be solved inside the site's
+  own first-party browser context. The `rawbin` mirror behind **Свежие keybox** lags the live
+  repository, so use the **TAKR** card for the very newest keybox.
+
 ## v2.2.6
 
 Keybox selection made dependable, and a real security‑patch control in the WebUI.
