@@ -162,6 +162,9 @@ _teesim_to_ir() {
       return i + 1
     }
 
+    # index(), not a bracket expression: BusyBox awk, which runs the boot scripts on KernelSU,
+    # ends "[{}\[\]:,]" at its first "]". It found no profile at all, and the next write replaced
+    # the whole file with an empty default one.
     function split_json(s, out,   i, c, n, q, esc, buf) {
       n = 0; i = 1; buf = ""
       while (i <= length(s)) {
@@ -180,11 +183,11 @@ _teesim_to_ir() {
           out[++n] = q
           continue
         }
-        if (c ~ /[{}\[\]:,]/) { out[++n] = c; i++; continue }
+        if (index("{}[]:,", c)) { out[++n] = c; i++; continue }
         buf = ""
         while (i <= length(s)) {
           c = substr(s, i, 1)
-          if (c ~ /[ \t\r\n{}\[\]:,]/) break
+          if (index(" \t\r\n{}[]:,", c)) break
           buf = buf c; i++
         }
         if (buf != "") out[++n] = buf
