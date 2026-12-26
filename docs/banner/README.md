@@ -34,5 +34,4 @@ KRILIKD Kernel, KriSUFS, KriZygisk, KRINTEGRITY (lit), AutoSystemBoost. Built in
     cd <AutoSystemBoost>/docs/assets/brand
     python3 build_covers.py --row krintegrity <KRINTEGRITY>/docs/assets
 
-The stack diagram in the README is loaded from AutoSystemBoost `main`
-(`docs/assets/brand/links/stack5_*.svg`), so it changes there for all repositories at once.
+The stack diagram is shown only on the [organization page](https://github.com/krilikd-factory).
