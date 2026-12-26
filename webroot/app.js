@@ -696,6 +696,8 @@
     document.documentElement.setAttribute("data-theme", th);
     var ico = th === "light" ? "#i-sun" : (th === "glass" ? "#i-glass" : "#i-moon");
     $("theme-ico").setAttribute("href", ico);
+    var tc = document.querySelector('meta[name="theme-color"]');
+    if (tc) tc.setAttribute("content", th === "light" ? "#eef3f0" : (th === "glass" ? "#03100c" : "#000000"));
   }
 
   function buildLangMenu() {
