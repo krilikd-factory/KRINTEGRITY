@@ -22,7 +22,6 @@ print_credits() {
   ui_print "   · TrickyStoreOSS     — beakthoven"
   ui_print "   · TEESimulator       — JingMatrix & upstream"
   ui_print "   · PlayIntegrityFork  — osm0sis & chiteroman"
-  ui_print "   · Tricky Addon       — KOWX712"
   ui_print "   full licenses: CREDITS.md / LICENSES/"
   ui_print ""
 }
@@ -50,12 +49,9 @@ ui_print "- Detecting root solution..."
 detect_root_solution
 [ "$ROOT_TYPE" != "Unknown" ] && ui_print "  $ROOT_TYPE"
 
-# Enforce a single keystore manager (disable competing tricky_store/teesim)
-if command -v ksm_enforce_singleton >/dev/null 2>&1; then
-  ksm_enforce_singleton | while IFS= read -r _ksm_id; do
-    [ -n "$_ksm_id" ] && ui_print "  disabled $_ksm_id (keystore conflict)"
-  done
-fi
+# Monolith: exactly one keystore engine is vendored-active; nothing to disable
+# here (ksm_enforce_singleton is a no-op kept for historical call sites).
+ksm_enforce_singleton >/dev/null 2>&1 || true
 
 # --- Migrate from the standalone Specter control plane ------------------------
 # KRINTEGRITY is the rebranded Specter and shares /data/adb/specter. A separate
@@ -94,94 +90,95 @@ install_inotifyd "$MODPATH"
 [ -f "$MODPATH/deps/classes.dex" ] && set_perm "$MODPATH/deps/classes.dex" 0 0 0644
 
 # ======================================================================
-# Bundled backends -> /data/adb/modules (installed in place, no network)
+# Monolith layout — the whole stack runs from INSIDE this one module.
+# Nothing is installed as a separate module in the manager anymore:
+#   · PlayIntegrityFork -> our own zygisk/<abi>.so (shipped at the module
+#       root) + a config stash at modules/playintegrityfork that carries NO
+#       module.prop, so the manager never lists it. The prebuilt PIF library
+#       hardcodes that path for pif.json/custom.pif.*/classes.dex.
+#   · TrickyStoreOSS / TEESimulator -> vendored under krintegrity_backends/,
+#       started by service.sh; exactly one engine runs (keystore_manager,
+#       auto -> teesim). Their SELinux rules are merged into this module's
+#       sepolicy.rule.
+#   · Tricky Addon -> dropped (KRINTEGRITY has its own WebUI).
+# Attestation props are owned by lib/props.sh, so PIF's prop/boot scripts are
+# not shipped. keybox / target / security_patch live in $TRICKY_DIR and the
+# teesim data dir, independent of any module dir, and survive a rollback.
 # ======================================================================
 MODULES_DIR=/data/adb/modules
 BK="$MODPATH/krintegrity_backends"
 TRICKY_DIR=/data/adb/tricky_store
 
-# Prints to the manager's log and returns only a status: ui_print writes to stdout there, so a
-# path returned through $( ) came back with the log line in front of it and no longer existed.
-install_backend() {  # <src_subdir> <dest_id> <label>
-  _src="$BK/$1"; _dst="$MODULES_DIR/$2"
-  [ -d "$_src" ] || { ui_print "! backend $1 missing, skipped"; return 1; }
-  ui_print "- Installing $3 -> modules/$2"
-  rm -rf "$_dst"; mkdir -p "$_dst"
-  cp -a "$_src/." "$_dst/"
-  rm -f "$_dst/remove" "$_dst/disable"
-  set_perm_recursive "$_dst" 0 0 0755 0644
-  # Tells uninstall.sh which of these modules this one brought in.
-  : > "$_dst/.krintegrity_owned"
-  return 0
-}
+# --- Remove backend modules left by older KRINTEGRITY / standalone installs ---
+# These are exactly the extra modules ("каша") the all-in-one gets rid of. Their
+# DATA dirs ($TRICKY_DIR, $TEESIM_DIR, the PIF config) are left intact below.
+for _old in tricky_store teesim TA_utl; do
+  for _od in "$MODULES_DIR/$_old" "${MODULES_DIR}_update/$_old"; do
+    if [ -d "$_od" ]; then
+      rm -rf "$_od" 2>/dev/null && ui_print "- Removed old sibling module: $_old"
+    fi
+  done
+done
+unset _old _od
 
-# ---- TrickyStoreOSS (keystore / TEE attestation daemon) ----
-TS_DST="$MODULES_DIR/tricky_store"
-if install_backend trickystore tricky_store "TrickyStoreOSS (beakthoven)"; then
-  if [ -f "$TS_DST/lib/$ABI_DIR/libinject.so" ]; then
-    mv -f "$TS_DST/lib/$ABI_DIR/libinject.so" "$TS_DST/inject"
-    chmod 0755 "$TS_DST/inject"
+# ---- TrickyStoreOSS engine (vendored; runs from inside this module) ----------
+TS_SRC="$BK/trickystore"
+if [ -d "$TS_SRC" ]; then
+  if [ -f "$TS_SRC/lib/$ABI_DIR/libinject.so" ]; then
+    mv -f "$TS_SRC/lib/$ABI_DIR/libinject.so" "$TS_SRC/inject"
+    chmod 0755 "$TS_SRC/inject"
   fi
-  [ -f "$TS_DST/daemon" ] && chmod 0755 "$TS_DST/daemon"
+  [ -f "$TS_SRC/daemon" ] && chmod 0755 "$TS_SRC/daemon"
   mkdir -p "$TRICKY_DIR"
-  [ -f "$TRICKY_DIR/keybox.xml" ] || cp "$TS_DST/keybox.xml" "$TRICKY_DIR/keybox.xml" 2>/dev/null || true
-  [ -f "$TRICKY_DIR/target.txt" ] || cp "$TS_DST/target.txt" "$TRICKY_DIR/target.txt" 2>/dev/null || true
-  ui_print "  keybox + target scope staged in $TRICKY_DIR"
+  [ -f "$TRICKY_DIR/keybox.xml" ] || cp "$TS_SRC/keybox.xml" "$TRICKY_DIR/keybox.xml" 2>/dev/null || true
+  [ -f "$TRICKY_DIR/target.txt" ] || cp "$TS_SRC/target.txt" "$TRICKY_DIR/target.txt" 2>/dev/null || true
+  ui_print "- TrickyStoreOSS engine vendored; data in $TRICKY_DIR"
 fi
 
-# ---- TEESimulator (JingMatrix) — software-TEE keystore engine --------------
-# New in-process reference-KeyMint-TA architecture (jingmatrix/teesimulator),
-# patched so getHardwareInfo reports a KeyMint version to keystore2 and the
-# CREATION_DATETIME tag is stamped at the KEYSTORE level like a real device.
-# It is its OWN keystore2 interceptor (data in $TEESIM_DIR, config.json),
-# mutually exclusive with tricky_store — only one may hook keystore2 at a time
-# (resolved below by ksm_enforce_singleton; default auto prefers teesim).
-TEESIM_DST="$MODULES_DIR/teesim"
-if install_backend teesim teesim "TEESimulator (JingMatrix, patched)"; then
-  # Keep only this device's ABI; the daemon looks in $MODDIR/<abi>/.
+# ---- TEESimulator engine (vendored; default when its ABI build is present) ---
+# In-process reference-KeyMint-TA (jingmatrix/teesimulator), patched so
+# getHardwareInfo reports a KeyMint version to keystore2 and CREATION_DATETIME
+# is stamped at the keystore level like a real device. Its own keystore2
+# interceptor (data in $TEESIM_DIR); mutually exclusive with trickystore.
+TEESIM_SRC="$BK/teesim"
+if [ -d "$TEESIM_SRC" ]; then
+  # Keep only this device's ABI; the daemon looks in its own <abi>/.
   for _abi in arm64-v8a x86_64; do
-    [ "$_abi" = "$ABI_DIR" ] || rm -rf "$TEESIM_DST/$_abi"
+    [ "$_abi" = "$ABI_DIR" ] || rm -rf "$TEESIM_SRC/$_abi"
   done
-  if [ ! -d "$TEESIM_DST/$ABI_DIR" ]; then
-    ui_print "  ! TEESimulator has no $ABI_DIR build (64-bit arm64/x86_64 only) — removing"
-    rm -rf "$TEESIM_DST"
+  if [ ! -d "$TEESIM_SRC/$ABI_DIR" ]; then
+    ui_print "  ! TEESimulator has no $ABI_DIR build (64-bit only) — trickystore will be the engine"
+    rm -rf "$TEESIM_SRC"
   else
-    [ -f "$TEESIM_DST/$ABI_DIR/inject" ]     && chmod 0755 "$TEESIM_DST/$ABI_DIR/inject"
-    [ -f "$TEESIM_DST/$ABI_DIR/teesim-uds" ] && chmod 0755 "$TEESIM_DST/$ABI_DIR/teesim-uds"
+    [ -f "$TEESIM_SRC/$ABI_DIR/inject" ]     && chmod 0755 "$TEESIM_SRC/$ABI_DIR/inject"
+    [ -f "$TEESIM_SRC/$ABI_DIR/teesim-uds" ] && chmod 0755 "$TEESIM_SRC/$ABI_DIR/teesim-uds"
     for _s in stage.sh supervise.sh service.sh daemon late-load.sh hotinstall.sh uninstall.sh; do
-      [ -f "$TEESIM_DST/$_s" ] && chmod 0755 "$TEESIM_DST/$_s"
+      [ -f "$TEESIM_SRC/$_s" ] && chmod 0755 "$TEESIM_SRC/$_s"
     done
     # Seed the teesim data dir without clobbering an existing config/keybox.
     mkdir -p "$TEESIM_DIR"
-    [ -f "$TEESIM_CONFIG" ] || cp "$TEESIM_DST/config.default.json" "$TEESIM_CONFIG" 2>/dev/null || true
+    [ -f "$TEESIM_CONFIG" ] || cp "$TEESIM_SRC/config.default.json" "$TEESIM_CONFIG" 2>/dev/null || true
     [ -f "$TEESIM_KEYBOX" ] || cp "$TRICKY_DIR/keybox.xml" "$TEESIM_KEYBOX" 2>/dev/null || true
-    ui_print "  TEESimulator engine staged ($ABI_DIR); data in $TEESIM_DIR"
+    ui_print "- TEESimulator engine vendored ($ABI_DIR); data in $TEESIM_DIR"
   fi
   unset _abi _s
 fi
 
-# One keystore hook at a time: now that both engines are staged and enabled,
-# pick the active one (keystore_manager; auto -> teesim) and disable the other.
-if command -v ksm_enforce_singleton >/dev/null 2>&1; then
-  ksm_enforce_singleton | while IFS= read -r _ksm_id; do
-    [ -n "$_ksm_id" ] && ui_print "  engine singleton: disabled $_ksm_id"
-  done
-fi
-
-# ---- PlayIntegrityFork (fingerprint / basic+device verdict) ----
-# True all-in-one: preserve the user's PIF fingerprint across this in-place
-# reinstall so the standalone PIF module — and the other three — can be
-# removed with nothing lost. keybox / target / security_patch already live
-# outside the module dirs (in $TRICKY_DIR) and survive on their own; the
-# Specter control config lives in $SPECTER_DIR and is never wiped here.
+# ---- PlayIntegrityFork (zygisk .so hosted by THIS module) --------------------
+# Our own zygisk/<abi>.so (shipped at the module root) is what loads. The stash
+# below only holds the config + the autopif tooling features/pif.sh drives, and
+# carries NO module.prop so the manager never shows it as a module. The user's
+# fingerprint is preserved across this in-place reinstall; keybox/target/patch
+# live outside the module dirs and survive on their own; the Specter control
+# config lives in $SPECTER_DIR and is never wiped here.
 PIF_DST="$MODULES_DIR/playintegrityfork"
 PIF_STORE="$SPECTER_DIR/pif"                        # module-independent, persists
 PIF_MIGRATE="/data/adb/.krintegrity_migrate/pif"   # drop written by the backup helper
 PIF_HOLD="$SPECTER_DIR/backup/pif"
 PIF_CFG_FILES="custom.pif.json custom.pif.prop custom.app_replace_list.txt pif.json autopif.json skipaddprop skipdelprop skipmatchdevice skippersistprop"
 
-# 1) capture existing config BEFORE the backend is wiped & reinstalled.
-#    priority (most current first): live module dir > our store > migrate drop.
+# 1) capture existing config BEFORE the stash is rebuilt.
+#    priority (most current first): live stash/module > our store > migrate drop.
 _pif_src=""
 for _d in "$PIF_DST" "${PIF_DST}_update" "$PIF_STORE" "$PIF_MIGRATE"; do
   [ -d "$_d" ] || continue
@@ -198,10 +195,21 @@ if [ -n "$_pif_src" ]; then
   ui_print "- PIF config found — will be preserved"
 fi
 
-install_backend pif playintegrityfork "PlayIntegrityFork (osm0sis & chiteroman)" || true
+# 2) (re)build the invisible stash from the vendored PIF payload, minus the
+#    module identity (module.prop), the zygisk lib (we host it ourselves) and
+#    the prop/boot/installer scripts + PIF's own WebUI (all redundant here).
+rm -rf "$PIF_DST"
+mkdir -p "$PIF_DST"
+cp -a "$BK/pif/." "$PIF_DST/"
+rm -rf "$PIF_DST/module.prop" "$PIF_DST/zygisk" "$PIF_DST/post-fs-data.sh" \
+       "$PIF_DST/service.sh" "$PIF_DST/action.sh" "$PIF_DST/customize.sh" \
+       "$PIF_DST/webroot" "$PIF_DST/update-binary" "$PIF_DST/META-INF" \
+       "$PIF_DST/uninstall.sh" "$PIF_DST/sepolicy.rule" 2>/dev/null || true
+: > "$PIF_DST/.pif_stash"
+rm -f "$PIF_DST/remove" "$PIF_DST/disable" 2>/dev/null || true
 
-# 2) restore the captured config over the freshly staged default
-if [ -d "$PIF_HOLD" ] && [ -d "$PIF_DST" ]; then
+# 3) restore the captured config over the freshly staged default
+if [ -d "$PIF_HOLD" ]; then
   _pif_restored=0
   for _f in $PIF_CFG_FILES; do
     if [ -f "$PIF_HOLD/$_f" ]; then
@@ -211,22 +219,30 @@ if [ -d "$PIF_HOLD" ] && [ -d "$PIF_DST" ]; then
   [ "$_pif_restored" = 1 ] && ui_print "  PIF custom fingerprint restored"
 fi
 
-# 3) persist the active config where module churn cannot reach it
-if [ -d "$PIF_DST" ]; then
-  mkdir -p "$PIF_STORE"
-  for _f in $PIF_CFG_FILES; do
-    [ -f "$PIF_DST/$_f" ] && cp -af "$PIF_DST/$_f" "$PIF_STORE/$_f" 2>/dev/null
-  done
-  set_perm_recursive "$PIF_DST" 0 0 0755 0644 2>/dev/null || true
-fi
+# 4) persist the active config where module churn cannot reach it
+mkdir -p "$PIF_STORE"
+for _f in $PIF_CFG_FILES; do
+  [ -f "$PIF_DST/$_f" ] && cp -af "$PIF_DST/$_f" "$PIF_STORE/$_f" 2>/dev/null
+done
+set_perm_recursive "$PIF_DST" 0 0 0755 0644 2>/dev/null || true
 unset _pif_src _pif_restored _d _f
 
-# ---- Tricky Addon (target.txt WebUI) ----
-install_backend addon TA_utl "Tricky Addon (KOWX712)" || true
-
 ui_print ""
-ui_print "- Stack installed. Reboot to activate."
+ui_print "- All-in-One stack installed (one module). Reboot to activate."
 ui_print "  Control: open KRINTEGRITY WebUI (KSU/APatch) after reboot."
 ui_print ""
 set_perm_recursive "$MODPATH" 0 0 0755 0644
+
+# The blanket 0644 above would strip the exec bit from the vendored engine
+# binaries and launchers under the module tree — restore it for exactly those.
+[ -f "$MODPATH/krintegrity_backends/trickystore/inject" ] && chmod 0755 "$MODPATH/krintegrity_backends/trickystore/inject"
+[ -f "$MODPATH/krintegrity_backends/trickystore/daemon" ] && chmod 0755 "$MODPATH/krintegrity_backends/trickystore/daemon"
+for _tb in "$MODPATH/krintegrity_backends/teesim/$ABI_DIR/inject" \
+           "$MODPATH/krintegrity_backends/teesim/$ABI_DIR/teesim-uds"; do
+  [ -f "$_tb" ] && chmod 0755 "$_tb"
+done
+for _ts in stage.sh supervise.sh service.sh daemon late-load.sh hotinstall.sh uninstall.sh; do
+  [ -f "$MODPATH/krintegrity_backends/teesim/$_ts" ] && chmod 0755 "$MODPATH/krintegrity_backends/teesim/$_ts"
+done
+unset _tb _ts
 return 0

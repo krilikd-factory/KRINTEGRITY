@@ -1,7 +1,7 @@
 #!/system/bin/sh
 # Generate the setup snapshot through the native app_process helper.
 # The shell implementation is kept as a compatibility fallback.
-set -e
+: # no set -e: always write this producer's JSON, even on a partial failure
 MODDIR=${0%/*}
 DEX="${SPECTER_DEX:-$MODDIR/../deps/classes.dex}"
 OUT="${SPECTER_SETUP_INFO:-$MODDIR/../webroot/json/setup_info.json}"

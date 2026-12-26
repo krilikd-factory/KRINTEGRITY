@@ -1,18 +1,195 @@
 # KRINTEGRITY — Changelog
 
-## Unreleased
+## v2.2.4
 
-### Changed
-- New mark: the key in the gate of the Royal Arch, in the module list, the WebUI header and the covers.
+`main` is the release line again, so OTA works: the monolith v2.x line is merged onto `main`,
+which had stayed at v1.1.0, and the maintenance fixes that had landed only on `main` are carried
+across. Supersedes the v2.2.3 preview build (same WebUI, plus the maintenance fixes below).
 
 ### Fixed
+- The header slid under the system status bar once edge-to-edge was enabled: this manager
+  reports `env(safe-area-inset-top)=0`, so the header's top padding collapsed to ~12px. The
+  top inset is now floored (`max(env(safe-area-inset-top), 36px)`), clearing the status bar
+  while keeping the real inset on notch/punch-hole devices.
 - Both keystore engines are installed ready to start: executable, with their configuration.
 - TEESimulator's `config.json` is read correctly by the BusyBox awk of the boot scripts, so a new
   target list no longer drops the other profiles or the settings of the default one.
 - An app that another tool moved to its own TEESimulator profile is not written back into the
   default one.
-- Removing KRINTEGRITY also removes the backend modules it installed (and the addon copy hidden on
-  Magisk) and keeps your data and the current Play Integrity profile for the next install.
+- Removing KRINTEGRITY keeps the current Play Integrity profile for the next install: the monolith
+  teardown now saves the live stash profile (the one you may have changed through the WebUI) before
+  the stash is removed, instead of leaving the stale install-time snapshot.
+
+### Changed
+- New mark: the key in the gate of the Royal Arch, in the module list, the WebUI header and the covers.
+- Bottom navigation reworked in the AutoSystemBoost style: a sliding pill indicator and
+  duotone icons that fill on the active tab, blur/translucency kept.
+- `module.prop` in the house style (bold name with a leading dash, Dima_Krylov author,
+  concise one-line description).
+
+## v2.2.2
+
+### Fixed — integrity tuner could not press Check (`uiautomator dump` failed)
+- `diagnostics/integrity_tuner.sh` dumped the UI to `/sdcard`. From a root/su
+  process that path goes through a different storage mount namespace, so
+  `uiautomator dump` could exit 0 yet leave an **empty file** — the script then
+  logged `ОШИБКА проверки: ui_dump`, never tapped **Check**, and every verdict
+  stayed `?`. The dump now writes to `/data/local/tmp` (shell-owned, no FUSE
+  trap), gates on a real `<hierarchy>` root (not just a non-empty file), retries,
+  and falls back to `uiautomator dump --windows` when the active window is
+  momentarily null.
+- The three developer animation scales are set to 0 for the run (and restored on
+  exit) so `uiautomator dump` can reach an idle state instead of failing with
+  "could not get idle state" while the checker's spinner animates.
+- **Check** taps and key events now go through the shell user (uid 2000, the way
+  `adb shell input` does) when available, falling back to root — more reliable
+  event injection on ROMs that gate `INJECT_EVENTS`. The launch now uses
+  `am start -W`.
+- Resource ids re-verified against the checker app's source
+  (`gr.nikolasspyr.integritycheck`): `check_btn`, `{basic,device,strong,virtual}_integrity_icon`,
+  content-desc `Pass`/`Fail`/`Unknown`, error-dialog OK = `android:id/button1`.
+
+## v2.2.1
+
+### Fixed — Keybox Source/Version showed "—" after a manual/TAKR import
+- A keybox imported from TAKR (or any manual XML import) left the WebUI's
+  **Source** and **Version** tiles blank ("—"): the importer cleared the catalog
+  selection vals and TAKR serials are not in the dpejoh catalog, so
+  `keybox_info.sh` had no provenance to report. `keybox_import.sh` now stamps the
+  source label ("TAKR" from the WebUI flow, "Imported" otherwise), an optional
+  version and the keybox serial; `keybox_info.sh` surfaces that label when the
+  serial is not found in the catalog, and drops it automatically once a different
+  keybox is installed by another path (serial-matched, so no stale label lingers).
+
+### Fixed — TAKR download could stall or fail with "status code 520"
+- `takrInstall` fetched the one-time TAKR link once with no retry, so a transient
+  Cloudflare origin 520 (or a 5xx/429/network blip) failed outright and the sheet
+  could sit there silently. The fetch now retries with backoff (three attempts on
+  5xx/429/network), the error toast carries the status plus a hint that the link is
+  single-use (reopen the repository and pick again), and `onTakrMessage` now relays
+  an error message posted by the frame instead of ignoring it.
+
+### Added — diagnostics/integrity_tuner.sh
+- On-device, root auto-tuner that rotates the Pixel fingerprint, security-patch
+  date and keybox, and verifies each combination against the **Play Integrity API
+  Checker** app's real verdict — it taps Check and reads the result icons — logging
+  every combination to CSV and ranking the ones that pass. Pixel 6a is excluded.
+  See `diagnostics/README.md`.
+
+## v2.2.0
+
+### Fixed — WebUI showed no live data (empty verdict, "не установлен", "?" rows, footer stuck at v1.0.0)
+- **Boot never produced the device snapshot.** `service.sh` wrote the combined WebUI
+  state but never generated `info.json` (device/kernel/root/patch/version) on a
+  normal boot — it was only built during a ritual. The WebUI therefore had no
+  `info` object and fell back to "?" everywhere and `v1.0.0` in the footer.
+  `service.sh` now runs `run_device_info` on every boot, before writing the state.
+- **`set -e` aborted the pipeline before it wrote anything.** `service.sh`,
+  `action.sh` and `device-info.sh` ran under `set -e`, so a single non-zero
+  `getprop`/detect (e.g. `detect_root_solution`) aborted the script — inside
+  `action.sh`'s `{ … } | tee` block this skipped `write_webui_state` while the
+  action still exited 0, so the ritual reported success yet changed nothing on
+  screen. `set -e` is removed from the orchestrators and the info producers
+  (`device-info.sh`, `keybox_info.sh`, `keystore_info.sh`, `modules_state.sh`,
+  `setup_info.sh`); each step keeps its own `|| true` / `|| log_*` handling, so the
+  pipeline now always reaches the state write. `detect_root_solution` and
+  `run_device_info` are guarded.
+- **WebUI self-heal.** On open, if the bridge works but no snapshot exists yet
+  (freshly updated module, or an interrupted boot), the WebUI now rebuilds the
+  read-only producers live and reloads — so real data appears without a reboot.
+
+### Fixed — grey system status bar
+- The stock KernelSU manager ignores `config.json` `statusBarColor` and
+  `<meta theme-color>`; the bar is only themed once the WebView goes edge-to-edge.
+  The WebUI now requests the manager's inset stylesheet
+  (`mui.kernelsu.org/internal/insets.css`, the same mechanism ASB uses), which
+  enables edge-to-edge so the status/navigation bars take the app's own background
+  instead of the default grey. Loaded non-render-blocking with the local
+  `env(safe-area-inset-*)` fallbacks intact if the network is unavailable.
+
+## v2.1.0
+
+### Added
+- **Fresh keyboxes straight from TAKR (`keybox.kowx712.cc`).** The Keybox tab has
+  a new *Fresh keybox (TAKR)* card that opens KOWX712's Tricky Addon Keybox
+  Repository — the upstream source, days ahead of the `rawbin.dpejoh` mirror the
+  shell catalog uses (that mirror had already fallen to #70 with expired entries,
+  while TAKR serves current valid hardware RKP keyboxes). TAKR gates downloads
+  behind Cloudflare Turnstile, which is locked to its own domain, so the WebUI
+  embeds the live site in an iframe (the challenge is solved there) and receives a
+  one-time download URL by `postMessage`, mirroring how Tricky Addon itself does
+  it. The fetched keybox is validated by the new `features/keybox_import.sh`
+  (attestation-key + certificate-validity + Google-revocation checks, the same
+  gate as the catalog path) before it is installed into the active keystore.
+- `webroot/config.json` now ships a Content-Security-Policy that allows the TAKR
+  iframe and its download fetch while keeping everything else same-origin.
+
+### Notes
+- The ungated `rawbin.dpejoh` catalog remains the automatic shell fallback; TAKR
+  is the manual, always-fresh source.
+
+## v2.0.1
+
+### Fixed
+- **WebUI status bar no longer grey.** The system status and navigation bars
+  now match the active theme instead of the root manager's default grey strip,
+  for parity with AutoSystemBoost and KriZygisk. `webroot/config.json` declares
+  `statusBarColor` / `navigationBarColor` + `fullscreen` (read by KernelSU), and
+  a dynamic `theme-color` meta — set before first paint and resynced on theme
+  change — keeps MMRL / WebUI-X correct across the dark / light / glass themes.
+  The header and tab bar already pad for `env(safe-area-inset-*)`, so going
+  edge-to-edge needs no layout change.
+
+## v2.0.0
+
+**True All-in-One.** KRINTEGRITY is now a single module. After flashing, the
+module manager shows only **KRINTEGRITY** — no separate *Play Integrity Fork*,
+*TEESimulator* or *Tricky Store* entries, and no leftover *Tricky Addon*.
+
+### Changed
+- **The whole stack runs from inside one module.** The keystore engines
+  (TEESimulator / TrickyStoreOSS) are vendored under `krintegrity_backends/` and
+  started by `service.sh` — exactly one at a time (`keystore_manager`, auto →
+  teesim). Their SELinux rules are merged into KRINTEGRITY's own `sepolicy.rule`.
+- **PlayIntegrityFork is hosted by KRINTEGRITY itself.** Its Zygisk library now
+  ships at the module root (`zygisk/`), so KRINTEGRITY is the Zygisk module. The
+  PIF config + autopif tooling live in a stash at `modules/playintegrityfork`
+  that carries **no `module.prop`**, so the manager never lists it — while the
+  prebuilt library still finds its `pif.json` / `classes.dex` at that path.
+- Attestation boot-state props stay owned by `lib/props.sh`; PIF's own
+  prop/boot scripts are no longer shipped (no double-writer).
+
+### Removed
+- **Tricky Addon** (target-list WebUI) — redundant; KRINTEGRITY has its own.
+
+### Migration
+- Upgrading over v1.x **removes the old sibling modules** (`tricky_store`,
+  `teesim`, `TA_utl`, and the standalone `playintegrityfork` module) during
+  install. Your keybox, targets, security patch and PIF fingerprint live in data
+  dirs outside the module and are preserved. If anything regresses, reflashing
+  **v1.1.1** restores the previous multi-module layout with the same data.
+
+## v1.1.1
+
+WebUI polish and fixes for the v1.1.0 keybox/device features.
+
+### Fixed
+- **Keybox storage list rendered broken** — each entry's *Apply* button was
+  full-width (the default `.btn`), so it swallowed its row and crushed the
+  source/version title into character-by-character wrapping. Buttons inside a
+  list row are now sized to their label.
+- **Newest keyboxes were unselectable** — the list showed the catalog in its
+  raw upstream order, burying the freshest drops. Entries are now sorted
+  newest-first (healthy before revoked/soft-banned, then by version), so the
+  latest keybox is at the top and one tap away.
+
+### Changed
+- **Pixel device picker** no longer uses the native `<select>` (which Android
+  draws as a grey system list). It opens a KRINTEGRITY-styled sheet with
+  emerald radio rows; tapping a Pixel applies it and closes the sheet.
+- **"Consecrate device"** now shows a progress bar and cycles a stage caption
+  (targets → keybox → fingerprint → patch → verify) while the rite runs, so the
+  long operation no longer looks frozen.
 
 ## v1.1.0
 
