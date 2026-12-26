@@ -1,5 +1,21 @@
 # KRINTEGRITY — Changelog
 
+## v2.2.3
+
+WebUI pass: house-style navigation and a system status-bar fix.
+
+### Fixed
+- The header slid under the system status bar once edge-to-edge was enabled: this manager
+  reports `env(safe-area-inset-top)=0`, so the header's top padding collapsed to ~12px. The
+  top inset is now floored (`max(env(safe-area-inset-top), 36px)`), clearing the status bar
+  while keeping the real inset on notch/punch-hole devices.
+
+### Changed
+- Bottom navigation reworked in the AutoSystemBoost style: a sliding pill indicator and
+  duotone icons that fill on the active tab, blur/translucency kept.
+- `module.prop` in the house style (bold name with a leading dash, Dima_Krylov author,
+  concise one-line description).
+
 ## v2.2.2
 
 ### Fixed — integrity tuner could not press Check (`uiautomator dump` failed)
