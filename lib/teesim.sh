@@ -417,8 +417,18 @@ _teesim_commit_apps() {
     }
   ' "$_tca_ir" >> "$_tca_pkgs"
 
+  # A package belongs to one profile: TEESimulator calls a config that has it in two invalid.
+  # Another tool may have moved an app to its own profile after the caller read its list, and a
+  # restored backup names the apps of all profiles, so what another profile holds stays out of
+  # default.
   awk -v pkgsfile="$_tca_pkgs" '
     BEGIN { in_def = 0 }
+    NR == FNR {
+      if (/^P /) in_def = ($2 == "default")
+      else if (/^A / && !in_def) taken[substr($0, 3)] = 1
+      next
+    }
+    FNR == 1 { in_def = 0 }
     /^P / {
       if (in_def) flush_def()
       in_def = ($2 == "default")
@@ -434,10 +444,10 @@ _teesim_commit_apps() {
     { print }
     END { if (in_def) flush_def() }
     function flush_def(   p) {
-      while ((getline p < pkgsfile) > 0) if (p != "") print "A " p
+      while ((getline p < pkgsfile) > 0) if (p != "" && !(p in taken)) print "A " p
       close(pkgsfile)
     }
-  ' "$_tca_ir" > "${_tca_ir}.out"
+  ' "$_tca_ir" "$_tca_ir" > "${_tca_ir}.out"
 
   _teesim_write_ir "$_tca_cfg" "${_tca_ir}.out"
   _tca_rc=$?
