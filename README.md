@@ -7,6 +7,10 @@
   <img src="banner.png" alt="KRINTEGRITY — Play Integrity · TEE/keystore attestation · root-hiding, one drop-in" width="100%">
 </p>
 
+<p align="center">
+  <a href="https://github.com/krilikd-factory/KRILIKD-KERNEL"><img src="docs/assets/readme-stack-1.svg" alt="KRILIKD Kernel" width="20%" align="top"></a><a href="https://github.com/krilikd-factory/KriSUFS"><img src="docs/assets/readme-stack-2.svg" alt="KriSUFS" width="20%" align="top"></a><a href="https://github.com/krilikd-factory/KriZygisk"><img src="docs/assets/readme-stack-3.svg" alt="KriZygisk" width="20%" align="top"></a><a href="https://github.com/krilikd-factory/KRINTEGRITY"><img src="docs/assets/readme-stack-4.svg" alt="KRINTEGRITY" width="20%" align="top"></a><a href="https://github.com/krilikd-factory/AutoSystemBoost"><img src="docs/assets/readme-stack-5.svg" alt="AutoSystemBoost" width="20%" align="top"></a>
+</p>
+
 <p align="center"><strong>Play Integrity, hardware-keystore attestation and root-hiding — one drop-in module.</strong></p>
 <p align="center">🔑 One flashable module: an attestation <b>control plane</b> that bundles and drives a software TEE (TEESimulator), the TrickyStoreOSS keystore, PlayIntegrityFork and a Tricky Addon target manager — all from one masonic WebUI. For KernelSU and forks, APatch and Magisk.</p>
 
@@ -30,15 +34,24 @@
 
 KRINTEGRITY is the **attestation** layer of the KRILIKD stack. The five projects are built to work as one system — one owner per surface, no two modules fighting over the same property, mount or node:
 
+<p align="center">
+<a href="https://github.com/krilikd-factory"><img src="https://raw.githubusercontent.com/krilikd-factory/AutoSystemBoost/main/docs/assets/brand/links/stack5_top.svg" alt="One system: the full stack" width="100%" align="top"></a>
+<a href="https://github.com/krilikd-factory/AutoSystemBoost"><img src="https://raw.githubusercontent.com/krilikd-factory/AutoSystemBoost/main/docs/assets/brand/links/stack5_asb.svg" alt="AutoSystemBoost" width="100%" align="top"></a>
+<a href="https://github.com/krilikd-factory/KRINTEGRITY"><img src="https://raw.githubusercontent.com/krilikd-factory/AutoSystemBoost/main/docs/assets/brand/links/stack5_krintegrity.svg" alt="KRINTEGRITY" width="100%" align="top"></a>
+<a href="https://github.com/krilikd-factory/KriZygisk"><img src="https://raw.githubusercontent.com/krilikd-factory/AutoSystemBoost/main/docs/assets/brand/links/stack5_kz.svg" alt="KriZygisk" width="100%" align="top"></a>
+<a href="https://github.com/krilikd-factory/KriSUFS"><img src="https://raw.githubusercontent.com/krilikd-factory/AutoSystemBoost/main/docs/assets/brand/links/stack5_krisufs.svg" alt="KriSUFS" width="100%" align="top"></a>
+<a href="https://github.com/krilikd-factory/KRILIKD-KERNEL"><img src="https://raw.githubusercontent.com/krilikd-factory/AutoSystemBoost/main/docs/assets/brand/links/stack5_kernel.svg" alt="KRILIKD Kernel" width="100%" align="top"></a>
+</p>
+
 | Project | Role in the stack |
 |:---|:---|
 | [⚛️ KRILIKD‑KERNEL](https://github.com/krilikd-factory/KRILIKD-KERNEL) | GKI kernel: KernelSU‑Next + SUSFS + NoMount, BORE/ADIOS, exec gate, caps telemetry. |
-| [🧬 KriZygisk](https://github.com/krilikd-factory/KriZygisk) | The single Zygisk engine; per‑app scoping and exec‑gate owner. |
-| [🛸 AutoSystemBoost](https://github.com/krilikd-factory/AutoSystemBoost) | Performance / power / thermal / network policy layer. |
-| **🔑 KRINTEGRITY** *(this repo)* | **Owns OS properties, fingerprint, security patch, keystore/TEE attestation and the Play Integrity verdict.** |
 | [👁 KriSUFS](https://github.com/krilikd-factory/KriSUFS) | Surgical SUSFS mount/trace hiding companion. |
+| [🧬 KriZygisk](https://github.com/krilikd-factory/KriZygisk) | The single Zygisk engine; per‑app scoping and exec‑gate owner. |
+| **🔑 KRINTEGRITY** *(this repo)* | **Owns OS properties, fingerprint, security patch, keystore/TEE attestation and the Play Integrity verdict.** |
+| [🛸 AutoSystemBoost](https://github.com/krilikd-factory/AutoSystemBoost) | Performance / power / thermal / network policy layer. |
 
-> **One owner per surface.** When KRINTEGRITY is installed it is the single writer of attestation properties; KriSUFS yields them to it automatically. See the [ecosystem plan](https://github.com/krilikd-factory/KRILIKD-KERNEL) for the full ownership contract.
+> **One owner per surface.** When KRINTEGRITY is installed it is the single writer of attestation properties; KriSUFS yields them to it automatically. See the [organization page](https://github.com/krilikd-factory) for how the five fit together.
 
 ## ⚡ What is KRINTEGRITY?
 
@@ -77,7 +90,7 @@ A report from another phone is welcome in [Issues](https://github.com/krilikd-fa
 
 ## 🚀 Installation
 
-Install the whole stack in this order so each layer sees a settled base (full order in the [ecosystem plan](https://github.com/krilikd-factory/KRILIKD-KERNEL)):
+Install the whole stack in this order so each layer sees a settled base (the whole stack is on the [organization page](https://github.com/krilikd-factory)):
 
 1. **KRILIKD‑KERNEL** → boot once.
 2. **KriZygisk** — the single Zygisk engine.
@@ -104,4 +117,4 @@ KRINTEGRITY is packaged by **krilikd**. It builds on and bundles the work of oth
 
 KRINTEGRITY's own code is **GPL‑3.0** ([LICENSE](LICENSE)). Bundled third‑party components keep their own licenses; redistribution must keep [NOTICE](NOTICE) and the per‑component notices. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-<p align="center"><sub>KRILIKD FACTORY · one stack: Kernel · KriZygisk · ASB · KRINTEGRITY · KriSUFS</sub></p>
+<p align="center"><sub>KRILIKD FACTORY · one stack: Kernel · KriSUFS · KriZygisk · KRINTEGRITY · ASB</sub></p>
