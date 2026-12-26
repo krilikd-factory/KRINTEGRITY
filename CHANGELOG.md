@@ -1,9 +1,10 @@
 # KRINTEGRITY — Changelog
 
-## v2.2.3
+## v2.2.4
 
-WebUI pass plus backend maintenance: house-style navigation, a system status-bar fix, and the
-installer / TEESimulator-config / uninstall fixes from the maintenance line folded in.
+`main` is the release line again, so OTA works: the monolith v2.x line is merged onto `main`,
+which had stayed at v1.1.0, and the maintenance fixes that had landed only on `main` are carried
+across. Supersedes the v2.2.3 preview build (same WebUI, plus the maintenance fixes below).
 
 ### Fixed
 - The header slid under the system status bar once edge-to-edge was enabled: this manager
@@ -15,8 +16,9 @@ installer / TEESimulator-config / uninstall fixes from the maintenance line fold
   target list no longer drops the other profiles or the settings of the default one.
 - An app that another tool moved to its own TEESimulator profile is not written back into the
   default one.
-- Removing KRINTEGRITY also removes the backend modules it installed (and the addon copy hidden on
-  Magisk) and keeps your data and the current Play Integrity profile for the next install.
+- Removing KRINTEGRITY keeps the current Play Integrity profile for the next install: the monolith
+  teardown now saves the live stash profile (the one you may have changed through the WebUI) before
+  the stash is removed, instead of leaving the stale install-time snapshot.
 
 ### Changed
 - Bottom navigation reworked in the AutoSystemBoost style: a sliding pill indicator and
