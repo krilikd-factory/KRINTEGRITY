@@ -76,6 +76,7 @@ case "$_cmd" in
     case "$_product" in
       ""|auto|none)
         cfg_set pif_device "" 2>/dev/null || true
+        cfg_set pif_device_model "" 2>/dev/null || true
         log_i "PIF_DEVICES" "Device pin cleared (auto)"
         echo "cleared"
         exit 0
@@ -87,6 +88,13 @@ case "$_cmd" in
         ;;
     esac
     cfg_set pif_device "$_product" 2>/dev/null || true
+    # Persist the product's model (real Google data from the live Pixel list) so
+    # pif.sh can hand MODEL to autopif4 — empty otherwise for a pre-set PRODUCT.
+    _pd_model=""
+    _pd_cache="$SPECTER_DIR/cache/pif_devices.list"
+    [ -s "$_pd_cache" ] && _pd_model=$(awk -F'|' -v p="$_product" '$2==p{print $1; exit}' "$_pd_cache" 2>/dev/null)
+    cfg_set pif_device_model "$_pd_model" 2>/dev/null || true
+    unset _pd_cache _pd_model
     log_i "PIF_DEVICES" "Pinned Pixel product: $_product"
     # Apply now through the normal PIF pipeline (it honours the pin).
     sh "$MODDIR/pif.sh" 2>&1 || { echo "err"; exit 1; }

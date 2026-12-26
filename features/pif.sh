@@ -27,15 +27,28 @@ _pif_apply_or_random() {
   # Pinned device: generate a valid Canary fingerprint for exactly that Pixel,
   # bypassing preferred/random selection. The INJECT path keeps its own flow.
   if [ -n "$_pinned" ] && [ "$1" != inject ]; then
-    check_network || { log_e "PIF" "No internet connection"; exit 1; }
-    _pif_out=$(PRODUCT="$_pinned" sh "$PIF_DIR/autopif4.sh" 2>/dev/null) || log_w "PIF" "autopif4.sh (pinned $_pinned) failed"
-    _pif_model=$(echo "$_pif_out" | grep '^MODEL=' | head -1 | sed 's/^MODEL=//')
-    if [ -n "$_pif_model" ]; then
-      log_i "PIF" "Pinned device applied: $_pif_model"
-    else
-      log_w "PIF" "Pinned device '$_pinned' produced no profile"
+    # autopif4 fills MODEL/DEVICE only in its random/-m branches, which it skips
+    # when PRODUCT is pre-set — so passing PRODUCT alone yields a broken profile
+    # (empty MODEL, empty DEVICE, malformed FINGERPRINT). Resolve the model from
+    # the real harvested Pixel list and apply through pif_apply_device, the same
+    # helper preferred/random use: it passes DEVICE+MODEL+PRODUCT to autopif4 and
+    # keeps the GitHub device-prop fallback. check_network is handled inside it.
+    _pin_model=$(cfg_get pif_device_model '' 2>/dev/null)
+    if [ -z "$_pin_model" ]; then
+      _pin_cache="$SPECTER_DIR/cache/pif_devices.list"
+      [ -s "$_pin_cache" ] && _pin_model=$(awk -F'|' -v p="$_pinned" '$2==p{print $1; exit}' "$_pin_cache" 2>/dev/null)
+      unset _pin_cache
     fi
-    unset _pif_out _pif_model
+    _pin_rc=0
+    pif_apply_device "$_pin_model" "$_pinned" "$(pif_prop_dest "$_NAME")" "$_NAME" || _pin_rc=$?
+    if [ "$_pin_rc" -eq 0 ]; then
+      log_i "PIF" "Pinned device applied: ${_pin_model:-$_pinned}"
+    else
+      log_e "PIF" "Pinned device '$_pinned' could not be applied (rc=$_pin_rc)"
+      unset _pin_model _pin_rc
+      exit 1
+    fi
+    unset _pin_model _pin_rc
     return 0
   fi
   _pap_rc=0

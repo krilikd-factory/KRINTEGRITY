@@ -33,6 +33,7 @@ html[data-theme="dark"]{
   color-scheme:dark;
   --bg:#000000;
   --bg-elev:#070b0a;
+  --panel:#0b1512;
   --surface:#0b1210;
   --surface-2:#0f1a16;
   --surface-hi:#13211c;
@@ -58,6 +59,7 @@ html[data-theme="light"]{
   --good:#047a5f; --warn:#b4791b; --bad:#c23b3b; --neutral:#5a6f67;
   --bg:#eef3f0;
   --bg-elev:#ffffff;
+  --panel:#ffffff;
   --surface:#ffffff;
   --surface-2:#f3f7f5;
   --surface-hi:#e9f2ee;
@@ -80,6 +82,7 @@ html[data-theme="glass"]{
   color-scheme:dark;
   --bg:#03100c;
   --bg-elev:rgba(13,26,21,.55);
+  --panel:#0c1a15;
   --surface:rgba(16,30,25,.5);
   --surface-2:rgba(22,40,33,.5);
   --surface-hi:rgba(30,52,43,.55);
@@ -162,20 +165,35 @@ a{color:var(--accent)}
 
 /* language popover */
 .pop{position:relative}
+/* Language menu — opaque two-column grid (like KriZygisk). A dropdown/option list
+ * MUST be opaque: on the glass theme the WebView often drops backdrop-filter, so a
+ * translucent --bg-elev let the hero seal and brand bleed through and the options
+ * became unreadable. A solid --panel base (hardened like ASB's popup) fixes it. */
 .pop-menu{
-  position:absolute;right:0;top:calc(100% + 8px);z-index:40;
-  min-width:150px;max-height:60vh;overflow:auto;
-  background:var(--bg-elev);border:1px solid var(--line);border-radius:var(--r-md);
-  box-shadow:var(--shadow);backdrop-filter:var(--glass-blur);
-  padding:6px;display:none;
+  position:absolute;right:0;top:calc(100% + 8px);z-index:60;isolation:isolate;
+  min-width:168px;width:max-content;max-width:calc(100vw - 24px);
+  max-height:min(72vh,420px);overflow-y:auto;overscroll-behavior:contain;
+  display:none;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;
+  background:var(--panel);background-color:var(--panel);
+  border:1px solid var(--line);border-radius:14px;
+  box-shadow:0 14px 34px rgba(0,0,0,.5);
+  backdrop-filter:none;-webkit-backdrop-filter:none;
+  padding:6px;
 }
-.pop-menu.open{display:block;animation:pop .18s var(--ease-out)}
+.pop-menu.open{display:grid;animation:pop .18s var(--ease-out)}
 .pop-menu button{
-  display:flex;width:100%;align-items:center;gap:8px;
-  padding:10px 12px;border:0;background:transparent;border-radius:10px;
-  font-size:14px;text-align:left;
+  display:flex;width:100%;align-items:center;min-height:40px;gap:8px;
+  padding:9px 12px;border:0;background:transparent;border-radius:10px;
+  font-size:14px;text-align:left;white-space:nowrap;color:var(--text);cursor:pointer;
+  touch-action:manipulation;transition:background .14s var(--ease);
 }
+.pop-menu button:active{transform:scale(.98)}
 .pop-menu button[aria-current="true"]{background:var(--surface-hi);color:var(--accent);font-weight:700}
+/* Glass theme keeps a high-opacity frosted surface (still readable without blur). */
+html[data-theme="glass"] .pop-menu{
+  background:rgba(10,20,16,.96);background-color:rgba(10,20,16,.96);
+  backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);
+}
 @keyframes pop{from{opacity:0;transform:translateY(-6px) scale(.98)}to{opacity:1;transform:none}}
 
 /* ---------- main ---------- */
@@ -474,6 +492,34 @@ main{flex:1;padding:4px var(--pad) 120px;display:flex;flex-direction:column;gap:
 .picker-opt[aria-selected="true"]{background:color-mix(in srgb,var(--accent) 13%,transparent);border-color:color-mix(in srgb,var(--accent) 36%,transparent)}
 .picker-opt[aria-selected="true"] .dot{border-color:var(--accent)}
 .picker-opt[aria-selected="true"] .dot::after{content:"";position:absolute;inset:3px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent-2))}
+
+/* ---------- press + busy feedback (tap responsiveness) ----------
+ * Every interactive control already has an :active press; touch-action:manipulation
+ * removes the WebView tap delay and the double-tap-zoom that swallows :active, and
+ * the .picker busy spinner gives the device picker visible feedback while it applies. */
+.btn,.rite,.hdr-btn,.picker,.picker-opt,.segmented button,.switch,.tabbar button,.pop-menu button{touch-action:manipulation}
+.picker-opt{transition:background .15s,border-color .15s,transform .14s var(--ease)}
+.picker-opt:active{transform:scale(.98)}
+.picker.busy{pointer-events:none;opacity:.8}
+.picker.busy::after{
+  width:14px;height:14px;margin-left:2px;
+  border:2px solid color-mix(in srgb,var(--accent) 34%,transparent);
+  border-top-color:var(--accent);border-radius:50%;
+  transform:none;animation:spin .7s linear infinite;
+}
+
+/* ---------- creed (masonic devise beneath the seal) ---------- */
+.creed{display:flex;align-items:center;justify-content:center;gap:12px;margin:2px auto;max-width:var(--maxw);padding:2px}
+.creed-key{width:40px;height:36px;flex:0 0 auto;color:var(--gold);filter:drop-shadow(0 0 7px color-mix(in srgb,var(--gold) 42%,transparent))}
+.creed-tri{fill:none;stroke:var(--gold);stroke-width:2;stroke-linejoin:round;opacity:.92}
+.creed-bow{fill:none;stroke:var(--gold);stroke-width:2}
+.creed-stem{fill:none;stroke:var(--gold);stroke-width:2;stroke-linecap:round}
+.creed-rays{stroke:var(--gold);stroke-width:1.7;stroke-linecap:round;animation:creedrays 3.6s var(--ease) infinite}
+.creed-text{
+  font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;line-height:1.4;max-width:250px;
+  background:linear-gradient(90deg,var(--gold),var(--accent));-webkit-background-clip:text;background-clip:text;color:transparent;
+}
+@keyframes creedrays{0%,100%{opacity:.35}50%{opacity:.95}}
 
 /* ---------- rite progress (feedback for the long consecration) ---------- */
 .rite-progress{height:4px;margin:10px auto 0;max-width:min(var(--maxw),100%);border-radius:999px;background:color-mix(in srgb,var(--accent) 14%,transparent);overflow:hidden}

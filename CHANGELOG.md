@@ -1,9 +1,40 @@
 # KRINTEGRITY — Changelog
 
-## Unreleased
+## v2.2.5
+
+WebUI reliability and reach: the three buttons the owner flagged are fixed, the hero now tells the
+truth about the live verdict, a masonic devise joins the overview, the language menu is a solid
+two-column grid (no more bleed-through), and the interface speaks fifteen languages.
 
 ### Fixed
+- "Update keybox" no longer errors on a healthy device. The button now calls `keybox.sh --if-needed`,
+  which keeps a valid installed keybox instead of forcing a catalog rotation that had nothing to
+  install (an imported keybox is not catalog-tracked, and the shell mirror lags behind TAKR). The
+  script is hardened too: when no newer keybox can be fetched but the installed one is still valid
+  (not AOSP/revoked/expired, certificate valid), it is kept and the run exits cleanly — it still
+  fails honestly when nothing usable is installed.
+- The pinned PIF device profile is applied for real. The pinned branch passed only `PRODUCT` to
+  autopif4, which then left `MODEL`/`DEVICE` empty and wrote a broken fingerprint; it now resolves
+  the model from the live Pixel list and applies through the shared `pif_apply_device` path
+  (DEVICE+MODEL+PRODUCT, with the GitHub device-prop fallback), and surfaces a real error if the
+  chosen device cannot be applied.
+- The hero verdict matches reality. STRONG is no longer reported from keybox health alone: without a
+  live fingerprint (PIF), DEVICE and STRONG cannot pass, so a healthy keybox with no profile now
+  reads BASIC with a clear prompt to apply a device profile instead of claiming full integrity.
 - KsuWebUI and similar apps show the module's icon: they cannot read an SVG, so the icon is a PNG now.
+
+### Added
+- A masonic devise on the overview — "The Seal of the Great Architect holds true — KRINTEGRITY bears
+  witness" — beneath a key-in-triangle mark.
+- Fifteen interface languages (the KriZygisk set): Russian, English, Ukrainian, German, Spanish,
+  French, Italian, Portuguese, Turkish, Indonesian, Vietnamese, Japanese, Korean, Simplified and
+  Traditional Chinese.
+
+### Changed
+- The language menu is a solid, opaque two-column grid (KriZygisk style). It no longer lets the hero
+  seal and brand bleed through on the glass theme, where the WebView drops `backdrop-filter`.
+- Snappier taps: `touch-action: manipulation` removes the WebView tap delay, the two refresh buttons
+  and the device picker now show a spinner while they work, and picker rows have a press animation.
 
 ## v2.2.4
 

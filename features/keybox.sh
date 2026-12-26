@@ -159,6 +159,24 @@ _try_keybox_url() {
   exit 0
 }
 
+# When no newer keybox can be fetched (catalog unreachable, imported keybox not
+# catalog-tracked, or every candidate revoked/expired) but the installed keybox
+# is still valid, keep it and exit cleanly instead of erroring — the WebUI
+# "update keybox" button must not fail on a healthy device. Still dies honestly
+# when nothing usable is installed (missing / AOSP / revoked / invalid cert).
+_keep_current_or_die() {
+  if [ -f "$KSM_KEYBOX" ] && ! keybox_is_aosp "$KSM_KEYBOX" && [ "$(keybox_cert_validity "$KSM_KEYBOX")" = "valid" ]; then
+    _kc_serial=$(decode_keybox_serial "$KSM_KEYBOX" 2>/dev/null || echo "")
+    if [ -z "$_kc_serial" ] || ! check_google_revocation "$_kc_serial"; then
+      log_i "KEYBOX" "No newer keybox available; current keybox is still valid, keeping it"
+      unset _kc_serial
+      exit 0
+    fi
+    unset _kc_serial
+  fi
+  die "$1"
+}
+
 check_network || { log_e "KEYBOX" "No internet connection"; exit 1; }
 
 _provider=$(cat "$CONFIG_DIR/val/keybox_provider.val" 2>/dev/null || echo "auto")
@@ -176,7 +194,7 @@ if [ -z "$_history" ]; then
     log_i "KEYBOX" "Fallback selected: $_pair"
     _try_keybox_url "${KEYBOX_URL}/${_pair}" "${KEYBOX_URL_FALLBACK}/${_pair}" || true
   done
-  die "No working keybox available (all revoked/expired?)"
+  _keep_current_or_die "No working keybox available (all revoked/expired?)"
 fi
 
 if [ -n "$_select_source" ] && [ -n "$_select_version" ]; then
@@ -213,7 +231,7 @@ EOF
   _pool=$(printf '%s\n' "$_sorted" | sort -rn | sed 's/^[^ ]* //')
 fi
 _count=$(printf '%s\n' "$_pool" | grep -c '"source":' || true)
-[ "${_count:-0}" -gt 0 ] || die "No working keybox available (all revoked/expired?)"
+[ "${_count:-0}" -gt 0 ] || _keep_current_or_die "No working keybox available (all revoked/expired?)"
 
 _start=0
 if [ "$_provider" = "auto" ] && [ "$_count" -gt 1 ]; then
@@ -239,4 +257,4 @@ while [ "$_n" -lt "$_count" ]; do
   _n=$((_n + 1))
 done
 
-die "No working keybox available (all revoked?)"
+_keep_current_or_die "No working keybox available (all revoked?)"
