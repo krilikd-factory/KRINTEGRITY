@@ -19,3 +19,6 @@ flashable module zip (the module itself uses `webroot/icon.svg`).
 
 To regenerate after editing `icon.svg`, re-render each size at 1× from the
 vector (no upscaling of the raster).
+
+The Social preview (`docs/assets/social-preview.png`) and the module banner are described in
+[`docs/banner/README.md`](../banner/README.md).

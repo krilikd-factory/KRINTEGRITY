@@ -1,0 +1,25 @@
+{
+  "name": "KRINTEGRITY",
+  "name_size": 108,
+  "name_fill": "linear-gradient(90deg,#3EE6B0 0%,#C9FBE8 52%,#ffe9a8 100%)",
+  "subtitle": "PLAY INTEGRITY · TEE · ROOT-HIDE",
+  "emblem": "../../webroot/icon.svg",
+  "ring": "INTEGRITY · ATTEST · STRONG · VOUCHED ·\u00a0",
+  "accent": "#2ff5c0",
+  "hairline": "#ffe9a8",
+  "foot": "packaged by krilikd · the lodge",
+  "left": [
+    ["Play Integrity", "· STRONG"],
+    ["Software TEE", "· TEESimulator"],
+    ["Keystore", "· TrickyStoreOSS"],
+    ["Keybox", "management"],
+    ["Fingerprint", "· PIF profile"]
+  ],
+  "right": [
+    ["One module", "· four backends"],
+    ["Target", "manager"],
+    ["Widevine L1", "restore"],
+    ["Conflict", "resolution"],
+    ["WebUI", "· RU / EN"]
+  ]
+}
