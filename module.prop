@@ -1,7 +1,7 @@
 id=krintegrity
 name=𝗞𝗥𝗜𝗡𝗧𝗘𝗚𝗥𝗜𝗧𝗬 🔑
-version=v1.1.0
-versionCode=10100
+version=v1.1.1
+versionCode=10101
 author=krilikd
 description=🔑 Play Integrity + TEE/keystore attestation + root-hiding, one drop-in. Bundled software TEE (TEESimulator) for STRONG even when the hardware TEE is broken, TrickyStoreOSS keystore, PlayIntegrityFork fingerprint spoof and a Tricky Addon target manager, driven by a masonic WebUI. Packaged by krilikd. Upstream authors credited in CREDITS.md.
 updateJson=https://raw.githubusercontent.com/krilikd-factory/KRINTEGRITY/main/update.json

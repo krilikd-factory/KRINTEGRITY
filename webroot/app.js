@@ -34,6 +34,7 @@
       rite_running: "Проводим ритуал…",
       rite_done: "Ритуал завершён — целостность восстановлена",
       rite_bg: "Ритуал продолжается в фоне — обновите через минуту",
+      rite_stages: ["Освящение: таргеты…", "Освящение: keybox…", "Освящение: отпечаток…", "Освящение: патч…", "Освящение: сверка…"],
       hero_loading: "Чтение состояния…",
       hero_nobridge: "Откройте WebUI через менеджер root (KernelSU/Magisk/APatch)",
       v_strong: "ПОЛНАЯ ЦЕЛОСТНОСТЬ", v_device: "ЦЕЛОСТНОСТЬ УСТРОЙСТВА",
@@ -59,6 +60,7 @@
       en_pif_device: "Устройство Pixel", en_pif_device_apply: "Применить устройство",
       en_pif_device_reload: "Обновить список", pif_device_auto: "Авто (случайный Pixel)",
       pif_device_hint: "Обновите список, затем выберите модель",
+      pif_sheet_title: "Устройство Pixel", pif_sheet_sub: "PIF подставит профиль выбранного Pixel. «Авто» берёт случайный свежий Pixel при каждом ритуале.",
       toast_kb_applied: "Keybox выбран — применяется", toast_pif_device: "Профиль устройства применяется",
       toast_loading: "Загрузка…",
       en_title: "Движок аттестации", en_auto: "Авто", en_auto_sub: "рекоменд.",
@@ -97,6 +99,7 @@
       rite_running: "Performing the rite…",
       rite_done: "Rite complete — integrity restored",
       rite_bg: "Rite continues in background — refresh in a minute",
+      rite_stages: ["Rite: targets…", "Rite: keybox…", "Rite: fingerprint…", "Rite: patch…", "Rite: verify…"],
       hero_loading: "Reading state…",
       hero_nobridge: "Open this WebUI from a root manager (KernelSU/Magisk/APatch)",
       v_strong: "FULL INTEGRITY", v_device: "DEVICE INTEGRITY",
@@ -122,6 +125,7 @@
       en_pif_device: "Pixel device", en_pif_device_apply: "Apply device",
       en_pif_device_reload: "Refresh list", pif_device_auto: "Auto (random Pixel)",
       pif_device_hint: "Refresh the list, then pick a model",
+      pif_sheet_title: "Pixel device", pif_sheet_sub: "PIF spoofs the chosen Pixel's profile. \u201cAuto\u201d picks a random fresh Pixel on every rite.",
       toast_kb_applied: "Keybox selected — applying", toast_pif_device: "Device profile applying",
       toast_loading: "Loading…",
       en_title: "Attestation engine", en_auto: "Auto", en_auto_sub: "recommended",
@@ -511,14 +515,27 @@
     var btn = $("btn-rite");
     if (btn.classList.contains("busy")) return;
     setBusy(btn, true);
-    $("hero-desc").textContent = t("rite_running");
+    var hd = $("hero-desc"), bar = $("rite-progress");
+    if (bar) bar.hidden = false;
+    // The rite is one long shell pipeline with no streamed progress, so cycle
+    // the accompanying caption through its real stages — this stops the long
+    // wait from looking frozen. Hold on the last stage until it returns.
+    var stages = t("rite_stages"); if (!stages || !stages.length) stages = [t("rite_running")];
+    var si = 0;
+    if (hd) hd.textContent = stages[0];
+    var timer = window.setInterval(function () {
+      si = Math.min(si + 1, stages.length - 1);
+      if (hd) hd.textContent = stages[si];
+    }, 1500);
+    function stop() { window.clearInterval(timer); if (bar) bar.hidden = true; }
     run("sh " + MOD + "/action.sh 2>&1").then(function (r) {
+      stop();
       setBusy(btn, false);
       if (r.code === 124) toast(t("rite_bg"));
       else if (r.code === 0 || (r.stdout || "").indexOf("pipeline completed") >= 0) toast(t("rite_done"));
       else toast(t("toast_err"), "err");
       refresh();
-    });
+    }, function () { stop(); setBusy(btn, false); toast(t("toast_err"), "err"); });
   }
 
   function featureRun(btn, cmd, okMsg, opts) {
@@ -531,6 +548,7 @@
       else if (r.code === 0 || r.code === 124) toast(okMsg);
       else toast(t("toast_err"), "err");
       refresh();
+      if (typeof opts.then === "function") opts.then(r);
     });
   }
 
@@ -558,6 +576,16 @@
     var se = $("kb-store-search");
     var q = ((se && se.value) || "").toLowerCase();
     var kb = S.keybox || {};
+    // Newest first: healthy entries before revoked/soft-banned, then by numeric
+    // version descending, so the freshest keybox (e.g. the latest TAKR drop) is
+    // at the top and selectable instead of buried under older ones.
+    function kbNum(e) { var n = parseInt(String(e.version == null ? (e.text || "") : e.version).replace(/[^0-9]/g, ""), 10); return isNaN(n) ? -1 : n; }
+    entries = entries.slice().sort(function (a, b) {
+      var pa = (a.revoked ? 2 : 0) + (a.softbanned ? 1 : 0);
+      var pb = (b.revoked ? 2 : 0) + (b.softbanned ? 1 : 0);
+      if (pa !== pb) return pa - pb;
+      return kbNum(b) - kbNum(a);
+    });
     var html = entries.filter(function (e) {
       if (!e || !e.source) return false;
       if (!q) return true;
@@ -604,23 +632,45 @@
       .then(function () { return readJSON(JSON_DIR + "/pif_devices.json"); })
       .then(function (d) { S.devices = d; renderDevices(); return d; });
   }
-  function renderDevices() {
-    var sel = $("pif-device-select"); if (!sel) return;
-    var d = S.devices, pinned = (d && d.pinned) || "";
-    var html = '<option value="">' + escapeHTML(t("pif_device_auto")) + "</option>";
-    if (d && d.devices && d.devices.length) {
-      html += d.devices.map(function (x) {
-        return '<option value="' + escapeHTML(x.product) + '"' + (x.product === pinned ? " selected" : "") +
-          ">" + escapeHTML(x.model) + "</option>";
-      }).join("");
-    }
-    sel.innerHTML = html;
-    if (pinned) sel.value = pinned;
+  function deviceOpt(product, model, selected) {
+    return '<button class="picker-opt" type="button" role="option" aria-selected="' + (selected ? "true" : "false") +
+      '" data-product="' + escapeHTML(product) + '"><span>' + escapeHTML(model) +
+      '</span><span class="dot"></span></button>';
   }
-  function applyDevice(btn) {
-    var sel = $("pif-device-select"); if (!sel) return;
-    var product = sel.value || "auto";
-    featureRun(btn, "sh " + MOD + "/features/pif_devices.sh set " + product + " 2>&1", t("toast_pif_device"));
+  function renderDevices() {
+    var d = S.devices, pinned = (d && d.pinned) || "";
+    // Picker button label: the pinned model, or "Auto".
+    var cur = $("pif-device-cur");
+    if (cur) {
+      var name = "";
+      if (pinned && d && d.devices) {
+        for (var i = 0; i < d.devices.length; i++) { if (d.devices[i].product === pinned) { name = d.devices[i].model; break; } }
+      }
+      if (name) { cur.textContent = name; cur.removeAttribute("data-i18n"); }
+      else { cur.setAttribute("data-i18n", "pif_device_auto"); cur.textContent = t("pif_device_auto"); }
+    }
+    // Sheet list: Auto + every Pixel, emerald radio rows (no native <select>).
+    var list = $("pif-device-sheet-list"); if (!list) return;
+    var html = deviceOpt("auto", t("pif_device_auto"), !pinned);
+    if (d && d.devices && d.devices.length) {
+      html += d.devices.map(function (x) { return deviceOpt(x.product, x.model, x.product === pinned); }).join("");
+    }
+    list.innerHTML = html;
+  }
+  function openDeviceSheet() {
+    var sh = $("pif-device-sheet"); if (!sh) return;
+    if (!S._devSeen) { S._devSeen = 1; }
+    if (!S.devices) loadDevicesCached().then(function () { if (!(S.devices && S.devices.devices && S.devices.devices.length)) loadDevices(true); });
+    if (typeof sh.showModal === "function") { try { sh.showModal(); } catch (e) { sh.setAttribute("open", ""); } }
+    else sh.setAttribute("open", "");
+  }
+  function applyDevice(product) {
+    var sh = $("pif-device-sheet");
+    if (sh) { if (typeof sh.close === "function") { try { sh.close(); } catch (e) {} } sh.removeAttribute("open"); }
+    var btn = $("pif-device-btn");
+    featureRun(btn, "sh " + MOD + "/features/pif_devices.sh set " + (product || "auto") + " 2>&1", t("toast_pif_device"), {
+      then: function () { loadDevices(false); }
+    });
   }
 
   /* --------------------------------------------------------------- wiring */
@@ -779,8 +829,22 @@
     $("btn-pif-update").addEventListener("click", function () {
       featureRun($("btn-pif-update"), "sh " + MOD + "/features/pif.sh 2>&1", t("toast_done"));
     });
-    var pifDevApply = $("btn-pif-device-apply");
-    if (pifDevApply) pifDevApply.addEventListener("click", function () { applyDevice(pifDevApply); });
+    var pifDevBtn = $("pif-device-btn");
+    if (pifDevBtn) pifDevBtn.addEventListener("click", openDeviceSheet);
+    var pifDevList = $("pif-device-sheet-list");
+    if (pifDevList) pifDevList.addEventListener("click", function (e) {
+      var o = e.target.closest("[data-product]"); if (!o) return;
+      applyDevice(o.getAttribute("data-product"));
+    });
+    var pifDevSheet = $("pif-device-sheet");
+    function closeDevSheet() {
+      var sh = $("pif-device-sheet"); if (!sh) return;
+      if (typeof sh.close === "function") { try { sh.close(); } catch (e) {} } sh.removeAttribute("open");
+    }
+    var pifDevClose = $("pif-device-sheet-close");
+    if (pifDevClose) pifDevClose.addEventListener("click", closeDevSheet);
+    // tap on the dim backdrop (the dialog element itself) closes the sheet
+    if (pifDevSheet) pifDevSheet.addEventListener("click", function (e) { if (e.target === pifDevSheet) closeDevSheet(); });
     var pifDevRefresh = $("btn-pif-device-refresh");
     if (pifDevRefresh) pifDevRefresh.addEventListener("click", function () { loadDevices(true); });
     $("btn-wv").addEventListener("click", function () {

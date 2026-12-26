@@ -56,6 +56,7 @@
         <span class="rite-label" data-i18n="rite">Освятить устройство</span>
       </button>
       <p class="note" style="text-align:center" data-i18n="rite_sub">Полный ритуал целостности: таргеты · keybox · отпечаток · патч</p>
+      <div class="rite-progress" id="rite-progress" hidden><span></span></div>
 
       <div class="card">
         <div class="card-head">
@@ -175,11 +176,7 @@
         <div class="card-body">
           <div class="kv"><span class="k" data-i18n="en_pif_model">Профиль устройства</span><span class="v sk" id="pif-model">—</span></div>
           <div class="kv"><span class="k" data-i18n="en_pif_device">Устройство Pixel</span>
-            <span class="v"><select id="pif-device-select" style="max-width:100%;padding:7px 10px;border-radius:10px;border:1px solid rgba(127,127,127,.28);background:rgba(127,127,127,.08);color:inherit;font:inherit"><option value="" data-i18n="pif_device_auto">Авто (случайный Pixel)</option></select></span></div>
-          <button class="btn ghost" id="btn-pif-device-apply" style="margin-bottom:8px">
-            <svg class="btn-ico" viewBox="0 0 24 24" fill="none"><use href="#i-check"/></svg>
-            <span class="spin"></span><span data-i18n="en_pif_device_apply">Применить устройство</span>
-          </button>
+            <span class="v"><button class="picker" id="pif-device-btn" type="button"><span id="pif-device-cur" data-i18n="pif_device_auto">Авто (случайный Pixel)</span></button></span></div>
           <button class="btn ghost" id="btn-pif-device-refresh" style="margin-bottom:8px">
             <svg class="btn-ico" viewBox="0 0 24 24" fill="none"><use href="#i-refresh"/></svg>
             <span class="spin"></span><span data-i18n="en_pif_device_reload">Обновить список Pixel</span>
@@ -382,6 +379,13 @@
   <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3.5 21.5 20H2.5Z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M12 9.5v4.5M12 17h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
 </defs></svg>
+
+<dialog class="sheet" id="pif-device-sheet">
+  <h3 data-i18n="pif_sheet_title">Устройство Pixel</h3>
+  <p data-i18n="pif_sheet_sub">PIF подставит профиль выбранного Pixel. «Авто» берёт случайный свежий Pixel при каждом ритуале.</p>
+  <div class="picker-list" id="pif-device-sheet-list"></div>
+  <div class="btn-row"><button class="btn ghost" id="pif-device-sheet-close" data-i18n="close">Закрыть</button></div>
+</dialog>
 
 <script src="kernelsu.js"></script>
 <script src="app.js"></script>

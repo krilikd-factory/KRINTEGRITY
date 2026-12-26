@@ -1,5 +1,27 @@
 # KRINTEGRITY — Changelog
 
+## v1.1.1
+
+WebUI polish and fixes for the v1.1.0 keybox/device features.
+
+### Fixed
+- **Keybox storage list rendered broken** — each entry's *Apply* button was
+  full-width (the default `.btn`), so it swallowed its row and crushed the
+  source/version title into character-by-character wrapping. Buttons inside a
+  list row are now sized to their label.
+- **Newest keyboxes were unselectable** — the list showed the catalog in its
+  raw upstream order, burying the freshest drops. Entries are now sorted
+  newest-first (healthy before revoked/soft-banned, then by version), so the
+  latest keybox is at the top and one tap away.
+
+### Changed
+- **Pixel device picker** no longer uses the native `<select>` (which Android
+  draws as a grey system list). It opens a KRINTEGRITY-styled sheet with
+  emerald radio rows; tapping a Pixel applies it and closes the sheet.
+- **"Consecrate device"** now shows a progress bar and cycles a stage caption
+  (targets → keybox → fingerprint → patch → verify) while the rite runs, so the
+  long operation no longer looks frozen.
+
 ## v1.1.0
 
 WebUI keybox storage browser and Pixel device picker — bringing the
