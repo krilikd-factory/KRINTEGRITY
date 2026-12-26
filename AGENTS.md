@@ -21,6 +21,7 @@ KRINTEGRITY — слой **аттестации** стека KRILIKD: Play Integ
 
 ## Проверки перед пушем
 - Шелл: `for f in $(git ls-files '*.sh'); do sh -n "$f" || echo "FAIL $f"; done`.
+- Установка и удаление бэкендов: `sh tests/install_backends.sh`.
 - WebUI: `node --check webroot/app.js && node --check webroot/kernelsu.js`.
 - JSON: `for j in $(git ls-files 'webroot/json/*.json' '*.json'); do node -e "JSON.parse(require('fs').readFileSync('$j','utf8'))" || echo "FAIL $j"; done`.
 - При смене версии: `module.prop` (`version`+`versionCode`) и `CHANGELOG.md` идут вместе.

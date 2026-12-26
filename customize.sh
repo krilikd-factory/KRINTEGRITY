@@ -100,6 +100,8 @@ MODULES_DIR=/data/adb/modules
 BK="$MODPATH/krintegrity_backends"
 TRICKY_DIR=/data/adb/tricky_store
 
+# Prints to the manager's log and returns only a status: ui_print writes to stdout there, so a
+# path returned through $( ) came back with the log line in front of it and no longer existed.
 install_backend() {  # <src_subdir> <dest_id> <label>
   _src="$BK/$1"; _dst="$MODULES_DIR/$2"
   [ -d "$_src" ] || { ui_print "! backend $1 missing, skipped"; return 1; }
@@ -108,12 +110,14 @@ install_backend() {  # <src_subdir> <dest_id> <label>
   cp -a "$_src/." "$_dst/"
   rm -f "$_dst/remove" "$_dst/disable"
   set_perm_recursive "$_dst" 0 0 0755 0644
-  echo "$_dst"
+  # Tells uninstall.sh which of these modules this one brought in.
+  : > "$_dst/.krintegrity_owned"
+  return 0
 }
 
 # ---- TrickyStoreOSS (keystore / TEE attestation daemon) ----
-TS_DST=$(install_backend trickystore tricky_store "TrickyStoreOSS (beakthoven)")
-if [ -n "$TS_DST" ] && [ -d "$TS_DST" ]; then
+TS_DST="$MODULES_DIR/tricky_store"
+if install_backend trickystore tricky_store "TrickyStoreOSS (beakthoven)"; then
   if [ -f "$TS_DST/lib/$ABI_DIR/libinject.so" ]; then
     mv -f "$TS_DST/lib/$ABI_DIR/libinject.so" "$TS_DST/inject"
     chmod 0755 "$TS_DST/inject"
@@ -132,8 +136,8 @@ fi
 # It is its OWN keystore2 interceptor (data in $TEESIM_DIR, config.json),
 # mutually exclusive with tricky_store — only one may hook keystore2 at a time
 # (resolved below by ksm_enforce_singleton; default auto prefers teesim).
-TEESIM_DST=$(install_backend teesim teesim "TEESimulator (JingMatrix, patched)")
-if [ -n "$TEESIM_DST" ] && [ -d "$TEESIM_DST" ]; then
+TEESIM_DST="$MODULES_DIR/teesim"
+if install_backend teesim teesim "TEESimulator (JingMatrix, patched)"; then
   # Keep only this device's ABI; the daemon looks in $MODDIR/<abi>/.
   for _abi in arm64-v8a x86_64; do
     [ "$_abi" = "$ABI_DIR" ] || rm -rf "$TEESIM_DST/$_abi"
@@ -194,7 +198,7 @@ if [ -n "$_pif_src" ]; then
   ui_print "- PIF config found — will be preserved"
 fi
 
-install_backend pif playintegrityfork "PlayIntegrityFork (osm0sis & chiteroman)" >/dev/null
+install_backend pif playintegrityfork "PlayIntegrityFork (osm0sis & chiteroman)" || true
 
 # 2) restore the captured config over the freshly staged default
 if [ -d "$PIF_HOLD" ] && [ -d "$PIF_DST" ]; then
@@ -218,7 +222,7 @@ fi
 unset _pif_src _pif_restored _d _f
 
 # ---- Tricky Addon (target.txt WebUI) ----
-install_backend addon TA_utl "Tricky Addon (KOWX712)" >/dev/null
+install_backend addon TA_utl "Tricky Addon (KOWX712)" || true
 
 ui_print ""
 ui_print "- Stack installed. Reboot to activate."

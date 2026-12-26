@@ -52,6 +52,16 @@ if [ -f "$SPECTER_DIR/conflict_backups.txt" ]; then
   log_i "UNINSTALL" "All conflict backups restored"
 fi
 
+# The backends are modules of their own, so removing this one left them running with nobody to
+# manage them. Only the copies this module installed go; keybox, targets and engine config in
+# /data/adb/tricky_store and /data/adb/teesim stay.
+for _be in tricky_store teesim playintegrityfork TA_utl; do
+  _bd="${MODDIR%/*}/$_be"
+  [ -f "$_bd/.krintegrity_owned" ] || continue
+  touch "$_bd/remove" 2>/dev/null && log_i "UNINSTALL" "Backend $_be is removed on the next restart"
+done
+unset _be _bd
+
 # Clean up all log files and data files
 rm -rf "$SPECTER_DIR/log" 2>/dev/null || rm -f "$SPECTER_DIR/log"/*.log "$SPECTER_DIR/log"/*.gz 2>/dev/null || true
 rm -f "$SPECTER_DIR/.first_boot_pending" 2>/dev/null || true

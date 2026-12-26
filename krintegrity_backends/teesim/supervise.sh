@@ -17,7 +17,7 @@ echo $$ >"$PIDFILE"
 trap '[ "$(cat "$PIDFILE" 2>/dev/null)" = "$$" ] && rm -f "$PIDFILE"; exit 0' TERM INT HUP
 
 while true; do
-  "$MODDIR/daemon" "$MODDIR"
+  sh "$MODDIR/daemon" "$MODDIR"
   [ "$(cat "$PIDFILE" 2>/dev/null)" = "$$" ] || exit 0
   sleep 2
 done
