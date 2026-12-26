@@ -1,5 +1,16 @@
 # KRINTEGRITY — Changelog
 
+## Unreleased
+
+### Fixed
+- Both keystore engines are installed ready to start: executable, with their configuration.
+- TEESimulator's `config.json` is read correctly by the BusyBox awk of the boot scripts, so a new
+  target list no longer drops the other profiles or the settings of the default one.
+- An app that another tool moved to its own TEESimulator profile is not written back into the
+  default one.
+- Removing KRINTEGRITY also removes the backend modules it installed (and the addon copy hidden on
+  Magisk) and keeps your data and the current Play Integrity profile for the next install.
+
 ## v1.1.0
 
 WebUI keybox storage browser and Pixel device picker — bringing the
