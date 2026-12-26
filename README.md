@@ -1,94 +1,107 @@
 <p align="center">
   <a href="README.md"><img src="https://img.shields.io/badge/🇬🇧%20English-16a34a?style=flat-square" alt="English"></a>
-  <a href="https://github.com/krilikd-factory/KRINTEGRITY"><img src="https://img.shields.io/badge/🇷🇺%20Русский-1f2937?style=flat-square" alt="Русский (soon)"></a>
+  <a href="docs/README.ru.md"><img src="https://img.shields.io/badge/🇷🇺%20Русский-1f2937?style=flat-square" alt="Русский (soon)"></a>
 </p>
 
 <p align="center">
-  <img src="docs/assets/readme-banner.svg" alt="KRINTEGRITY — Play Integrity · TEE · root-hide" width="100%">
+  <img src="banner.png" alt="KRINTEGRITY — Play Integrity · TEE/keystore attestation · root-hiding, one drop-in" width="100%">
 </p>
 
-<p align="center"><strong>Play Integrity, hardware keystore attestation and root-hiding — one drop-in stack.</strong></p>
-<p align="center">A single flashable module: a unified control plane with a bundled software TEE (TEESimulator) plus the TrickyStoreOSS keystore backend, PlayIntegrityFork fingerprint spoof and the Tricky Addon target manager — driven by a masonic WebUI. For KernelSU and forks, APatch and Magisk.</p>
-
-<p align="center">
-  <img src="https://img.shields.io/badge/PLAY_INTEGRITY-BASIC_·_DEVICE_·_STRONG-16a34a?style=for-the-badge" alt="Play Integrity">
-  <img src="https://img.shields.io/badge/ENGINE-TEESimulator--RS_·_TrickyStoreOSS-0f766e?style=for-the-badge" alt="Attestation engines">
-  <img src="https://img.shields.io/badge/WEBUI-MASONIC_·_AMOLED_·_GLASS-f59e0b?style=for-the-badge" alt="WebUI">
-  <img src="https://img.shields.io/badge/LICENSE-see_components-334155?style=for-the-badge" alt="License">
-</p>
+<p align="center"><strong>Play Integrity, hardware-keystore attestation and root-hiding — one drop-in module.</strong></p>
+<p align="center">🔑 One flashable module: an attestation <b>control plane</b> that bundles and drives a software TEE (TEESimulator), the TrickyStoreOSS keystore, PlayIntegrityFork and a Tricky Addon target manager — all from one masonic WebUI. For KernelSU and forks, APatch and Magisk.</p>
 
 <p align="center">
-  <a href="https://github.com/krilikd-factory/KRILIKD-KERNEL">KRILIKD Kernel</a> ·
-  <a href="https://github.com/krilikd-factory/KriZygisk">KriZygisk</a> ·
-  <a href="https://github.com/krilikd-factory/AutoSystemBoost">AutoSystemBoost</a>
+  <img src="https://img.shields.io/badge/PLAY_INTEGRITY-BASIC_·_DEVICE_·_STRONG-16a34a?style=for-the-badge" alt="Play Integrity levels">
+  <img src="https://img.shields.io/badge/ENGINE-TEESimulator_·_TrickyStoreOSS-0f766e?style=for-the-badge" alt="Attestation engines">
+  <img src="https://img.shields.io/badge/WEBUI-RU_%2F_EN_·_AMOLED_%2F_GLASS-f59e0b?style=for-the-badge" alt="WebUI">
+  <img src="https://img.shields.io/badge/LICENSE-GPL--3.0-334155?style=for-the-badge" alt="GPL-3.0">
 </p>
+
+<p align="center">
+  <a href="https://github.com/krilikd-factory/KRINTEGRITY/releases/latest"><img src="https://img.shields.io/github/v/release/krilikd-factory/KRINTEGRITY?style=for-the-badge&logo=github&label=Release&color=16a34a" alt="Latest release"></a>
+  <a href="https://github.com/krilikd-factory/KRINTEGRITY/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/krilikd-factory/KRINTEGRITY/ci.yml?branch=main&style=for-the-badge&logo=github&label=CI" alt="CI"></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/📝_Changelog-334155?style=for-the-badge" alt="Changelog"></a>
+  <a href="https://t.me/KRILIKD"><img src="https://img.shields.io/badge/Telegram-229ED9?style=for-the-badge&logo=telegram&logoColor=white" alt="Telegram"></a>
+</p>
+
+---
+
+## 🧩 One stack, one ecosystem
+
+KRINTEGRITY is the **attestation** layer of the KRILIKD stack. The five projects are built to work as one system — one owner per surface, no two modules fighting over the same property, mount or node:
+
+| Project | Role in the stack |
+|:---|:---|
+| [⚛️ KRILIKD‑KERNEL](https://github.com/krilikd-factory/KRILIKD-KERNEL) | GKI kernel: KernelSU‑Next + SUSFS + NoMount, BORE/ADIOS, exec gate, caps telemetry. |
+| [🧬 KriZygisk](https://github.com/krilikd-factory/KriZygisk) | The single Zygisk engine; per‑app scoping and exec‑gate owner. |
+| [🛸 AutoSystemBoost](https://github.com/krilikd-factory/AutoSystemBoost) | Performance / power / thermal / network policy layer. |
+| **🔑 KRINTEGRITY** *(this repo)* | **Owns OS properties, fingerprint, security patch, keystore/TEE attestation and the Play Integrity verdict.** |
+| [👁 KriSUFS](https://github.com/krilikd-factory/KriSUFS) | Surgical SUSFS mount/trace hiding companion. |
+
+> **One owner per surface.** When KRINTEGRITY is installed it is the single writer of attestation properties; KriSUFS yields them to it automatically. See the [ecosystem plan](https://github.com/krilikd-factory/KRILIKD-KERNEL) for the full ownership contract.
 
 ## ⚡ What is KRINTEGRITY?
 
-KRINTEGRITY is a **packaging** — it bundles existing open-source modules into one flashable stack and wires them together at install time, so you flash one zip instead of chasing several. It adds no attestation engine of its own; every engine — including the bundled **TEESimulator** software TEE — is the work of its authors (see [Credits](#-credits)). KRINTEGRITY only wires them into a selector and a WebUI, and carries two small source patches to TEESimulator (see `patches/teesim/`).
+KRINTEGRITY is a rebranded, extended **Specter** control plane. Instead of making you install and wire four separate modules, it bundles them as **managed backends** and drives them from one place:
 
-> 🧩 **One drop-in.** One zip installs the whole stack: software TEE + keystore backend, fingerprint spoof, target manager and the masonic control WebUI.
->
-> 🛡️ **Full verdict coverage.** TrickyStoreOSS patches the keystore / TEE attestation (leaf + certificate chain) for DEVICE/STRONG; PlayIntegrityFork fixes the Play Integrity fingerprint for BASIC/DEVICE and Wallet/RCS.
->
-> 🜂 **STRONG even on a broken TEE.** The bundled TEESimulator engine is selectable (`Auto / TEE-Sim / TrickyStore`); on devices whose hardware TEE is broken (`teeBroken=true`) it supplies attestation in software so STRONG stays reachable. Auto prefers the software TEE; switch engines any time in the WebUI.
->
-> 🎛️ **Convenient control.** A bespoke WebUI in the AutoSystemBoost / KriZygisk visual language (emerald + AMOLED, three themes: dark / light / Liquid Glass, RU + EN) with a masonic layer — the Key seal, gold hairlines and compass wards — drives the integrity rite, keybox install/refresh, engine choice, fingerprint, Widevine L1, target scope and automation.
->
-> 🤝 **House style.** Sits next to [KriZygisk](https://github.com/krilikd-factory/KriZygisk) and [AutoSystemBoost](https://github.com/krilikd-factory/AutoSystemBoost): same packaging discipline, same honesty about upstream.
+- **TEESimulator** (JingMatrix) — an in‑process reference KeyMint TA. The **default keystore engine**: it can return **STRONG** even when the hardware TEE is broken (`teeBroken`).
+- **TrickyStoreOSS** (beakthoven) — the hardware‑path keystore engine, selectable as the alternative. Exactly **one** keystore engine is active at a time.
+- **PlayIntegrityFork** (osm0sis & chiteroman) — in‑process fingerprint / props spoofing for the BASIC + DEVICE verdict.
+- **Tricky Addon** (KOWX712) — the target‑list manager and keybox storage.
 
-## 📦 What's inside
+Everything is controlled from the **masonic WebUI**: the attestation verdict, keystore engine choice, keybox management, the PIF device profile and Widevine L1.
 
-| Component | Role | Author(s) | Upstream |
-|:---|:---|:---|:---|
-| **Specter** | Control plane base · root/boot/ROM hiding · keybox & target management | **dpejoh** | [dpejoh/specter](https://github.com/dpejoh/specter) |
-| **TrickyStoreOSS** | Keystore / TEE attestation daemon (leaf patch + cert chain) | **beakthoven** | [beakthoven/TrickyStoreOSS](https://github.com/beakthoven/TrickyStoreOSS) |
-| **TEESimulator** | Bundled software TEE engine (STRONG without a working hardware TEE), built from source + patched | **JingMatrix** & upstream | [JingMatrix/TEESimulator](https://github.com/JingMatrix/TEESimulator) |
-| **PlayIntegrityFork** | Play Integrity fingerprint spoof (BASIC/DEVICE, Wallet/RCS) | **osm0sis** & **chiteroman** | [osm0sis/PlayIntegrityFork](https://github.com/osm0sis/PlayIntegrityFork) |
-| **Tricky Addon – Update Target List** | Configure `target.txt` (target manager) | **KOWX712** | [KOWX712/Tricky-Addon-Update-Target-List](https://github.com/KOWX712/Tricky-Addon-Update-Target-List) |
+## ✨ Highlights
 
-The **masonic WebUI** (control plane, this module) is KRINTEGRITY's own, in the house visual language.
+| Area | What you get |
+|:---|:---|
+| 🏅 **Play Integrity** | BASIC · DEVICE · STRONG from one module, with a live verdict in the WebUI. |
+| 🔐 **Two keystore engines** | Software TEE (TEESimulator, default — STRONG even on a broken hardware TEE) or hardware‑path TrickyStoreOSS; switch and reboot, exactly one active. |
+| 🗝️ **Keybox management** | Status, validity, Google‑revocation and RKP‑expiry checks, auto‑replace of an unhealthy keybox, and a **keybox catalog browser** to pick a specific STRONG/DEVICE keybox. |
+| 📱 **PIF device profile** | Pick a Pixel device profile, or let auto refresh a fresh valid Pixel fingerprint daily. |
+| 🎬 **Widevine L1** | Optional DRM L1 restore for HD streaming. |
+| 🧩 **One module, four backends** | PIF, TEESimulator, TrickyStore and Tricky Addon are bundled and driven centrally — no four‑module wiring, no conflicting writers. |
+| 🧷 **Conflict resolution** | Detects and neutralises competing attestation/keystore modules on install (see `config/conflicts.txt`); migrates an existing Specter without wiping your settings. |
+| 🎨 **Masonic WebUI** | Overview · Keybox · Engine · Device tabs; dark AMOLED, light and Liquid Glass; RU / EN. |
+| 📱 **Root managers** | KernelSU and forks, APatch/FolkPatch, Magisk. 64‑bit (`arm64‑v8a` / `x86_64`); on 32‑bit the software‑TEE engine is skipped and the stack falls back to TrickyStoreOSS. |
 
-Acknowledged: **AlwaysStrong** (Evokerr, JingMatrix, Enginex0, osm0sis, KOWX712) — [gitlab.com/Evokerr/AlwaysStrong](https://gitlab.com/Evokerr/AlwaysStrong). Its "always-strong" idea — a bundled software TEE plus auto-refreshed keybox/fingerprint — is matched here by the bundled TEESimulator engine and the keybox-watch / autopif automation.
+## 📋 Checked on
+
+Only runs that were recorded; nothing is claimed that was not observed on a device.
+
+| Device | Firmware | Root | Hiding | Date | Result |
+| :--- | :--- | :--- | :--- | :---: | :--- |
+| OnePlus (ColorOS) | Android 17, GKI android16‑6.12 | KernelSU‑Next 3.4.2 | SUSFS v2.4.0 (GKI) + KriSUFS | 2026‑12‑26 | Play Integrity **MEETS_STRONG_INTEGRITY**; the hardest native detector (`com.scdetector.app`) reports **PASS** with the software‑TEE engine active. Removing KRINTEGRITY flips that detector to Risk 100/100 — attestation is doing the work. |
+
+A report from another phone is welcome in [Issues](https://github.com/krilikd-factory/KRINTEGRITY/issues/new/choose).
 
 ## 🚀 Installation
 
-| Step | |
-|:---:|:---|
-| 0️⃣ | Remove the standalone modules this one replaces — **Specter, Tricky Store OSS, Tricky Addon, Play Integrity Fork** (and any other keystore manager: TEE Simulator / OhMyKeymint). All four are bundled here; your data is carried over (see below). |
-| 1️⃣ | Flash `KRINTEGRITY-v*.zip` in KernelSU / APatch / Magisk. |
-| 2️⃣ | Reboot. |
-| 3️⃣ | Open the **KRINTEGRITY** WebUI, pick a keybox, set your target apps, run the Action. |
+Install the whole stack in this order so each layer sees a settled base (full order in the [ecosystem plan](https://github.com/krilikd-factory/KRILIKD-KERNEL)):
 
-Requirements: Android 8+ (API 29+), arm64-v8a / armeabi-v7a / x86_64 / x86.
+1. **KRILIKD‑KERNEL** → boot once.
+2. **KriZygisk** — the single Zygisk engine.
+3. **AutoSystemBoost** — perf/power/net policy.
+4. **KriSUFS** — SUSFS mount/trace hiding.
+5. **KRINTEGRITY** *(last)* — takes ownership of attestation properties over the settled base.
+6. Reboot.
 
-> [!TIP]
-> **Migrating from the separate modules?** You can delete all four safely:
-> - `keybox.xml`, `target.txt`, `security_patch.txt` live in `/data/adb/tricky_store` — outside the modules, so they survive on their own.
-> - The control config lives in `/data/adb/specter` and is never wiped.
-> - Your **PIF fingerprint** is carried across automatically: the installer preserves `custom.pif.*` and keeps a copy in `/data/adb/specter/pif`. If you prefer to delete everything *first*, run the backup helper ([`docs/krintegrity-backup.sh`](docs/krintegrity-backup.sh), Termux + root) once beforehand — it also drops a restore anchor in `/data/adb/.krintegrity_migrate` that the installer picks up.
->
-> If no custom fingerprint is found, PIF simply auto-generates a fresh valid one on first boot.
+Before installing KRINTEGRITY, **remove** any standalone Play Integrity Fork / Fix, Tricky Store (OSS) + addon, TEESimulator, or other attestation modules — KRINTEGRITY bundles and manages its own. The installer also disables known conflicts automatically.
 
-> [!NOTE]
-> A valid **keybox** is required for STRONG/DEVICE hardware attestation. KRINTEGRITY ships the AOSP software keybox only; a hardware keybox is yours to supply.
+> Flash the release ZIP from your root manager and reboot. Open the KRINTEGRITY WebUI to see the verdict and choose the engine / keybox / PIF profile.
 
-## 🧩 How the pieces run
+## 🔑 Credits & upstreams
 
-One zip, but each engine keeps its own module process — that is how they are meant to run (separate classpath and zygisk), and it keeps each updatable on its own:
+KRINTEGRITY is packaged by **krilikd**. It builds on and bundles the work of others, each under its own license — see [CREDITS.md](CREDITS.md) / [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [NOTICE](NOTICE):
 
-- `krintegrity` — control plane + masonic WebUI (this module).
-- `tricky_store` — TrickyStoreOSS keystore daemon (hardware-TEE engine: leaf patch + certificate chain).
-- `teesim` — **TEESimulator** software-TEE engine (in-process reference KeyMint TA). Mutually exclusive with `tricky_store`; the active keystore engine is chosen by `keystore_manager` (`auto` prefers the software TEE), and only one of the two is enabled at a time.
-- `playintegrityfork` — PIF zygisk.
-- `TA_utl` — Tricky Addon target manager.
+- **Specter** control plane — dpejoh
+- **TrickyStoreOSS** — beakthoven (GPL‑3.0)
+- **TEESimulator** — JingMatrix
+- **PlayIntegrityFork** — osm0sis & chiteroman
+- **Tricky Addon** — KOWX712 (Apache‑2.0)
 
-## 🙏 Credits
+## 📜 License
 
-KRINTEGRITY is assembled and maintained by [krilikd](https://github.com/krilikd). It contains no new core attestation code — all of it is the work of the authors above, used under their own licenses. Every upstream `module.prop` is preserved under `krintegrity_backends/` and `LICENSES/`, so each author's name travels with their code. Full attribution: [CREDITS.md](CREDITS.md).
+KRINTEGRITY's own code is **GPL‑3.0** ([LICENSE](LICENSE)). Bundled third‑party components keep their own licenses; redistribution must keep [NOTICE](NOTICE) and the per‑component notices. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-KRINTEGRITY is **not** an upstream release and is **not endorsed** by the upstream authors.
-
-## ⚖️ License
-
-Mixed, per component. The TrickyStore family and Tricky Addon are **GPL-3.0**; Specter and PlayIntegrityFork carry the terms stated in their repositories. See [LICENSES/](LICENSES/) and each upstream project. KRINTEGRITY's own packaging (installer, layout, branding) adds no claim over the bundled engines.
+<p align="center"><sub>KRILIKD FACTORY · one stack: Kernel · KriZygisk · ASB · KRINTEGRITY · KriSUFS</sub></p>

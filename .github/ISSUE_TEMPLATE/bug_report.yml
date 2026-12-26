@@ -1,0 +1,72 @@
+name: Bug report / Отчёт об ошибке
+description: Report errors or unexpected behavior. / Сообщить об ошибке или неожиданном поведении.
+labels: [bug]
+title: "[Bug] Short description / Краткое описание"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting an issue for KRINTEGRITY! Please fill in the details below. Keep the title in English.
+
+        **Do not paste or attach logs here** — issues are public and logs carry the device model, firmware build and app names. If a log is needed, send it privately to [@KRILIKD_AI](https://t.me/KRILIKD_AI) or to the [Bugs topic](https://t.me/KRILIKD/3); the bot answers with a log number — write that number below.
+
+        Спасибо за отчёт по KRINTEGRITY! Заполните поля ниже. Заголовок — на английском. **Не прикладывайте логи здесь** (issue публичны): отправьте лог боту [@KRILIKD_AI](https://t.me/KRILIKD_AI) в личку или в тему [Bugs](https://t.me/KRILIKD/3) и укажите номер лога ниже.
+  - type: textarea
+    attributes:
+      label: Steps to reproduce / Шаги для повторения
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Expected behaviour / Ожидаемое поведение
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Actual behaviour / Фактическое поведение
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: KRINTEGRITY version / Версия KRINTEGRITY
+      placeholder: e.g. v1.1.0
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Root manager & version / Root-менеджер и версия
+      description: Magisk, KernelSU (and fork), APatch — with the exact version. / Magisk, KernelSU (и форк), APatch — с точной версией.
+    validations:
+      required: true
+  - type: dropdown
+    attributes:
+      label: Keystore engine / Keystore-движок
+      options:
+        - "auto"
+        - "teesim (software TEE)"
+        - "trickystore (hardware path)"
+        - "not sure / не знаю"
+    validations:
+      required: false
+  - type: input
+    attributes:
+      label: Device & firmware / Устройство и прошивка
+      placeholder: e.g. OnePlus, ColorOS, Android 17
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Play Integrity verdict & module list / Вердикт Play Integrity и список модулей
+      description: The verdict you see, and the modules installed through your root manager. / Вердикт, который вы видите, и установленные модули.
+    validations:
+      required: false
+  - type: input
+    attributes:
+      label: Log number (from the bot) / Номер лога (от бота)
+      placeholder: Never paste the log itself. / Сам лог не прикладывайте.
+    validations:
+      required: false
