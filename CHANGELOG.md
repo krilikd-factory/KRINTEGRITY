@@ -1,5 +1,28 @@
 # KRINTEGRITY — Changelog
 
+## v2.2.6
+
+Keybox selection made dependable, and a real security‑patch control in the WebUI.
+
+### Added
+- **Security patch** card on the Engine tab: a master switch (spoof the patch, otherwise the
+  device's real patch is used), a source selector — device (`build.prop`) · latest Pixel bulletin ·
+  synthetic current month — wired to the rite's toggles, and a custom‑date field that writes a fixed
+  value at once to the **active** keystore engine (`features/security_patch.sh --set YYYY-MM-DD`;
+  works on both TEESimulator and TrickyStore). Localised across all fifteen languages.
+
+### Changed
+- The Keybox tab now leads with **Свежие keybox / Fresh keyboxes** — the five freshest catalog
+  entries, loaded automatically and installable in one tap through the server‑side mirror
+  (`rawbin.dpejoh.com`, no Cloudflare), which is the dependable path to pick a keybox. The old
+  "Keybox storage" browser (search box, unbounded list) is replaced; the embedded TAKR repository
+  stays below it as the freshest‑but‑gated option.
+
+### Fixed
+- Selecting a keybox no longer needs hunting for "refresh": the fresh list loads by itself when the
+  Keybox tab opens (cached first, then fetched when the cache is empty), so a healthy keybox is
+  one tap away.
+
 ## v2.2.5
 
 WebUI reliability and reach: the three buttons the owner flagged are fixed, the hero now tells the

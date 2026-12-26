@@ -150,6 +150,24 @@
 
       <div class="card">
         <div class="card-head">
+          <svg class="ico" viewBox="0 0 24 24" fill="none"><use href="#i-key"/></svg>
+          <h2 data-i18n="kb_fresh_title">Свежие keybox</h2>
+        </div>
+        <div class="card-rule"></div>
+        <div class="card-body">
+          <div class="note" data-i18n="kb_fresh_sub" style="margin-bottom:10px">До 5 самых свежих — нажмите, чтобы применить.</div>
+          <div id="kb-store-list" class="store-list" style="display:flex;flex-direction:column;gap:8px;max-height:46vh;overflow:auto">
+            <div class="note" data-i18n="kb_store_hint">Нажмите «обновить», чтобы загрузить каталог.</div>
+          </div>
+          <button class="btn ghost" id="btn-kb-store-refresh" style="margin-top:10px">
+            <svg class="btn-ico" viewBox="0 0 24 24" fill="none"><use href="#i-refresh"/></svg>
+            <span class="spin"></span><span data-i18n="en_pif_device_reload">Обновить список</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
           <svg class="ico" viewBox="0 0 24 24" fill="none"><use href="#i-download"/></svg>
           <h2 data-i18n="takr_title">Свежий keybox (TAKR)</h2>
         </div>
@@ -186,25 +204,6 @@
             </div>
             <button class="switch" id="sw-kb-watch" role="switch" aria-checked="false"></button>
           </div>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-head">
-          <svg class="ico" viewBox="0 0 24 24" fill="none"><use href="#i-key"/></svg>
-          <h2 data-i18n="kb_store_title">Хранилище keybox</h2>
-        </div>
-        <div class="card-rule"></div>
-        <div class="card-body">
-          <input id="kb-store-search" type="search" data-i18n-ph="kb_store_search" placeholder="Поиск по источнику…" autocomplete="off" spellcheck="false"
-            style="width:100%;box-sizing:border-box;margin-bottom:10px;padding:9px 12px;border-radius:12px;border:1px solid rgba(127,127,127,.28);background:rgba(127,127,127,.08);color:inherit;font:inherit">
-          <div id="kb-store-list" class="store-list" style="display:flex;flex-direction:column;gap:8px;max-height:46vh;overflow:auto">
-            <div class="note" data-i18n="kb_store_hint">Нажмите «обновить», чтобы загрузить каталог.</div>
-          </div>
-          <button class="btn ghost" id="btn-kb-store-refresh" style="margin-top:10px">
-            <svg class="btn-ico" viewBox="0 0 24 24" fill="none"><use href="#i-refresh"/></svg>
-            <span class="spin"></span><span data-i18n="en_pif_device_reload">Обновить список</span>
-          </button>
         </div>
       </div>
     </section>
@@ -246,6 +245,39 @@
             <svg class="btn-ico" viewBox="0 0 24 24" fill="none"><use href="#i-refresh"/></svg>
             <span class="spin"></span><span data-i18n="en_pif_update">Обновить отпечаток</span>
           </button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <svg class="ico" viewBox="0 0 24 24" fill="none"><use href="#i-shield"/></svg>
+          <h2 data-i18n="patch_title">Патч безопасности</h2>
+          <span class="tail" id="patch-cur"></span>
+        </div>
+        <div class="card-rule"></div>
+        <div class="card-body">
+          <div class="row">
+            <div class="row-main">
+              <div class="row-title" data-i18n="patch_spoof">Подменять патч безопасности</div>
+              <div class="row-sub" data-i18n="patch_spoof_sub">Иначе — реальный патч устройства</div>
+            </div>
+            <button class="switch" id="sw-patch" role="switch" aria-checked="false"></button>
+          </div>
+          <div class="kv" style="margin:2px 0 8px"><span class="k" data-i18n="patch_src">Источник даты</span></div>
+          <div class="segmented" id="seg-patch" role="group" aria-label="patch source">
+            <button data-patch="device" aria-pressed="false"><span data-i18n="patch_device">Устройство</span><small data-i18n="patch_device_sub">build.prop</small></button>
+            <button data-patch="bulletin" aria-pressed="false"><span data-i18n="patch_bulletin">Бюллетень</span><small data-i18n="patch_bulletin_sub">свежий Pixel</small></button>
+            <button data-patch="synthetic" aria-pressed="false"><span data-i18n="patch_synth">Синтетика</span><small data-i18n="patch_synth_sub">тек. месяц</small></button>
+          </div>
+          <div class="kv" style="margin:12px 0 6px"><span class="k" data-i18n="patch_manual">Своя дата (ГГГГ-ММ-ДД)</span></div>
+          <div style="display:flex;gap:8px;align-items:stretch">
+            <input id="patch-date" type="text" inputmode="numeric" maxlength="10" placeholder="2026-12-05" autocomplete="off" spellcheck="false"
+              style="flex:1;min-width:0;box-sizing:border-box;padding:9px 12px;border-radius:12px;border:1px solid rgba(127,127,127,.28);background:rgba(127,127,127,.08);color:inherit;font:inherit">
+            <button class="btn" id="btn-patch-apply" style="width:auto;flex:0 0 auto;padding-left:18px;padding-right:18px">
+              <span class="spin"></span><span data-i18n="patch_apply">Задать</span>
+            </button>
+          </div>
+          <div class="note hint-eye" id="patch-note" data-i18n="patch_note" style="margin-top:10px">При ритуале патч ставится из выбранного источника. «Своя дата» задаёт фиксированное значение сразу (нужен TrickyStore).</div>
         </div>
       </div>
 
