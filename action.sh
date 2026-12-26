@@ -1,5 +1,8 @@
 #!/system/bin/sh
-set -e
+# No `set -e`: the pipeline must always reach write_webui_state (below) so the
+# WebUI snapshot is refreshed even when a feature step fails. Every step handles
+# its own errors (|| true / || log_*); a stray non-zero inside the piped {…}
+# block must not silently skip the state write while the action still reports 0.
 MODDIR=${0%/*}
 
 # shellcheck disable=SC3040
@@ -127,7 +130,7 @@ _force_keybox=$(cfg_get toggle_action_force_keybox 0)
   fi
   unset _force_target _force_hma _force_keybox
 
-  run_device_info "$MODDIR"
+  run_device_info "$MODDIR" || log_w "ACTION" "device-info generation failed"
   sh "$MODDIR/features/keybox_info.sh" --if-needed >/dev/null 2>&1 || true
   sh "$MODDIR/features/keystore_info.sh" >/dev/null 2>&1 || true
   sh "$MODDIR/features/modules_state.sh" >/dev/null 2>&1 || true

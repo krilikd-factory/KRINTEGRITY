@@ -960,7 +960,22 @@
     // first paint: probe bridge, then load the state snapshot
     probeBridge().then(function () {
       return loadState();
-    }).then(function () { render(); loadSetup(); loadCredits().then(render); });
+    }).then(function (ok) {
+      render(); loadSetup(); loadCredits().then(render);
+      // Self-heal: the bridge works but there is no snapshot yet (the boot
+      // pipeline did not finish, or the module was just updated). Rebuild the
+      // read-only producers live and reload, so the UI shows real device data
+      // without waiting for a reboot. These are info-only scripts — no changes
+      // to the system — so running them on open is safe.
+      if (BRIDGE_OK && !ok) {
+        run("sh " + MOD + "/features/keystore_info.sh >/dev/null 2>&1; " +
+            "sh " + MOD + "/features/modules_state.sh >/dev/null 2>&1; " +
+            "sh " + MOD + "/features/keybox_info.sh --if-needed >/dev/null 2>&1; " +
+            "sh " + MOD + "/webroot/common/device-info.sh >/dev/null 2>&1")
+          .then(function () { return loadState(); })
+          .then(function () { render(); });
+      }
+    });
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);

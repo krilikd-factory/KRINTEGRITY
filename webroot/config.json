@@ -4,5 +4,5 @@
     "statusBarColor": "#000000",
     "navigationBarColor": "#000000",
     "fullscreen": true,
-    "contentSecurityPolicy": "default-src 'self' data: blob: {domain}; script-src 'self' 'unsafe-inline' {domain}; style-src 'self' 'unsafe-inline' {domain}; img-src 'self' data: blob: {domain}; font-src 'self' {domain}; connect-src 'self' https://keybox.kowx712.cc {domain}; frame-src https://keybox.kowx712.cc https://challenges.cloudflare.com;"
+    "contentSecurityPolicy": "default-src 'self' data: blob: {domain}; script-src 'self' 'unsafe-inline' {domain}; style-src 'self' 'unsafe-inline' https://mui.kernelsu.org {domain}; img-src 'self' data: blob: {domain}; font-src 'self' {domain}; connect-src 'self' https://keybox.kowx712.cc {domain}; frame-src https://keybox.kowx712.cc https://challenges.cloudflare.com;"
 }

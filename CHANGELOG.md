@@ -1,5 +1,36 @@
 # KRINTEGRITY — Changelog
 
+## v2.2.0
+
+### Fixed — WebUI showed no live data (empty verdict, "не установлен", "?" rows, footer stuck at v1.0.0)
+- **Boot never produced the device snapshot.** `service.sh` wrote the combined WebUI
+  state but never generated `info.json` (device/kernel/root/patch/version) on a
+  normal boot — it was only built during a ritual. The WebUI therefore had no
+  `info` object and fell back to "?" everywhere and `v1.0.0` in the footer.
+  `service.sh` now runs `run_device_info` on every boot, before writing the state.
+- **`set -e` aborted the pipeline before it wrote anything.** `service.sh`,
+  `action.sh` and `device-info.sh` ran under `set -e`, so a single non-zero
+  `getprop`/detect (e.g. `detect_root_solution`) aborted the script — inside
+  `action.sh`'s `{ … } | tee` block this skipped `write_webui_state` while the
+  action still exited 0, so the ritual reported success yet changed nothing on
+  screen. `set -e` is removed from the orchestrators and the info producers
+  (`device-info.sh`, `keybox_info.sh`, `keystore_info.sh`, `modules_state.sh`,
+  `setup_info.sh`); each step keeps its own `|| true` / `|| log_*` handling, so the
+  pipeline now always reaches the state write. `detect_root_solution` and
+  `run_device_info` are guarded.
+- **WebUI self-heal.** On open, if the bridge works but no snapshot exists yet
+  (freshly updated module, or an interrupted boot), the WebUI now rebuilds the
+  read-only producers live and reloads — so real data appears without a reboot.
+
+### Fixed — grey system status bar
+- The stock KernelSU manager ignores `config.json` `statusBarColor` and
+  `<meta theme-color>`; the bar is only themed once the WebView goes edge-to-edge.
+  The WebUI now requests the manager's inset stylesheet
+  (`mui.kernelsu.org/internal/insets.css`, the same mechanism ASB uses), which
+  enables edge-to-edge so the status/navigation bars take the app's own background
+  instead of the default grey. Loaded non-render-blocking with the local
+  `env(safe-area-inset-*)` fallbacks intact if the network is unavailable.
+
 ## v2.1.0
 
 ### Added

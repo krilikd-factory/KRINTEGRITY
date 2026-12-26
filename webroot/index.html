@@ -22,6 +22,24 @@
 })();
 </script>
 <title>KRINTEGRITY</title>
+<script>
+/* Enable edge-to-edge so the system status/navigation bars take the app's own
+   background instead of the root manager's default grey strip. The stock KernelSU
+   manager ignores config.json statusBarColor and <meta theme-color>; requesting
+   the manager's insets stylesheet is what actually turns on edge-to-edge (the same
+   method ASB uses, which is why ASB's bar is themed and this one was not). Loaded
+   non-render-blocking (media=print -> all on load); if the network fails, the local
+   env(safe-area-inset-*) fallbacks in style.css stay intact. Kept before style.css
+   so the manager's inset variables order correctly in the cascade. */
+(function () {
+  var link = document.createElement("link");
+  link.rel = "stylesheet";
+  link.href = "https://mui.kernelsu.org/internal/insets.css";
+  link.media = "print";
+  link.addEventListener("load", function () { link.media = "all"; }, { once: true });
+  document.head.appendChild(link);
+})();
+</script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>

@@ -1,5 +1,6 @@
 #!/system/bin/sh
-set -e
+# No `set -e`: one non-zero getprop/detect must never abort before info.json is
+# written. A missing field is better than an empty WebUI (footer v1.0.0, all "?").
 MODULE_ROOT="${0%/*}"
 MODULE_ROOT="${MODULE_ROOT%/webroot/common}"
 . "$MODULE_ROOT/lib/common.sh"
@@ -14,7 +15,7 @@ _version=$(_escape_json "$(grep '^version=' "$MODULE_ROOT/module.prop" | cut -d'
 # Root Implementation
 # Strategy: kernel-level root providers first, then userspace
 # Most-specific variant checks before generic catch-alls
-{ detect_root_solution; } >&2
+{ detect_root_solution || true; } >&2
 _root_type="$ROOT_TYPE"
 
 # Security patch date, real system value + optional spoofed value

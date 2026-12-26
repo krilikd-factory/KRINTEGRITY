@@ -1,5 +1,5 @@
 #!/system/bin/sh
-set -e
+: # no set -e: always write this producer's JSON, even on a partial failure
 MODDIR=${0%/*}
 . "$MODDIR/../lib/common.sh"
 . "$MODDIR/../lib/constants.sh"

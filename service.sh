@@ -1,5 +1,8 @@
 #!/system/bin/sh
-set -e
+# No `set -e`: boot must always run to completion and write the WebUI state, even
+# when one step fails. Every step below already logs/handles its own errors; a
+# stray non-zero must never abort before the keystore engine starts and the
+# device/state snapshot is written (that is what left the WebUI empty).
 MODDIR=${0%/*}
 . "$MODDIR/lib/common.sh"
 export ROOT_SOL
@@ -95,6 +98,10 @@ start_keystore_engine() {
 }
 start_keystore_engine
 
+# Produce device info (android/kernel/root/patch/version) on EVERY boot so the
+# WebUI shows live data immediately — not only after a ritual. Without this,
+# info.json never exists on a normal boot and the UI falls back to "?"/v1.0.0.
+run_device_info "$MODDIR" || log_w "SERVICE" "device-info generation failed"
 sh "$MODDIR/features/keystore_info.sh" >"$SPECTER_DIR/log/keystore_info.log" 2>&1 || true
 sh "$MODDIR/features/modules_state.sh" >/dev/null 2>&1 || true
 write_webui_state
