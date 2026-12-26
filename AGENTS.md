@@ -2,19 +2,23 @@
 
 KRINTEGRITY — слой **аттестации** стека KRILIKD: Play Integrity, keystore/TEE-аттестация и
 скрытие рута одним флешируемым модулем. Это control plane (на основе Specter), который
-**встраивает и ведёт** свои бэкенды как управляемые модули. Отвечай владельцу по-русски.
+**вендорит и ведёт** свои движки внутри ЕДИНСТВЕННОГО модуля (true All-in-One): в менеджере
+виден только `krintegrity`, без отдельных PIF/TEESimulator/TrickyStore. Отвечай владельцу по-русски.
 
 Релизная ветка — `main`; перед работой сверься с `git log origin/main`. Рабочая ветка для
 правок — та, что указана в задании; PR не создавать, пока владелец не попросит.
 
 ## Карта репозитория
-- `customize.sh` — установщик: ставит бэкенды, включает ровно один keystore-движок
-  (`ksm_enforce_singleton`), гасит конфликты (`config/conflicts.txt`), сохраняет PIF-конфиг
-  между переустановками.
+- `customize.sh` — установщик монолита: вендорит движки внутрь модуля, удаляет старые
+  модули-сиблинги (`tricky_store`/`teesim`/`TA_utl` и standalone PIF), раскладывает
+  PIF-стеш в `modules/playintegrityfork` БЕЗ `module.prop` (чтобы менеджер его не показывал),
+  гасит конфликты (`config/conflicts.txt`), сохраняет PIF-конфиг между переустановками.
 - `lib/` — контракты: `keystore.sh` (движок teesim | trickystore | auto), `keybox.sh`
   (каталог/валидность/RKP), `pif_preferred.sh`, `constants.sh`, `common.sh`.
 - `features/` — действия WebUI (keybox, pif, keybox_catalog, engine switch…).
-- `krintegrity_backends/` — встроенные модули: `pif/`, `teesim/`, `trickystore/`, `addon/`.
+- `krintegrity_backends/` — вендоренные движки, запускаются ИЗ самого модуля
+  (не отдельные модули): `pif/` (его `zygisk/<abi>.so` хостится в корневом `zygisk/`;
+  SELinux-правила движков слиты в корневой `sepolicy.rule`), `teesim/`, `trickystore/`.
 - `webroot/` — масонский WebUI (`index.html`, `app.js`, `kernelsu.js`, `common/cfg.sh`,
   `json/`). Тексты — RU и EN.
 - `LICENSES/`, `NOTICE`, `THIRD_PARTY_NOTICES.md`, `CREDITS.md` — атрибуция бэкендов.

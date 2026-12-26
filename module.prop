@@ -1,8 +1,8 @@
 id=krintegrity
 name=𝗞𝗥𝗜𝗡𝗧𝗘𝗚𝗥𝗜𝗧𝗬 🔑
-version=v1.1.1
-versionCode=10101
+version=v2.0.0
+versionCode=20000
 author=krilikd
-description=🔑 Play Integrity + TEE/keystore attestation + root-hiding, one drop-in. Bundled software TEE (TEESimulator) for STRONG even when the hardware TEE is broken, TrickyStoreOSS keystore, PlayIntegrityFork fingerprint spoof and a Tricky Addon target manager, driven by a masonic WebUI. Packaged by krilikd. Upstream authors credited in CREDITS.md.
+description=🔑 True All-in-One: Play Integrity + TEE/keystore attestation + root-hiding in ONE module — no separate Play Integrity Fork / TEESimulator / Tricky Store entries in your manager. Bundled software TEE (TEESimulator) for STRONG even when the hardware TEE is broken, TrickyStoreOSS keystore and PlayIntegrityFork fingerprint spoof all run from inside, driven by a masonic WebUI. Packaged by krilikd. Upstream authors credited in CREDITS.md.
 updateJson=https://raw.githubusercontent.com/krilikd-factory/KRINTEGRITY/main/update.json
 banner=https://raw.githubusercontent.com/krilikd-factory/KRINTEGRITY/main/banner.png

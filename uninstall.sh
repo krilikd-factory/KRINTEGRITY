@@ -82,4 +82,18 @@ for _pid_key in loop_prop_handler.pid loop_keybox_info.pid auto_target.pid; do
 done
 unset _pid_key _pid_path _old_pid
 
+# --- Monolith teardown --------------------------------------------------------
+# The vendored engines and the PIF stash live OUTSIDE this module's dir, so the
+# manager's own removal of modules/krintegrity does not take them with it.
+# Remove the PIF config stash, both engine data dirs, and any sibling modules a
+# past install may still have left behind.
+rm -rf "$MODULES_BASE/playintegrityfork" "${MODULES_BASE}_update/playintegrityfork" 2>/dev/null || true
+[ -n "$TRICKY_DIR" ] && rm -rf "$TRICKY_DIR" 2>/dev/null || true
+[ -n "$TEESIM_DIR" ] && rm -rf "$TEESIM_DIR" 2>/dev/null || true
+for _old in tricky_store teesim TA_utl; do
+  rm -rf "$MODULES_BASE/$_old" "${MODULES_BASE}_update/$_old" 2>/dev/null || true
+done
+unset _old
+log_i "UNINSTALL" "Monolith engines + PIF stash removed"
+
 exit 0

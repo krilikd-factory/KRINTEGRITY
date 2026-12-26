@@ -14,16 +14,21 @@ FALLBACK_KEYBOXES="Yuri/8"
 : "${SPECTER_DIR:=/data/adb/specter}"
 : "${CONFIG_DIR:=$SPECTER_DIR/config}"
 : "${TRICKY_DIR:=/data/adb/tricky_store}"
-# PIF module id: Fork renamed from playintegrityfix to playintegrityfork.
-# Prefer the Fork id when present, else the legacy id.
+# PIF location id: Fork renamed from playintegrityfix to playintegrityfork.
+# In the monolith KRINTEGRITY hosts the PIF zygisk lib itself and keeps only a
+# config stash at modules/playintegrityfork WITHOUT a module.prop (so the
+# manager never lists it) — so accept the stash marker / autopif tooling here,
+# not just a real module.prop. Prefer the Fork id, then the legacy id.
 pif_module_id() {
   for _pmi in playintegrityfork playintegrityfix; do
-    if [ -f "$MODULES_BASE/$_pmi/module.prop" ] || [ -f "${MODULES_BASE}_update/$_pmi/module.prop" ]; then
-      printf '%s\n' "$_pmi"; unset _pmi; return 0
-    fi
+    for _pmd in "$MODULES_BASE/$_pmi" "${MODULES_BASE}_update/$_pmi"; do
+      if [ -f "$_pmd/module.prop" ] || [ -f "$_pmd/.pif_stash" ] || [ -f "$_pmd/autopif4.sh" ]; then
+        printf '%s\n' "$_pmi"; unset _pmi _pmd; return 0
+      fi
+    done
   done
-  unset _pmi
-  printf '%s\n' playintegrityfix
+  unset _pmi _pmd
+  printf '%s\n' playintegrityfork
 }
 : "${PIF_DIR:=$MODULES_BASE/$(pif_module_id)}"
 : "${ZYNEXT_DIR:=$MODULES_BASE/zygisksu}"
@@ -81,6 +86,15 @@ pif_prop_candidates() {
 : "${TEESIM_DIR:=/data/adb/teesim}"
 : "${TEESIM_CONFIG:=$TEESIM_DIR/config.json}"
 : "${TEESIM_KEYBOX:=$TEESIM_DIR/keybox.xml}"
+
+# -- Vendored keystore engines (monolith: run from INSIDE KRINTEGRITY) --------
+# teesim and trickystore are no longer separate modules; KRINTEGRITY ships them
+# under its own tree and service.sh starts exactly one. Their DATA dirs stay as
+# above ($TEESIM_DIR) and $TRICKY_DIR — independent of the module dir.
+: "${KRINT_HOME:=$MODULES_BASE/krintegrity}"
+: "${ENGINES_DIR:=$KRINT_HOME/krintegrity_backends}"
+: "${TEESIM_HOME:=$ENGINES_DIR/teesim}"
+: "${TS_HOME:=$ENGINES_DIR/trickystore}"
 
 # -- HMA-OSS (service data dir is /data/misc/hide_my_applist<random>) --
 : "${HMAOSS_BASE:=/data/misc}"

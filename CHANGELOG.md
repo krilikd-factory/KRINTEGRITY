@@ -1,5 +1,34 @@
 # KRINTEGRITY — Changelog
 
+## v2.0.0
+
+**True All-in-One.** KRINTEGRITY is now a single module. After flashing, the
+module manager shows only **KRINTEGRITY** — no separate *Play Integrity Fork*,
+*TEESimulator* or *Tricky Store* entries, and no leftover *Tricky Addon*.
+
+### Changed
+- **The whole stack runs from inside one module.** The keystore engines
+  (TEESimulator / TrickyStoreOSS) are vendored under `krintegrity_backends/` and
+  started by `service.sh` — exactly one at a time (`keystore_manager`, auto →
+  teesim). Their SELinux rules are merged into KRINTEGRITY's own `sepolicy.rule`.
+- **PlayIntegrityFork is hosted by KRINTEGRITY itself.** Its Zygisk library now
+  ships at the module root (`zygisk/`), so KRINTEGRITY is the Zygisk module. The
+  PIF config + autopif tooling live in a stash at `modules/playintegrityfork`
+  that carries **no `module.prop`**, so the manager never lists it — while the
+  prebuilt library still finds its `pif.json` / `classes.dex` at that path.
+- Attestation boot-state props stay owned by `lib/props.sh`; PIF's own
+  prop/boot scripts are no longer shipped (no double-writer).
+
+### Removed
+- **Tricky Addon** (target-list WebUI) — redundant; KRINTEGRITY has its own.
+
+### Migration
+- Upgrading over v1.x **removes the old sibling modules** (`tricky_store`,
+  `teesim`, `TA_utl`, and the standalone `playintegrityfork` module) during
+  install. Your keybox, targets, security patch and PIF fingerprint live in data
+  dirs outside the module and are preserved. If anything regresses, reflashing
+  **v1.1.1** restores the previous multi-module layout with the same data.
+
 ## v1.1.1
 
 WebUI polish and fixes for the v1.1.0 keybox/device features.
