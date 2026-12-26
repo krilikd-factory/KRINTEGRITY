@@ -40,7 +40,12 @@ ksm_enforce_singleton() {
 }
 
 detect_keystore_manager() {
-  _dkm_override=$(cfg_get keystore_manager auto 2>/dev/null)
+  # NB: keep every command-substitution assignment in this function guarded with
+  # `|| VAR=…`. The vendored engines are NOT standalone modules, so _teesim_prop /
+  # _ts_prop (module_detect) return non-zero; under `set -e` an unguarded
+  # `VAR=$(func-returning-nonzero)` aborts the WHOLE caller silently — which is
+  # exactly what broke keybox_import.sh (died right after its first log line).
+  _dkm_override=$(cfg_get keystore_manager auto 2>/dev/null) || _dkm_override=auto
   case "$_dkm_override" in
     trickystore|teesim|omk) KSM=$_dkm_override ;;
     *)
@@ -51,7 +56,7 @@ detect_keystore_manager() {
 
   case "$KSM" in
     trickystore)
-      KSM_NAME=$(_ts_prop)
+      KSM_NAME=$(_ts_prop 2>/dev/null) || KSM_NAME=""
       [ -n "$KSM_NAME" ] || KSM_NAME="Tricky Store"
       KSM_DIR="$TRICKY_DIR"
       KSM_KEYBOX="$TARGET_FILE"
@@ -68,7 +73,7 @@ detect_keystore_manager() {
       KSM_PER_APP_MODES=1
       ;;
     teesim)
-      KSM_NAME=$(_teesim_prop)
+      KSM_NAME=$(_teesim_prop 2>/dev/null) || KSM_NAME=""
       [ -n "$KSM_NAME" ] || KSM_NAME="TEESimulator"
       KSM_DIR="$TEESIM_DIR"
       KSM_KEYBOX="$TEESIM_KEYBOX"

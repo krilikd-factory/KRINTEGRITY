@@ -1,7 +1,7 @@
 id=krintegrity
 name=-𝗞𝗥𝗜𝗡𝗧𝗘𝗚𝗥𝗜𝗧𝗬 🔑
-version=v2.2.8
-versionCode=20208
+version=v2.2.9
+versionCode=20209
 author=𝗗𝗶𝗺𝗮_𝗞𝗿𝘆𝗹𝗼𝘃 🌙
 description=🔑 All-in-One attestation · Play Integrity · TEE/keystore · root-hiding · one module, masonic WebUI
 updateJson=https://raw.githubusercontent.com/krilikd-factory/KRINTEGRITY/main/update.json

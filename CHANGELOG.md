@@ -1,5 +1,26 @@
 # KRINTEGRITY — Changelog
 
+## v2.2.9
+
+**The real keybox-install bug — found and fixed.** Installing a keybox (from TAKR *or* the
+catalog) could die the instant it started, with no usable error. The cause was not the fetch or
+the validator (the v2.2.7/v2.2.8 fixes were aimed at the wrong place): it was `set -e`.
+
+### Fixed
+- **Keybox install died silently under `set -e`.** `detect_keystore_manager` sets the engine
+  display name with `KSM_NAME=$(_teesim_prop)` / `$(_ts_prop)`, which call `module_detect`.
+  On the monolith the engines are **vendored**, not standalone modules, so `module_detect`
+  returns non-zero — and under `set -e` an unguarded `VAR=$(func-returning-nonzero)` aborts the
+  **whole** script with no message. Every write path that calls the detector was affected (TAKR
+  import, catalog apply, and more). The detector's command-substitution assignments are now
+  guarded, and `keybox_import.sh` no longer runs under `set -e` (it already has explicit `|| die`
+  on every step), so a genuine failure now prints a real reason instead of vanishing. Verified by
+  reproducing the exact silent death and the fix end-to-end.
+- **Honest error panel.** The TAKR failure sheet no longer appends the "one-time link" note to
+  every failure (it misled diagnosis for three releases). Fetch-stage failures still show the
+  link hint; a keybox the engine rejects now shows the importer's own message plus a
+  "run Diagnostics" hint; a write failure shows a write hint.
+
 ## v2.2.8
 
 The embedded **TAKR** keybox install now works, the **Свежие keybox** card shows the live TAKR

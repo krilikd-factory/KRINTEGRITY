@@ -79,6 +79,8 @@
       takr_installing: "Устанавливаю keybox…", takr_done: "Keybox из TAKR установлен",
       takr_err: "Не удалось получить keybox", takr_offline: "Нет сети",
       takr_hint: "Ссылка одноразовая — переоткрой репозиторий и выбери keybox заново.",
+      takr_hint_engine: "Keybox получен, но движок keystore его отклонил. Открой Диагностику → «Проверить всё» и пришли отчёт.",
+      takr_hint_write: "Сбой записи во временный файл — попробуй ещё раз.",
       en_pif_device: "Устройство Pixel", en_pif_device_apply: "Применить устройство",
       en_pif_device_reload: "Обновить список", pif_device_auto: "Авто (случайный Pixel)",
       pif_device_hint: "Обновите список, затем выберите модель",
@@ -166,6 +168,8 @@
       takr_installing: "Installing keybox…", takr_done: "Keybox installed from TAKR",
       takr_err: "Could not fetch the keybox", takr_offline: "No network",
       takr_hint: "The link is single-use — reopen the repository and pick a keybox again.",
+      takr_hint_engine: "The keybox was fetched but the keystore engine rejected it. Open Diagnostics → “Check all” and send the report.",
+      takr_hint_write: "Failed to write the temp file — try again.",
       en_pif_device: "Pixel device", en_pif_device_apply: "Apply device",
       en_pif_device_reload: "Refresh list", pif_device_auto: "Auto (random Pixel)",
       pif_device_hint: "Refresh the list, then pick a model",
@@ -795,9 +799,12 @@
       return takrWriteChunks(path, b64, i + 4096);
     });
   }
-  function takrFail(detail) {
+  // hint defaults to the one-time-link note (fetch-stage failures); install/write
+  // stages pass their own hint so a real engine error is never masked by it.
+  function takrFail(detail, hint) {
     toast(t("takr_err"), "err");
-    if (typeof showLog === "function") showLog(t("takr_err"), String(detail || "") + "\n\n" + t("takr_hint"));
+    var h = hint || t("takr_hint");
+    if (typeof showLog === "function") showLog(t("takr_err"), String(detail || "") + "\n\n" + h);
   }
   function takrInstall(url, version) {
     var st = $("takr-status");
@@ -815,7 +822,7 @@
       return run("mkdir -p " + DATA + "/tmp && chmod 700 " + DATA + "/tmp 2>/dev/null; : > " + b64f)
         .then(function () { return takrWriteChunks(b64f, b64, 0); })
         .then(function (r) {
-          if (r && r.code !== 0) throw new Error("write failed: " + (r.stderr || r.stdout || r.code));
+          if (r && r.code !== 0) { var we = new Error("write failed: " + (r.stderr || r.stdout || r.code)); we.hint = t("takr_hint_write"); throw we; }
           return run("base64 -d " + b64f + " > " + xmlf + " 2>&1 && rm -f " + b64f +
             " && sh " + MOD + "/features/keybox_import.sh " + xmlf + " 'TAKR' '" + ver + "' 2>&1");
         });
@@ -825,10 +832,15 @@
         return run("sh " + MOD + "/features/keybox_info.sh --fresh 2>/dev/null")
           .then(function () { return refresh(); }).then(function () { return loadTakrList(); });
       }
+      // The importer ran but refused the keybox: show ITS message (it now always
+      // prints a real reason — no more silent set -e death) with the engine hint,
+      // NOT the one-time-link note (that misled us for three releases).
       var out = (r && (r.stderr || r.stdout)) ? String(r.stderr || r.stdout).replace(/\s+$/, "") : "";
-      takrFail(out.split("\n").slice(-6).join("\n") || ("exit code " + (r && r.code)));
+      takrFail(out.split("\n").slice(-6).join("\n") || ("exit code " + (r && r.code)), t("takr_hint_engine"));
     }).catch(function (e) {
-      takrFail((e && e.message) ? e.message : String(e));
+      // Fetch-stage exceptions (HTTP/CF/empty/not-XML) → default one-time-link hint;
+      // write-stage attaches its own e.hint above.
+      takrFail((e && e.message) ? e.message : String(e), e && e.hint);
     });
   }
   function onTakrMessage(ev) {

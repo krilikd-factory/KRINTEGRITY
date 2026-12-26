@@ -10,7 +10,14 @@
 # it to a temp file. This script validates that file the same way the catalog
 # download path does and installs it into the active keystore.
 #   keybox_import.sh <path-to-raw-keybox.xml> [source-label] [version]
-set -e
+#
+# NO `set -e` here on purpose. Every step below is explicitly guarded with
+# `|| die`, and this script runs on a monolith where the vendored engines are
+# not standalone modules — so helper functions (module_detect via detect_*,
+# decode_keybox_serial, cert parsers) legitimately return non-zero. Under
+# `set -e` an unguarded `VAR=$(helper)` would abort the whole script SILENTLY,
+# which is the bug that made every TAKR import die right after the first log
+# line with no diagnosable reason. Explicit guards give a real message instead.
 MODDIR=${0%/*}
 . "$MODDIR/../lib/common.sh"
 . "$MODDIR/../lib/constants.sh"
