@@ -32,7 +32,7 @@ The other KRILIKD projects have their own Security tabs:
 [KRILIKD Kernel](https://github.com/krilikd-factory/KRILIKD-KERNEL/security) ·
 [KriZygisk](https://github.com/krilikd-factory/KriZygisk/security) ·
 [AutoSystemBoost](https://github.com/krilikd-factory/AutoSystemBoost/security) ·
-[KriSUFS](https://github.com/krilikd-factory/KriSUFS/security).
+[KriSUSFS](https://github.com/krilikd-factory/KriSUSFS/security).
 
 ## 🇷🇺 Русский
 

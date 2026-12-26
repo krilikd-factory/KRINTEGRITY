@@ -7,6 +7,6 @@
 | 💡 **Idea** | The [Offers topic](https://t.me/KRILIKD/51), mentioning the bot. | Тема [Offers/Предложения](https://t.me/KRILIKD/51) с отметкой бота. |
 | 🔒 **Vulnerability** | Privately, as [SECURITY.md](SECURITY.md) says. | Приватно, как сказано в [SECURITY.md](SECURITY.md#-русский). |
 
-KRINTEGRITY is part of the KRILIKD stack — the kernel, KriZygisk, AutoSystemBoost and KriSUFS
+KRINTEGRITY is part of the KRILIKD stack — the kernel, KriZygisk, AutoSystemBoost and KriSUSFS
 have their own repositories and the same group. · KRINTEGRITY — часть стека KRILIKD: у ядра,
-KriZygisk, AutoSystemBoost и KriSUFS свои репозитории и та же группа.
+KriZygisk, AutoSystemBoost и KriSUSFS свои репозитории и та же группа.

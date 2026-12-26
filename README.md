@@ -4,7 +4,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/assets/readme-cover.svg" alt="KRINTEGRITY — Play Integrity, TEE and keystore attestation, root hiding: one drop-in module. One system with KRILIKD Kernel, KriSUFS, KriZygisk and AutoSystemBoost" width="100%" align="top"><br><a href="https://github.com/krilikd-factory/KRILIKD-KERNEL"><img src="docs/assets/readme-stack-1.svg" alt="KRILIKD Kernel" width="20%" align="top"></a><a href="https://github.com/krilikd-factory/KriSUFS"><img src="docs/assets/readme-stack-2.svg" alt="KriSUFS" width="20%" align="top"></a><a href="https://github.com/krilikd-factory/KriZygisk"><img src="docs/assets/readme-stack-3.svg" alt="KriZygisk" width="20%" align="top"></a><a href="https://github.com/krilikd-factory/KRINTEGRITY"><img src="docs/assets/readme-stack-4.svg" alt="KRINTEGRITY" width="20%" align="top"></a><a href="https://github.com/krilikd-factory/AutoSystemBoost"><img src="docs/assets/readme-stack-5.svg" alt="AutoSystemBoost" width="20%" align="top"></a>
+  <img src="docs/assets/readme-cover.svg" alt="KRINTEGRITY — Play Integrity, TEE and keystore attestation, root hiding: one drop-in module. One system with KRILIKD Kernel, KriSUSFS, KriZygisk and AutoSystemBoost" width="100%" align="top"><br><a href="https://github.com/krilikd-factory/KRILIKD-KERNEL"><img src="docs/assets/readme-stack-1.svg" alt="KRILIKD Kernel" width="20%" align="top"></a><a href="https://github.com/krilikd-factory/KriSUSFS"><img src="docs/assets/readme-stack-2.svg" alt="KriSUSFS" width="20%" align="top"></a><a href="https://github.com/krilikd-factory/KriZygisk"><img src="docs/assets/readme-stack-3.svg" alt="KriZygisk" width="20%" align="top"></a><a href="https://github.com/krilikd-factory/KRINTEGRITY"><img src="docs/assets/readme-stack-4.svg" alt="KRINTEGRITY" width="20%" align="top"></a><a href="https://github.com/krilikd-factory/AutoSystemBoost"><img src="docs/assets/readme-stack-5.svg" alt="AutoSystemBoost" width="20%" align="top"></a>
 </p>
 
 <p align="center"><strong>Play Integrity, hardware-keystore attestation and root-hiding — one drop-in module.</strong></p>
@@ -33,12 +33,12 @@ KRINTEGRITY is the **attestation** layer of the KRILIKD stack. The five projects
 | Project | Role in the stack |
 |:---|:---|
 | [⚛️ KRILIKD‑KERNEL](https://github.com/krilikd-factory/KRILIKD-KERNEL) | GKI kernel: KernelSU‑Next + SUSFS + NoMount, BORE/ADIOS, exec gate, caps telemetry. |
-| [👁 KriSUFS](https://github.com/krilikd-factory/KriSUFS) | Surgical SUSFS mount/trace hiding companion. |
+| [👁 KriSUSFS](https://github.com/krilikd-factory/KriSUSFS) | Surgical SUSFS mount/trace hiding companion. |
 | [🧬 KriZygisk](https://github.com/krilikd-factory/KriZygisk) | The single Zygisk engine; per‑app scoping and exec‑gate owner. |
 | **🔑 KRINTEGRITY** *(this repo)* | **Owns OS properties, fingerprint, security patch, keystore/TEE attestation and the Play Integrity verdict.** |
 | [🛸 AutoSystemBoost](https://github.com/krilikd-factory/AutoSystemBoost) | Performance / power / thermal / network policy layer. |
 
-> **One owner per surface.** When KRINTEGRITY is installed it is the single writer of attestation properties; KriSUFS yields them to it automatically. See the [organization page](https://github.com/krilikd-factory) for how the five fit together.
+> **One owner per surface.** When KRINTEGRITY is installed it is the single writer of attestation properties; KriSUSFS yields them to it automatically. See the [organization page](https://github.com/krilikd-factory) for how the five fit together.
 
 ## ⚡ What is KRINTEGRITY?
 
@@ -71,7 +71,7 @@ Only runs that were recorded; nothing is claimed that was not observed on a devi
 
 | Device | Firmware | Root | Hiding | Date | Result |
 | :--- | :--- | :--- | :--- | :---: | :--- |
-| OnePlus (ColorOS) | Android 17, GKI android16‑6.12 | KernelSU‑Next 3.4.2 | SUSFS v2.4.0 (GKI) + KriSUFS | 2026‑12‑26 | Play Integrity **MEETS_STRONG_INTEGRITY**; the hardest native detector (`com.scdetector.app`) reports **PASS** with the software‑TEE engine active. Removing KRINTEGRITY flips that detector to Risk 100/100 — attestation is doing the work. |
+| OnePlus (ColorOS) | Android 17, GKI android16‑6.12 | KernelSU‑Next 3.4.2 | SUSFS v2.4.0 (GKI) + KriSUSFS | 2026‑12‑26 | Play Integrity **MEETS_STRONG_INTEGRITY**; the hardest native detector (`com.scdetector.app`) reports **PASS** with the software‑TEE engine active. Removing KRINTEGRITY flips that detector to Risk 100/100 — attestation is doing the work. |
 
 A report from another phone is welcome in [Issues](https://github.com/krilikd-factory/KRINTEGRITY/issues/new/choose).
 
@@ -80,7 +80,7 @@ A report from another phone is welcome in [Issues](https://github.com/krilikd-fa
 Install the whole stack from the bottom layer up:
 
 1. **KRILIKD‑KERNEL** → boot once.
-2. **KriSUFS** — SUSFS mount/trace hiding.
+2. **KriSUSFS** — SUSFS mount/trace hiding.
 3. **KriZygisk** — the single Zygisk engine.
 4. **KRINTEGRITY** — owns the attestation properties.
 5. **AutoSystemBoost** — perf/power/net policy.
@@ -108,4 +108,4 @@ KRINTEGRITY is packaged by **krilikd**. It builds on and bundles the work of oth
 
 KRINTEGRITY's own code is **GPL‑3.0** ([LICENSE](LICENSE)). Bundled third‑party components keep their own licenses; redistribution must keep [NOTICE](NOTICE) and the per‑component notices. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-<p align="center"><sub>KRILIKD FACTORY · one stack: Kernel · KriSUFS · KriZygisk · KRINTEGRITY · ASB</sub></p>
+<p align="center"><sub>KRILIKD FACTORY · one stack: Kernel · KriSUSFS · KriZygisk · KRINTEGRITY · ASB</sub></p>

@@ -17,7 +17,7 @@ All of it is built by one script of the shared kit in
 
 ```sh
 cd <AutoSystemBoost>/docs/assets/brand
-python3 build_marks.py <KriSUFS> <KRINTEGRITY>          # only after the mark changed: writes webroot/icon.svg of both
+python3 build_marks.py <KriSUSFS> <KRINTEGRITY>          # only after the mark changed: writes webroot/icon.svg of both
 python3 build_module_covers.py krintegrity <KRINTEGRITY>
 ```
 
