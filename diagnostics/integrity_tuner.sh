@@ -22,7 +22,9 @@
 #
 # SAFETY: this only changes KRINTEGRITY settings you could change by hand in its WebUI, and
 # runs the module's own feature scripts. It never touches anything outside the module's config,
-# the TrickyStore files it already manages, and the checker app. Pixel 6a is always excluded
+# the TrickyStore files it already manages, and the checker app. It also sets the three developer
+# animation scales to 0 for the run and restores them on exit, so the UI reads are reliable.
+# Pixel 6a is always excluded
 # (the user reports it is blocked). Engine switching (TrickyStore<->TEESim) needs a reboot and
 # is intentionally NOT done here — set the engine once by hand, then run this.
 #
@@ -50,7 +52,10 @@ CFG="$MOD/webroot/common/cfg.sh"
 TS_SECPAT="/data/adb/tricky_store/security_patch.txt"
 PKG="gr.nikolasspyr.integritycheck"
 ACT="$PKG/.MainActivity"
-UIXML="/sdcard/_ktuner_ui.xml"
+# Dump target lives in /data/local/tmp (shell-owned, u:r:shell_data_file:s0): writing the UI dump
+# to /sdcard from a root/su process goes through a different storage mount namespace, so
+# `uiautomator dump` can report success yet leave an empty file (the classic "exit 0, empty file").
+UIXML="/data/local/tmp/_ktuner_ui.$$.xml"
 OUTDIR="/sdcard/krintegrity_tuner"
 
 # Pixel fingerprint pool = KRINTEGRITY's own preferred list (lib/pif_preferred.sh), product ids
@@ -174,6 +179,53 @@ ENGINE="$(grep -o '"id":"[^"]*"' "$MOD/webroot/json/keystore_manager.json" 2>/de
 [ -n "$ENGINE" ] || ENGINE="?"
 
 # ---------------------------------------------------------------------------------------------
+# shell-user helper + animation control (UI automation reliability)
+# ---------------------------------------------------------------------------------------------
+# Detect how to run a command as the shell user (uid 2000). Event injection (`input`) is the
+# canonical shell capability, so routing taps through shell — exactly as `adb shell input` does —
+# is more reliable than root on ROMs that gate INJECT_EVENTS. uiautomator itself is uid-agnostic
+# (both root and shell pass the RETRIEVE_WINDOW_CONTENT gate), so the dump keeps running as root.
+# $SH_PFX and $p are deliberately left UNQUOTED on use so they word-split into "su 2000 -c" + the
+# single command string — do not quote them.
+SH_PFX=""
+for p in "su 2000 -c" "su shell -c" "su -u 2000 -c"; do
+    [ "$($p 'id -u' 2>/dev/null)" = "2000" ] && { SH_PFX="$p"; break; }
+done
+as_shell() {  # run one literal command STRING as shell uid when possible, else root. $1 must be literal.
+    if [ -n "$SH_PFX" ]; then $SH_PFX "$1"; else eval "$1"; fi
+}
+
+# Reduce the three developer animation scales so `uiautomator dump` can reach an idle state (a
+# running spinner/animation makes it fail with "could not get idle state"). Saved and restored.
+ANIM_SAVED=0; OLD_W=""; OLD_T=""; OLD_A=""
+anim_off() {
+    command -v settings >/dev/null 2>&1 || return 0
+    OLD_W="$(settings get global window_animation_scale 2>/dev/null)"
+    OLD_T="$(settings get global transition_animation_scale 2>/dev/null)"
+    OLD_A="$(settings get global animator_duration_scale 2>/dev/null)"
+    settings put global window_animation_scale 0 2>/dev/null
+    settings put global transition_animation_scale 0 2>/dev/null
+    settings put global animator_duration_scale 0 2>/dev/null
+    ANIM_SAVED=1
+}
+_anim_put() {  # $1=key $2=saved value (restore exactly; delete if it was unset/null)
+    case "$2" in
+        ""|null) settings delete global "$1" 2>/dev/null ;;
+        *) settings put global "$1" "$2" 2>/dev/null ;;
+    esac
+}
+anim_restore() {
+    [ "$ANIM_SAVED" = 1 ] || return 0
+    command -v settings >/dev/null 2>&1 || return 0
+    _anim_put window_animation_scale "$OLD_W"
+    _anim_put transition_animation_scale "$OLD_T"
+    _anim_put animator_duration_scale "$OLD_A"
+    ANIM_SAVED=0
+}
+cleanup() { anim_restore; rm -f "$UIXML" "${KBFILE:-/nonexistent}" 2>/dev/null; }
+trap 'cleanup' EXIT INT TERM
+
+# ---------------------------------------------------------------------------------------------
 # build the dimensions
 # ---------------------------------------------------------------------------------------------
 # devices
@@ -284,13 +336,21 @@ local_strong() {
 # UI automation of the checker app
 # ---------------------------------------------------------------------------------------------
 dump_ui() {
-    # retry; UI may be mid-animation ("could not get idle state")
+    # uiautomator dump fails when the foreground never goes idle ("could not get idle state") or
+    # the active window is momentarily null during a transition ("null root node"). Retry, and
+    # fall back to --windows (all interactive windows) for the null-root case. Gate on a real
+    # <hierarchy> root, not just a non-empty file: on failure the command returns BEFORE writing,
+    # so a stale/partial file must not count as success. Uncompressed first — --compressed prunes
+    # "unimportant" nodes and can drop the very button/icon we need.
     i=0
-    while [ $i -lt 5 ]; do
+    while [ $i -lt 4 ]; do
         rm -f "$UIXML" 2>/dev/null
         uiautomator dump "$UIXML" >/dev/null 2>&1
-        [ -s "$UIXML" ] && return 0
-        i=$((i+1)); sleep 1
+        grep -q '<hierarchy' "$UIXML" 2>/dev/null && return 0
+        uiautomator dump --windows "$UIXML" >/dev/null 2>&1
+        grep -q '<hierarchy' "$UIXML" 2>/dev/null && return 0
+        i=$((i+1))
+        [ $i -lt 4 ] && sleep 1
     done
     return 1
 }
@@ -324,19 +384,20 @@ dialog_code() {
 
 dismiss_dialog() {
     c="$(node_center 'android:id/button1')"
-    if [ -n "$c" ]; then input tap $c >/dev/null 2>&1; else input keyevent 4 >/dev/null 2>&1; fi
+    # shellcheck disable=SC2086
+    if [ -n "$c" ]; then as_shell "input tap $c" >/dev/null 2>&1; else as_shell "input keyevent 4" >/dev/null 2>&1; fi
     sleep 1
 }
 
 wake_unlock() {
-    input keyevent KEYCODE_WAKEUP >/dev/null 2>&1
+    as_shell "input keyevent KEYCODE_WAKEUP" >/dev/null 2>&1
     command -v wm >/dev/null 2>&1 && wm dismiss-keyguard >/dev/null 2>&1
 }
 
 # pi_check -> prints "OK <basic> <device> <strong>" or "ERR <reason>"; return 0 on a read verdict
 pi_check() {
     wake_unlock
-    am start -n "$ACT" >/dev/null 2>&1 || monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+    am start -W -n "$ACT" >/dev/null 2>&1 || monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
     sleep 3
     # clear any stale dialog from a previous run
     dump_ui && dialog_present && dismiss_dialog
@@ -344,7 +405,8 @@ pi_check() {
     cbtn="$(node_center 'check_btn')"
     if [ -z "$cbtn" ]; then sleep 2; dump_ui; cbtn="$(node_center 'check_btn')"; fi
     [ -n "$cbtn" ] || { echo "ERR no_check_btn"; return 1; }
-    input tap $cbtn >/dev/null 2>&1   # tapping resets all icons to content-desc="Unknown"
+    # shellcheck disable=SC2086
+    as_shell "input tap $cbtn" >/dev/null 2>&1   # tapping resets all icons to content-desc="Unknown"
     t=0
     while [ $t -lt "$POLL_MAX" ]; do
         sleep 3; t=$((t+3))
@@ -384,6 +446,11 @@ NCOMBO=$(( NDEV * NPAT * KBN ))
 log ""
 log "[i] Комбинаций: ~$NCOMBO (отпечатки×патчи×кейбоксы). Лимит: $MAX_MIN мин., пауза ${INTERVAL}с."
 log "[i] Телефон должен быть РАЗБЛОКИРОВАН и с интернетом всё время работы."
+[ -n "$SH_PFX" ] && log "[i] input через shell-uid ($SH_PFX)" || log "[i] shell-uid недоступен — input под root"
+if [ "$DRYRUN" != 1 ]; then
+    anim_off
+    [ "$ANIM_SAVED" = 1 ] && log "[i] Анимации временно отключены (восстановлю на выходе)."
+fi
 
 START="$(date +%s 2>/dev/null || echo 0)"
 DEADLINE=$(( START + MAX_MIN * 60 ))

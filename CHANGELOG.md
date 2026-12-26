@@ -1,5 +1,27 @@
 # KRINTEGRITY — Changelog
 
+## v2.2.2
+
+### Fixed — integrity tuner could not press Check (`uiautomator dump` failed)
+- `diagnostics/integrity_tuner.sh` dumped the UI to `/sdcard`. From a root/su
+  process that path goes through a different storage mount namespace, so
+  `uiautomator dump` could exit 0 yet leave an **empty file** — the script then
+  logged `ОШИБКА проверки: ui_dump`, never tapped **Check**, and every verdict
+  stayed `?`. The dump now writes to `/data/local/tmp` (shell-owned, no FUSE
+  trap), gates on a real `<hierarchy>` root (not just a non-empty file), retries,
+  and falls back to `uiautomator dump --windows` when the active window is
+  momentarily null.
+- The three developer animation scales are set to 0 for the run (and restored on
+  exit) so `uiautomator dump` can reach an idle state instead of failing with
+  "could not get idle state" while the checker's spinner animates.
+- **Check** taps and key events now go through the shell user (uid 2000, the way
+  `adb shell input` does) when available, falling back to root — more reliable
+  event injection on ROMs that gate `INJECT_EVENTS`. The launch now uses
+  `am start -W`.
+- Resource ids re-verified against the checker app's source
+  (`gr.nikolasspyr.integritycheck`): `check_btn`, `{basic,device,strong,virtual}_integrity_icon`,
+  content-desc `Pass`/`Fail`/`Unknown`, error-dialog OK = `android:id/button1`.
+
 ## v2.2.1
 
 ### Fixed — Keybox Source/Version showed "—" after a manual/TAKR import
