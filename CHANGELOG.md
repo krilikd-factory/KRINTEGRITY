@@ -1,5 +1,10 @@
 # KRINTEGRITY — Changelog
 
+## Unreleased
+
+### Fixed
+- KsuWebUI and similar apps show the module's icon: they cannot read an SVG, so the icon is a PNG now.
+
 ## v2.2.4
 
 `main` is the release line again, so OTA works: the monolith v2.x line is merged onto `main`,
