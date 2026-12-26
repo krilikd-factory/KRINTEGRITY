@@ -10,6 +10,8 @@ webroot/json/keystore_manager.json
 webroot/json/modules_state.json
 webroot/json/monet.json
 webroot/json/setup_info.json
+webroot/json/keybox_takr.json
+webroot/json/selftest.json
 
 # os / editor noise
 .DS_Store

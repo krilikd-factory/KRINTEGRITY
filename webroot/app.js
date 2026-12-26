@@ -72,6 +72,7 @@
       kb_store_hint: "Нажмите «обновить», чтобы загрузить каталог.",
       kb_store_empty: "Ничего не найдено", kb_store_offline: "Каталог недоступен (нет сети?)",
       kb_store_apply: "Применить", kb_store_current: "Активен",
+      kb_get: "Установить", takr_pick: "Выберите TAKR %s в репозитории",
       takr_title: "Свежий keybox (TAKR)",
       takr_sub: "Репозиторий KOWX712 (Tricky Addon Keybox Repository) — самые свежие hardware-кейбоксы. Проверку Cloudflare пройдёт встроенная страница; выбранный keybox скачается и установится автоматически.",
       takr_open: "Открыть репозиторий TAKR", takr_loading: "Загрузка репозитория…",
@@ -100,6 +101,10 @@
       dv_title: "Устройство", dv_android: "Android", dv_kernel: "Ядро", dv_root: "Root",
       dv_patch: "Патч безопасности", dv_profile: "Профиль PIF", dv_engine: "Движок", dv_module: "KRINTEGRITY",
       dv_diag: "Диагностика", dv_copy: "Копировать", dv_logs: "Журнал", dv_credits: "Братство авторов",
+      dv_run: "Проверить всё", st_pass: "ок", st_warn: "вним.", st_fail: "сбой",
+      st_module: "Модуль", st_data: "Данные и конфиг", st_engine: "Движок keystore", st_keybox: "Keybox",
+      st_patch: "Патч безопасности", st_pif: "Профиль PIF", st_net_takr: "Сеть · TAKR", st_net_rawbin: "Сеть · rawbin", st_rite: "Обряд целостности",
+      st_timeout: "Проверка не завершилась — нажмите ещё раз",
       cancel: "Отмена", confirm: "Подтвердить", close: "Закрыть", run: "Запустить",
       foot_by: "ложа krilikd",
       st_installed: "установлен", st_missing: "не установлен", st_aosp: "AOSP (заменить)",
@@ -111,7 +116,7 @@
       toast_copied: "Скопировано в буфер", toast_copyfail: "Не удалось скопировать",
       toast_err: "Ошибка — см. журнал", toast_done: "Готово", toast_nonet: "Нет сети",
       logs_title: "Журнал ритуала", wv_ok: "Widevine L1 восстановлен", wv_fail: "Не удалось (нужен Qualcomm/сеть)",
-      kb_fresh_title: "Свежие keybox", kb_fresh_sub: "До 5 самых свежих — нажмите, чтобы применить.",
+      kb_fresh_title: "Свежие keybox", kb_fresh_sub: "Живой список TAKR — нажмите, чтобы открыть репозиторий и установить.",
       patch_title: "Патч безопасности", patch_spoof: "Подменять патч безопасности",
       patch_spoof_sub: "Иначе — реальный патч устройства",
       patch_src: "Источник даты", patch_device: "Устройство", patch_device_sub: "build.prop",
@@ -154,6 +159,7 @@
       kb_store_hint: "Press refresh to load the catalog.",
       kb_store_empty: "Nothing found", kb_store_offline: "Catalog unavailable (offline?)",
       kb_store_apply: "Apply", kb_store_current: "Active",
+      kb_get: "Install", takr_pick: "Pick TAKR %s in the repository",
       takr_title: "Fresh keybox (TAKR)",
       takr_sub: "KOWX712's Tricky Addon Keybox Repository — the freshest hardware keyboxes. The embedded page clears the Cloudflare check; the keybox you pick is downloaded and installed automatically.",
       takr_open: "Open TAKR repository", takr_loading: "Loading repository…",
@@ -182,6 +188,10 @@
       dv_title: "Device", dv_android: "Android", dv_kernel: "Kernel", dv_root: "Root",
       dv_patch: "Security patch", dv_profile: "PIF profile", dv_engine: "Engine", dv_module: "KRINTEGRITY",
       dv_diag: "Diagnostics", dv_copy: "Copy", dv_logs: "Logs", dv_credits: "Fellowship of authors",
+      dv_run: "Run all checks", st_pass: "ok", st_warn: "warn", st_fail: "fail",
+      st_module: "Module", st_data: "Data & config", st_engine: "Keystore engine", st_keybox: "Keybox",
+      st_patch: "Security patch", st_pif: "PIF profile", st_net_takr: "Network · TAKR", st_net_rawbin: "Network · rawbin", st_rite: "Integrity rite",
+      st_timeout: "Check didn't finish — tap again",
       cancel: "Cancel", confirm: "Confirm", close: "Close", run: "Run",
       foot_by: "krilikd lodge",
       st_installed: "installed", st_missing: "missing", st_aosp: "AOSP (replace)",
@@ -193,7 +203,7 @@
       toast_copied: "Copied to clipboard", toast_copyfail: "Copy failed",
       toast_err: "Error — see logs", toast_done: "Done", toast_nonet: "No network",
       logs_title: "Rite log", wv_ok: "Widevine L1 restored", wv_fail: "Failed (needs Qualcomm/network)",
-      kb_fresh_title: "Fresh keyboxes", kb_fresh_sub: "Up to 5 of the freshest — tap to apply.",
+      kb_fresh_title: "Fresh keyboxes", kb_fresh_sub: "Live TAKR list — tap to open the repository and install.",
       patch_title: "Security patch", patch_spoof: "Spoof the security patch",
       patch_spoof_sub: "Otherwise the device's real patch is used",
       patch_src: "Date source", patch_device: "Device", patch_device_sub: "build.prop",
@@ -701,6 +711,42 @@
       });
   }
 
+  /* ------------------------------------------- live TAKR fresh list */
+  // "Свежие keybox" lists the OPEN TAKR index (keybox.kowx712.cc/api/keyboxes),
+  // which is reachable without the Cloudflare gate, so the freshest real keyboxes
+  // (e.g. 84) are shown. The per-keybox download IS gated, so tapping an entry
+  // opens the TAKR iframe to finish the install through the same validated path.
+  function loadTakrList() {
+    var box = $("kb-store-list");
+    if (box) box.innerHTML = '<div class="note">' + t("toast_loading") + "</div>";
+    return run("sh " + MOD + "/features/keybox_takr_list.sh 2>/dev/null")
+      .then(function () { return readJSON(JSON_DIR + "/keybox_takr.json"); })
+      .then(function (d) { S.takr = d; renderTakrList(); });
+  }
+  function renderTakrList() {
+    var box = $("kb-store-list"); if (!box) return;
+    var d = S.takr;
+    if (!d) { box.innerHTML = '<div class="note">' + t("kb_store_hint") + "</div>"; return; }
+    var entries = d.entries || [];
+    if (!entries.length) {
+      box.innerHTML = '<div class="note">' + t(d.ok === false ? "kb_store_offline" : "kb_store_empty") + "</div>"; return;
+    }
+    var kb = S.keybox || {};
+    box.innerHTML = entries.slice(0, 5).map(function (e) {
+      var id = String(e.id);
+      var badges = "";
+      if (e.key_format) badges += ' <span class="badge mute">' + escapeHTML(String(e.key_format).toUpperCase()) + '</span>';
+      if (e.strongbox) badges += ' <span class="badge good">STRONGBOX</span>';
+      if (e.is_rkp) badges += ' <span class="badge mute">RKP</span>';
+      var sub = e.expires_at ? (t("kb_expires") + " " + fmtDate(e.expires_at)) : "";
+      var cur = !!(kb.installed && String(kb.source || "").toUpperCase() === "TAKR" && String(kb.source_version || "") === id);
+      return '<div class="row"><div class="row-main"><div class="row-title">TAKR · ' + escapeHTML(id) + badges +
+        '</div><div class="row-sub">' + escapeHTML(sub) + '</div></div>' +
+        '<button class="btn' + (cur ? " primary" : "") + '" data-takr-id="' + escapeHTML(id) +
+        '"><span class="spin"></span><span>' + t(cur ? "kb_store_current" : "kb_get") + "</span></button></div>";
+    }).join("");
+  }
+
   /* ------------------------------------------------ TAKR keybox repo */
   // TAKR (keybox.kowx712.cc) gates downloads behind Cloudflare Turnstile, which is
   // domain-locked to its own origin, so we embed the live site in an iframe (the
@@ -727,49 +773,62 @@
       try { if (fr.contentWindow) fr.contentWindow.postMessage({ type: "handshake" }, TAKR_URL); } catch (e) {}
     }, 500);
   }
-  function takrDelay(ms) {
-    return new Promise(function (res) { setTimeout(res, ms); });
-  }
-  // Fetch the one-time link with a few retries: a Cloudflare origin 520 (and other
-  // 5xx/429, or a transient network drop) is usually momentary and clears on a
-  // second try. A genuinely consumed link keeps failing and is surfaced below.
-  function takrFetch(url, tries) {
+  // The TAKR download URL is a ONE-TIME token (single-use; GET returns 404 once
+  // consumed or expired). The upstream Tricky Addon fetches it EXACTLY ONCE with
+  // no retry — a retry would re-hit a spent token and fail. We mirror that: one
+  // fetch, default options (the token in the URL authorises it; no cookies).
+  function takrFetch(url) {
     return fetch(url).then(function (r) {
-      if (r.ok) return r.text();
-      if (tries > 1 && (r.status >= 500 || r.status === 429)) {
-        return takrDelay((4 - tries) * 1200).then(function () { return takrFetch(url, tries - 1); });
-      }
-      throw new Error("HTTP " + r.status);
-    }, function (netErr) {
-      if (tries > 1) return takrDelay((4 - tries) * 1200).then(function () { return takrFetch(url, tries - 1); });
-      throw netErr;
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.text();
     });
+  }
+  // Write the keybox the way the addon does: NEVER as one giant shell argument.
+  // Append the base64 in small chunks (no command-size cap, no quoting risk), then
+  // decode file->file. Avoids `printf '<~27KB>' | base64 -d` as a single arg, which
+  // the WebUI exec bridge can truncate.
+  function takrWriteChunks(path, b64, i) {
+    if (i >= b64.length) return Promise.resolve({ code: 0 });
+    var part = b64.slice(i, i + 4096);
+    return run("printf '%s' '" + part + "' >> " + path + " 2>&1").then(function (r) {
+      if (r && r.code !== 0) return r;
+      return takrWriteChunks(path, b64, i + 4096);
+    });
+  }
+  function takrFail(detail) {
+    toast(t("takr_err"), "err");
+    if (typeof showLog === "function") showLog(t("takr_err"), String(detail || "") + "\n\n" + t("takr_hint"));
   }
   function takrInstall(url, version) {
     var st = $("takr-status");
     if (st) st.textContent = t("takr_installing");
     // Sanitise the version label from the frame before it reaches the shell command.
     var ver = version ? String(version).replace(/[^A-Za-z0-9 ._-]/g, "").slice(0, 32) : "";
-    return takrFetch(url, 3).then(function (xml) {
-      if (!xml || xml.indexOf("<") < 0) throw new Error("empty");
+    var b64f = DATA + "/tmp/takr_import.b64", xmlf = DATA + "/tmp/takr_import.xml";
+    return takrFetch(url).then(function (xml) {
+      if (!xml || !xml.trim()) throw new Error("empty response from TAKR");
+      if (/<html|cf-browser-verification|Just a moment|challenge-platform/i.test(xml))
+        throw new Error("got a Cloudflare page, not a keybox");
+      if (xml.indexOf("<") < 0) throw new Error("not XML (" + xml.length + " bytes)");
       var b64;
       try { b64 = btoa(unescape(encodeURIComponent(xml))); } catch (e) { b64 = btoa(xml); }
-      var tmp = DATA + "/tmp/takr_import.xml";
-      var cmd = "mkdir -p " + DATA + "/tmp && chmod 700 " + DATA + "/tmp 2>/dev/null; " +
-        "printf '%s' '" + b64 + "' | base64 -d > " + tmp +
-        " && sh " + MOD + "/features/keybox_import.sh " + tmp + " 'TAKR' '" + ver + "' 2>&1";
-      return run(cmd);
+      return run("mkdir -p " + DATA + "/tmp && chmod 700 " + DATA + "/tmp 2>/dev/null; : > " + b64f)
+        .then(function () { return takrWriteChunks(b64f, b64, 0); })
+        .then(function (r) {
+          if (r && r.code !== 0) throw new Error("write failed: " + (r.stderr || r.stdout || r.code));
+          return run("base64 -d " + b64f + " > " + xmlf + " 2>&1 && rm -f " + b64f +
+            " && sh " + MOD + "/features/keybox_import.sh " + xmlf + " 'TAKR' '" + ver + "' 2>&1");
+        });
     }).then(function (r) {
       if (r && r.code === 0) {
         toast(t("takr_done"));
         return run("sh " + MOD + "/features/keybox_info.sh --fresh 2>/dev/null")
-          .then(function () { return refresh(); }).then(renderCatalog);
+          .then(function () { return refresh(); }).then(function () { return loadTakrList(); });
       }
-      var tail = (r && r.stderr) ? String(r.stderr).replace(/\s+$/, "").split("\n").pop() : "";
-      toast(tail ? (t("takr_err") + ": " + tail) : t("takr_err"), "err");
+      var out = (r && (r.stderr || r.stdout)) ? String(r.stderr || r.stdout).replace(/\s+$/, "") : "";
+      takrFail(out.split("\n").slice(-6).join("\n") || ("exit code " + (r && r.code)));
     }).catch(function (e) {
-      var m = (e && e.message) ? e.message : String(e);
-      toast(t("takr_err") + ": " + m + " — " + t("takr_hint"), "err");
+      takrFail((e && e.message) ? e.message : String(e));
     });
   }
   function onTakrMessage(ev) {
@@ -860,12 +919,12 @@
     moveInd();
     if (view === "keybox" && !S._catSeen) {
       S._catSeen = 1;
-      // Show the cached list at once, then fetch if the cache is empty/missing so a
-      // fresh keybox is actually selectable without the user hunting for refresh.
-      loadCatalogCached().then(function () {
-        var c = S.catalog, e = c && ((c.catalog && c.catalog.entries) || c.entries);
-        if (!e || !e.length) loadCatalog(false);
-      }, function () { loadCatalog(false); });
+      // Show the cached live-TAKR list at once, then refresh it from the open
+      // keybox.kowx712.cc index so the freshest keyboxes are selectable.
+      readJSON(JSON_DIR + "/keybox_takr.json").then(function (d) {
+        if (d && d.entries && d.entries.length) { S.takr = d; renderTakrList(); }
+        loadTakrList();
+      }, function () { loadTakrList(); });
     }
     if (view === "engine" && !S._devSeen) { S._devSeen = 1; loadDevicesCached(); }
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -926,8 +985,56 @@
     return L.join("\n");
   }
 
+  function renderSelftest() {
+    var box = $("selftest-list"), sum = $("selftest-sum");
+    if (!box) return;
+    var d = S.selftest;
+    if (!d || !d.checks) { box.innerHTML = ""; if (sum) sum.hidden = true; return; }
+    var cls = { pass: "good", warn: "warn", fail: "bad" };
+    box.innerHTML = d.checks.map(function (c) {
+      var k = cls[c.status] || "mute";
+      return '<div class="row"><div class="row-main"><div class="row-title">' +
+        '<span class="badge ' + k + '">' + escapeHTML(t("st_" + c.status)) + "</span> " +
+        escapeHTML(t("st_" + c.id)) + '</div><div class="row-sub">' + escapeHTML(c.detail || "") + "</div></div></div>";
+    }).join("");
+    if (sum) {
+      var s = d.summary || {};
+      sum.hidden = false;
+      sum.textContent = (s.pass || 0) + " " + t("st_pass") + " · " + (s.warn || 0) + " " + t("st_warn") + " · " + (s.fail || 0) + " " + t("st_fail");
+    }
+  }
+  function runSelftest(btn) {
+    if (btn && btn.classList.contains("busy")) return;
+    setBusy(btn, true);
+    var box = $("selftest-list"); if (box) box.innerHTML = '<div class="note">' + t("toast_loading") + "</div>";
+    run("sh " + MOD + "/features/selftest.sh 2>/dev/null").then(function (r) {
+      return readJSON(JSON_DIR + "/selftest.json").then(function (d) { return { d: d, code: r ? r.code : 1 }; });
+    }).then(function (x) {
+      setBusy(btn, false);
+      var d = x.d;
+      // selftest.sh writes ok:false up front and ok:true only when it finishes, so a
+      // run cut off by the 30s exec timeout leaves ok:false — never render a stale or
+      // empty report as current; show "incomplete, tap again" instead.
+      if (!d || d.ok === false || !d.checks || !d.checks.length) {
+        S.selftest = null;
+        var sum = $("selftest-sum"); if (sum) sum.hidden = true;
+        if (box) box.innerHTML = '<div class="note">' + t("st_timeout") + "</div>";
+        toast(t("st_timeout"), "err");
+        return;
+      }
+      S.selftest = d; renderSelftest();
+      var failed = !!(d.summary && d.summary.fail);
+      toast(failed ? t("toast_err") : t("toast_done"), failed ? "err" : "");
+    }, function () { setBusy(btn, false); toast(t("toast_err"), "err"); });
+  }
+
   function copyDiag() {
     var text = buildDiagnostics();
+    if (S.selftest && S.selftest.checks) {
+      text += "\n\n--- self-test ---\n" + S.selftest.checks.map(function (c) {
+        return "[" + c.status + "] " + c.id + ": " + (c.detail || "");
+      }).join("\n");
+    }
     function fallback() {
       try {
         var ta = document.createElement("textarea");
@@ -1006,14 +1113,17 @@
     if (kbStoreRefresh) kbStoreRefresh.addEventListener("click", function () {
       if (kbStoreRefresh.classList.contains("busy")) return;
       setBusy(kbStoreRefresh, true);
-      loadCatalog(true).then(function () { setBusy(kbStoreRefresh, false); }, function () { setBusy(kbStoreRefresh, false); });
+      loadTakrList().then(function () { setBusy(kbStoreRefresh, false); }, function () { setBusy(kbStoreRefresh, false); });
     });
     var kbStoreSearch = $("kb-store-search");
     if (kbStoreSearch) kbStoreSearch.addEventListener("input", renderCatalog);
     var kbStoreList = $("kb-store-list");
     if (kbStoreList) kbStoreList.addEventListener("click", function (e) {
-      var b = e.target.closest("[data-kb-src]"); if (!b) return;
-      applyKeybox(b.getAttribute("data-kb-src"), b.getAttribute("data-kb-ver"), b);
+      var b = e.target.closest("[data-takr-id]"); if (!b) return;
+      // The fresh index is open, but the keybox download is Cloudflare-gated, so
+      // finish inside the TAKR iframe (which clears the challenge).
+      toast(t("takr_pick").replace("%s", b.getAttribute("data-takr-id")));
+      takrOpen();
     });
 
     // keybox — TAKR repo (iframe, like Tricky Addon)
@@ -1106,6 +1216,8 @@
     });
 
     // device
+    var btnSelftest = $("btn-selftest");
+    if (btnSelftest) btnSelftest.addEventListener("click", function () { runSelftest(btnSelftest); });
     $("btn-copy").addEventListener("click", copyDiag);
     $("btn-logs").addEventListener("click", function () {
       var btn = $("btn-logs"); setBusy(btn, true);

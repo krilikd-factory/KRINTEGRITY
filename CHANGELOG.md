@@ -1,5 +1,31 @@
 # KRINTEGRITY — Changelog
 
+## v2.2.8
+
+The embedded **TAKR** keybox install now works, the **Свежие keybox** card shows the live TAKR
+index, and the Diagnostics tab gains a one‑tap full self‑test.
+
+### Fixed
+- **TAKR keybox install.** The WebUI fetched the one‑time download link with a retry loop — but
+  that link is single‑use, so any retry re‑hit a spent token and failed; and it piped a ~27 KB
+  base64 blob as a single shell argument, which the WebUI exec bridge can truncate. It now
+  fetches the link exactly once (as the upstream Tricky Addon does) and writes the keybox in
+  small appended chunks, decoding file‑to‑file — no giant argument. A failed install now shows
+  the exact (serial‑masked) reason in a copyable panel instead of a vanishing toast.
+
+### Changed
+- **Свежие keybox** is now the *live* TAKR index (`keybox.kowx712.cc/api/keyboxes`, reachable
+  without the Cloudflare gate): the five freshest **valid** keyboxes, newest first, with
+  format · RKP · StrongBox · expiry. The download is Cloudflare‑gated, so tapping an entry opens
+  the embedded TAKR page to finish the install. (The old `rawbin` mirror lagged at v70.) New
+  `features/keybox_takr_list.sh`.
+
+### Added
+- **Diagnostics → “Проверить всё”.** A read‑only on‑device self‑test across the stack (module ·
+  data · keystore engine · keybox health · security patch · PIF · TAKR & rawbin reachability ·
+  last integrity rite), rendered as pass / warn / fail rows with a copyable report. Device
+  serials and long identifiers are masked. New `features/selftest.sh`.
+
 ## v2.2.7
 
 Fix: installing a fresh keybox from the embedded **TAKR** repository (keybox.kowx712.cc) no
