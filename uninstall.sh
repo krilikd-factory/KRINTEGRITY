@@ -52,24 +52,10 @@ if [ -f "$SPECTER_DIR/conflict_backups.txt" ]; then
   log_i "UNINSTALL" "All conflict backups restored"
 fi
 
-# The backends are modules of their own, so removing this one left them running with nobody to
-# manage them. Only the copies this module installed go; keybox, targets and engine config in
-# /data/adb/tricky_store and /data/adb/teesim stay. The addon moves itself to .TA_utl on Magisk.
-for _be in tricky_store teesim playintegrityfork TA_utl .TA_utl; do
-  _bd="${MODDIR%/*}/$_be"
-  [ -f "$_bd/.krintegrity_owned" ] || continue
-  if [ "$_be" = playintegrityfork ]; then
-    # Its config lives in the module folder; the copy the installer picks up again dates from the
-    # last install, so take the current one (the list is PIF_CFG_FILES in customize.sh).
-    mkdir -p "$SPECTER_DIR/pif" 2>/dev/null || true
-    for _f in custom.pif.json custom.pif.prop custom.app_replace_list.txt pif.json autopif.json \
-      skipaddprop skipdelprop skipmatchdevice skippersistprop; do
-      [ ! -f "$_bd/$_f" ] || cp -af "$_bd/$_f" "$SPECTER_DIR/pif/$_f" 2>/dev/null || true
-    done
-  fi
-  touch "$_bd/remove" 2>/dev/null && log_i "UNINSTALL" "Backend $_be is removed on the next restart"
-done
-unset _be _bd _f
+# The engines are vendored inside this module (no sibling modules), so the
+# manager removes them with modules/krintegrity itself. What lives outside the
+# module dir — the PIF stash and the engine data dirs — is taken down in the
+# monolith teardown at the end of this script.
 
 # Clean up all log files and data files
 rm -rf "$SPECTER_DIR/log" 2>/dev/null || rm -f "$SPECTER_DIR/log"/*.log "$SPECTER_DIR/log"/*.gz 2>/dev/null || true
@@ -100,5 +86,33 @@ for _pid_key in loop_prop_handler.pid loop_keybox_info.pid auto_target.pid; do
   fi
 done
 unset _pid_key _pid_path _old_pid
+
+# --- Monolith teardown --------------------------------------------------------
+# The vendored engines and the PIF stash live OUTSIDE this module's dir, so the
+# manager's own removal of modules/krintegrity does not take them with it.
+# Keep the CURRENT Play Integrity profile first: the user may have changed it
+# through the WebUI since the last install, and the live copy is in the stash
+# (not in $SPECTER_DIR/pif, which only holds the install-time snapshot), so the
+# next install restores what they last had. The file list is PIF_CFG_FILES in
+# customize.sh. Then remove the PIF config stash, both engine data dirs, and any
+# sibling modules a past install may still have left behind.
+_pif_stash="$MODULES_BASE/playintegrityfork"
+if [ -d "$_pif_stash" ]; then
+  mkdir -p "$SPECTER_DIR/pif" 2>/dev/null || true
+  for _f in custom.pif.json custom.pif.prop custom.app_replace_list.txt pif.json autopif.json \
+    skipaddprop skipdelprop skipmatchdevice skippersistprop; do
+    [ -f "$_pif_stash/$_f" ] && cp -af "$_pif_stash/$_f" "$SPECTER_DIR/pif/$_f" 2>/dev/null || true
+  done
+  log_i "UNINSTALL" "Current PIF profile kept for the next install"
+fi
+unset _pif_stash _f
+rm -rf "$MODULES_BASE/playintegrityfork" "${MODULES_BASE}_update/playintegrityfork" 2>/dev/null || true
+[ -n "$TRICKY_DIR" ] && rm -rf "$TRICKY_DIR" 2>/dev/null || true
+[ -n "$TEESIM_DIR" ] && rm -rf "$TEESIM_DIR" 2>/dev/null || true
+for _old in tricky_store teesim TA_utl; do
+  rm -rf "$MODULES_BASE/$_old" "${MODULES_BASE}_update/$_old" 2>/dev/null || true
+done
+unset _old
+log_i "UNINSTALL" "Monolith engines + PIF stash removed"
 
 exit 0

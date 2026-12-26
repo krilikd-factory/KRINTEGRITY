@@ -1,5 +1,8 @@
 #!/system/bin/sh
-set -e
+# No `set -e`: boot must always run to completion and write the WebUI state, even
+# when one step fails. Every step below already logs/handles its own errors; a
+# stray non-zero must never abort before the keystore engine starts and the
+# device/state snapshot is written (that is what left the WebUI empty).
 MODDIR=${0%/*}
 . "$MODDIR/lib/common.sh"
 export ROOT_SOL
@@ -61,6 +64,44 @@ unset _bf _bf_default
 # Before keystore_info / first_boot (refresh_module_description enforces again later).
 ksm_enforce_singleton >/dev/null || true
 
+# --- Monolith: start the single chosen keystore engine ------------------------
+# teesim and trickystore are vendored INSIDE this module (not separate modules),
+# so nothing else starts their daemon — we do, for exactly the engine selected
+# by keystore_manager (auto -> teesim). Their SELinux rules are merged into this
+# module's sepolicy.rule (applied by the manager at post-fs-data); their data
+# lives in $TEESIM_DIR / $TRICKY_DIR. The engine scripts daemonise and return.
+start_keystore_engine() {
+  detect_keystore_manager
+  case "$KSM" in
+    teesim)
+      if [ -n "$(ls "$MODDIR/krintegrity_backends/teesim"/*/teesim-uds 2>/dev/null)" ]; then
+        log_i "SERVICE" "Starting keystore engine: TEESimulator"
+        sh "$MODDIR/krintegrity_backends/teesim/service.sh" \
+          >"$SPECTER_DIR/log/engine_teesim.log" 2>&1 || log_e "SERVICE" "teesim engine start failed (exit $?)"
+      else
+        log_w "SERVICE" "teesim selected but no ABI build present; engine not started"
+      fi
+      ;;
+    trickystore)
+      if [ -f "$MODDIR/krintegrity_backends/trickystore/daemon" ]; then
+        log_i "SERVICE" "Starting keystore engine: TrickyStoreOSS"
+        sh "$MODDIR/krintegrity_backends/trickystore/service.sh" \
+          >"$SPECTER_DIR/log/engine_trickystore.log" 2>&1 || log_e "SERVICE" "trickystore engine start failed (exit $?)"
+      else
+        log_w "SERVICE" "trickystore selected but payload missing; engine not started"
+      fi
+      ;;
+    *)
+      log_i "SERVICE" "No vendored keystore engine active (KSM=$KSM)"
+      ;;
+  esac
+}
+start_keystore_engine
+
+# Produce device info (android/kernel/root/patch/version) on EVERY boot so the
+# WebUI shows live data immediately — not only after a ritual. Without this,
+# info.json never exists on a normal boot and the UI falls back to "?"/v1.0.0.
+run_device_info "$MODDIR" || log_w "SERVICE" "device-info generation failed"
 sh "$MODDIR/features/keystore_info.sh" >"$SPECTER_DIR/log/keystore_info.log" 2>&1 || true
 sh "$MODDIR/features/modules_state.sh" >/dev/null 2>&1 || true
 write_webui_state

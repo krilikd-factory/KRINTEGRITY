@@ -2,7 +2,7 @@
 # shellcheck shell=ksh
 # Write the installed-module/conflict snapshot consumed by the WebUI.
 # Runs from service.sh, action.sh, and the scheduler's stale-input path.
-set -e
+: # no set -e: always write this producer's JSON, even on a partial failure
 MODDIR=${0%/*}
 . "$MODDIR/../lib/common.sh"
 . "$MODDIR/../lib/constants.sh"

@@ -8,12 +8,16 @@ log_i "PIF" "Starting PIF fingerprint update"
 
 : "${PIF_DIR:=$MODULES_BASE/$(pif_module_id)}"
 
-if [ ! -d "$PIF_DIR" ] || [ ! -f "$PIF_DIR/module.prop" ]; then
-  log_e "PIF" "Play Integrity Fix not found at $PIF_DIR"
+# Monolith: PIF lives as a module.prop-less stash (so the manager never lists
+# it) that still carries the autopif tooling. Gate on that tooling, and when no
+# module.prop is present, assume the Fork variant we vendor.
+if [ ! -d "$PIF_DIR" ] || { [ ! -f "$PIF_DIR/autopif4.sh" ] && [ ! -f "$PIF_DIR/autopif.sh" ]; }; then
+  log_e "PIF" "PlayIntegrityFork tooling not found at $PIF_DIR"
   exit 1
 fi
 
-_NAME=$(grep "^name=" "$PIF_DIR/module.prop" | cut -d= -f2-)
+_NAME=$(grep "^name=" "$PIF_DIR/module.prop" 2>/dev/null | cut -d= -f2-)
+[ -n "$_NAME" ] || _NAME="PlayIntegrityFork"
 log_i "PIF" "Detected: $_NAME"
 
 # WebUI device picker: a pinned Pixel product id (set by pif_devices.sh).

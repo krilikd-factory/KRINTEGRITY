@@ -34,6 +34,7 @@
       rite_running: "Проводим ритуал…",
       rite_done: "Ритуал завершён — целостность восстановлена",
       rite_bg: "Ритуал продолжается в фоне — обновите через минуту",
+      rite_stages: ["Освящение: таргеты…", "Освящение: keybox…", "Освящение: отпечаток…", "Освящение: патч…", "Освящение: сверка…"],
       hero_loading: "Чтение состояния…",
       hero_nobridge: "Откройте WebUI через менеджер root (KernelSU/Magisk/APatch)",
       v_strong: "ПОЛНАЯ ЦЕЛОСТНОСТЬ", v_device: "ЦЕЛОСТНОСТЬ УСТРОЙСТВА",
@@ -56,9 +57,16 @@
       kb_store_hint: "Нажмите «обновить», чтобы загрузить каталог.",
       kb_store_empty: "Ничего не найдено", kb_store_offline: "Каталог недоступен (нет сети?)",
       kb_store_apply: "Применить", kb_store_current: "Активен",
+      takr_title: "Свежий keybox (TAKR)",
+      takr_sub: "Репозиторий KOWX712 (Tricky Addon Keybox Repository) — самые свежие hardware-кейбоксы. Проверку Cloudflare пройдёт встроенная страница; выбранный keybox скачается и установится автоматически.",
+      takr_open: "Открыть репозиторий TAKR", takr_loading: "Загрузка репозитория…",
+      takr_installing: "Устанавливаю keybox…", takr_done: "Keybox из TAKR установлен",
+      takr_err: "Не удалось получить keybox", takr_offline: "Нет сети",
+      takr_hint: "Ссылка одноразовая — переоткрой репозиторий и выбери keybox заново.",
       en_pif_device: "Устройство Pixel", en_pif_device_apply: "Применить устройство",
       en_pif_device_reload: "Обновить список", pif_device_auto: "Авто (случайный Pixel)",
       pif_device_hint: "Обновите список, затем выберите модель",
+      pif_sheet_title: "Устройство Pixel", pif_sheet_sub: "PIF подставит профиль выбранного Pixel. «Авто» берёт случайный свежий Pixel при каждом ритуале.",
       toast_kb_applied: "Keybox выбран — применяется", toast_pif_device: "Профиль устройства применяется",
       toast_loading: "Загрузка…",
       en_title: "Движок аттестации", en_auto: "Авто", en_auto_sub: "рекоменд.",
@@ -97,6 +105,7 @@
       rite_running: "Performing the rite…",
       rite_done: "Rite complete — integrity restored",
       rite_bg: "Rite continues in background — refresh in a minute",
+      rite_stages: ["Rite: targets…", "Rite: keybox…", "Rite: fingerprint…", "Rite: patch…", "Rite: verify…"],
       hero_loading: "Reading state…",
       hero_nobridge: "Open this WebUI from a root manager (KernelSU/Magisk/APatch)",
       v_strong: "FULL INTEGRITY", v_device: "DEVICE INTEGRITY",
@@ -119,9 +128,16 @@
       kb_store_hint: "Press refresh to load the catalog.",
       kb_store_empty: "Nothing found", kb_store_offline: "Catalog unavailable (offline?)",
       kb_store_apply: "Apply", kb_store_current: "Active",
+      takr_title: "Fresh keybox (TAKR)",
+      takr_sub: "KOWX712's Tricky Addon Keybox Repository — the freshest hardware keyboxes. The embedded page clears the Cloudflare check; the keybox you pick is downloaded and installed automatically.",
+      takr_open: "Open TAKR repository", takr_loading: "Loading repository…",
+      takr_installing: "Installing keybox…", takr_done: "Keybox installed from TAKR",
+      takr_err: "Could not fetch the keybox", takr_offline: "No network",
+      takr_hint: "The link is single-use — reopen the repository and pick a keybox again.",
       en_pif_device: "Pixel device", en_pif_device_apply: "Apply device",
       en_pif_device_reload: "Refresh list", pif_device_auto: "Auto (random Pixel)",
       pif_device_hint: "Refresh the list, then pick a model",
+      pif_sheet_title: "Pixel device", pif_sheet_sub: "PIF spoofs the chosen Pixel's profile. \u201cAuto\u201d picks a random fresh Pixel on every rite.",
       toast_kb_applied: "Keybox selected — applying", toast_pif_device: "Device profile applying",
       toast_loading: "Loading…",
       en_title: "Attestation engine", en_auto: "Auto", en_auto_sub: "recommended",
@@ -511,14 +527,27 @@
     var btn = $("btn-rite");
     if (btn.classList.contains("busy")) return;
     setBusy(btn, true);
-    $("hero-desc").textContent = t("rite_running");
+    var hd = $("hero-desc"), bar = $("rite-progress");
+    if (bar) bar.hidden = false;
+    // The rite is one long shell pipeline with no streamed progress, so cycle
+    // the accompanying caption through its real stages — this stops the long
+    // wait from looking frozen. Hold on the last stage until it returns.
+    var stages = t("rite_stages"); if (!stages || !stages.length) stages = [t("rite_running")];
+    var si = 0;
+    if (hd) hd.textContent = stages[0];
+    var timer = window.setInterval(function () {
+      si = Math.min(si + 1, stages.length - 1);
+      if (hd) hd.textContent = stages[si];
+    }, 1500);
+    function stop() { window.clearInterval(timer); if (bar) bar.hidden = true; }
     run("sh " + MOD + "/action.sh 2>&1").then(function (r) {
+      stop();
       setBusy(btn, false);
       if (r.code === 124) toast(t("rite_bg"));
       else if (r.code === 0 || (r.stdout || "").indexOf("pipeline completed") >= 0) toast(t("rite_done"));
       else toast(t("toast_err"), "err");
       refresh();
-    });
+    }, function () { stop(); setBusy(btn, false); toast(t("toast_err"), "err"); });
   }
 
   function featureRun(btn, cmd, okMsg, opts) {
@@ -531,6 +560,7 @@
       else if (r.code === 0 || r.code === 124) toast(okMsg);
       else toast(t("toast_err"), "err");
       refresh();
+      if (typeof opts.then === "function") opts.then(r);
     });
   }
 
@@ -558,6 +588,16 @@
     var se = $("kb-store-search");
     var q = ((se && se.value) || "").toLowerCase();
     var kb = S.keybox || {};
+    // Newest first: healthy entries before revoked/soft-banned, then by numeric
+    // version descending, so the freshest keybox (e.g. the latest TAKR drop) is
+    // at the top and selectable instead of buried under older ones.
+    function kbNum(e) { var n = parseInt(String(e.version == null ? (e.text || "") : e.version).replace(/[^0-9]/g, ""), 10); return isNaN(n) ? -1 : n; }
+    entries = entries.slice().sort(function (a, b) {
+      var pa = (a.revoked ? 2 : 0) + (a.softbanned ? 1 : 0);
+      var pb = (b.revoked ? 2 : 0) + (b.softbanned ? 1 : 0);
+      if (pa !== pb) return pa - pb;
+      return kbNum(b) - kbNum(a);
+    });
     var html = entries.filter(function (e) {
       if (!e || !e.source) return false;
       if (!q) return true;
@@ -595,6 +635,97 @@
       });
   }
 
+  /* ------------------------------------------------ TAKR keybox repo */
+  // TAKR (keybox.kowx712.cc) gates downloads behind Cloudflare Turnstile, which is
+  // domain-locked to its own origin, so we embed the live site in an iframe (the
+  // same design Tricky Addon uses): the challenge is solved inside the frame, and
+  // a postMessage handshake hands back a one-time download URL we fetch (the
+  // service sends ACAO: *) and pipe to features/keybox_import.sh for validation.
+  var TAKR_URL = "https://keybox.kowx712.cc";
+  var takrPing = null;
+  function takrClose() {
+    var sh = $("takr-sheet"), fr = $("takr-frame");
+    if (takrPing) { clearInterval(takrPing); takrPing = null; }
+    if (fr) fr.src = "about:blank";
+    if (sh) { if (typeof sh.close === "function") { try { sh.close(); } catch (e) {} } sh.removeAttribute("open"); }
+  }
+  function takrOpen() {
+    var sh = $("takr-sheet"), fr = $("takr-frame"), st = $("takr-status");
+    if (!sh || !fr) return;
+    if (st) st.textContent = t("takr_loading");
+    fr.src = TAKR_URL + "/" + (LANG === "ru" ? "ru" : "en");
+    if (typeof sh.showModal === "function") { try { sh.showModal(); } catch (e) { sh.setAttribute("open", ""); } }
+    else sh.setAttribute("open", "");
+    if (takrPing) clearInterval(takrPing);
+    takrPing = setInterval(function () {
+      try { if (fr.contentWindow) fr.contentWindow.postMessage({ type: "handshake" }, TAKR_URL); } catch (e) {}
+    }, 500);
+  }
+  function takrDelay(ms) {
+    return new Promise(function (res) { setTimeout(res, ms); });
+  }
+  // Fetch the one-time link with a few retries: a Cloudflare origin 520 (and other
+  // 5xx/429, or a transient network drop) is usually momentary and clears on a
+  // second try. A genuinely consumed link keeps failing and is surfaced below.
+  function takrFetch(url, tries) {
+    return fetch(url).then(function (r) {
+      if (r.ok) return r.text();
+      if (tries > 1 && (r.status >= 500 || r.status === 429)) {
+        return takrDelay((4 - tries) * 1200).then(function () { return takrFetch(url, tries - 1); });
+      }
+      throw new Error("HTTP " + r.status);
+    }, function (netErr) {
+      if (tries > 1) return takrDelay((4 - tries) * 1200).then(function () { return takrFetch(url, tries - 1); });
+      throw netErr;
+    });
+  }
+  function takrInstall(url, version) {
+    var st = $("takr-status");
+    if (st) st.textContent = t("takr_installing");
+    // Sanitise the version label from the frame before it reaches the shell command.
+    var ver = version ? String(version).replace(/[^A-Za-z0-9 ._-]/g, "").slice(0, 32) : "";
+    return takrFetch(url, 3).then(function (xml) {
+      if (!xml || xml.indexOf("<") < 0) throw new Error("empty");
+      var b64;
+      try { b64 = btoa(unescape(encodeURIComponent(xml))); } catch (e) { b64 = btoa(xml); }
+      var tmp = DATA + "/tmp/takr_import.xml";
+      var cmd = "mkdir -p " + DATA + "/tmp && chmod 700 " + DATA + "/tmp 2>/dev/null; " +
+        "printf '%s' '" + b64 + "' | base64 -d > " + tmp +
+        " && sh " + MOD + "/features/keybox_import.sh " + tmp + " 'TAKR' '" + ver + "' 2>&1";
+      return run(cmd);
+    }).then(function (r) {
+      if (r && r.code === 0) {
+        toast(t("takr_done"));
+        return run("sh " + MOD + "/features/keybox_info.sh --fresh 2>/dev/null")
+          .then(function () { return refresh(); }).then(renderCatalog);
+      }
+      var tail = (r && r.stderr) ? String(r.stderr).replace(/\s+$/, "").split("\n").pop() : "";
+      toast(tail ? (t("takr_err") + ": " + tail) : t("takr_err"), "err");
+    }).catch(function (e) {
+      var m = (e && e.message) ? e.message : String(e);
+      toast(t("takr_err") + ": " + m + " — " + t("takr_hint"), "err");
+    });
+  }
+  function onTakrMessage(ev) {
+    if (ev.origin !== TAKR_URL) return;
+    var msg = ev.data || {};
+    if (msg.type === "handshake_ack") {
+      if (takrPing) { clearInterval(takrPing); takrPing = null; }
+      var st = $("takr-status"); if (st) st.textContent = "";
+    } else if (msg.type === "download" && msg.url) {
+      takrClose();
+      takrInstall(msg.url, msg.version || msg.name || msg.label || "");
+    } else if (msg.type === "error" || msg.error) {
+      // The frame reported a problem (e.g. its own 520) instead of a download — show
+      // it rather than letting the sheet sit there silently.
+      var em = msg.error || msg.message || ("HTTP " + (msg.status || "?"));
+      var est = $("takr-status");
+      if (est) est.textContent = t("takr_err") + ": " + em;
+      toast(t("takr_err") + ": " + em + " — " + t("takr_hint"), "err");
+    }
+  }
+  window.addEventListener("message", onTakrMessage);
+
   /* --------------------------------------------------- PIF device picker */
   function loadDevicesCached() {
     return readJSON(JSON_DIR + "/pif_devices.json").then(function (d) { S.devices = d; renderDevices(); });
@@ -604,32 +735,63 @@
       .then(function () { return readJSON(JSON_DIR + "/pif_devices.json"); })
       .then(function (d) { S.devices = d; renderDevices(); return d; });
   }
-  function renderDevices() {
-    var sel = $("pif-device-select"); if (!sel) return;
-    var d = S.devices, pinned = (d && d.pinned) || "";
-    var html = '<option value="">' + escapeHTML(t("pif_device_auto")) + "</option>";
-    if (d && d.devices && d.devices.length) {
-      html += d.devices.map(function (x) {
-        return '<option value="' + escapeHTML(x.product) + '"' + (x.product === pinned ? " selected" : "") +
-          ">" + escapeHTML(x.model) + "</option>";
-      }).join("");
-    }
-    sel.innerHTML = html;
-    if (pinned) sel.value = pinned;
+  function deviceOpt(product, model, selected) {
+    return '<button class="picker-opt" type="button" role="option" aria-selected="' + (selected ? "true" : "false") +
+      '" data-product="' + escapeHTML(product) + '"><span>' + escapeHTML(model) +
+      '</span><span class="dot"></span></button>';
   }
-  function applyDevice(btn) {
-    var sel = $("pif-device-select"); if (!sel) return;
-    var product = sel.value || "auto";
-    featureRun(btn, "sh " + MOD + "/features/pif_devices.sh set " + product + " 2>&1", t("toast_pif_device"));
+  function renderDevices() {
+    var d = S.devices, pinned = (d && d.pinned) || "";
+    // Picker button label: the pinned model, or "Auto".
+    var cur = $("pif-device-cur");
+    if (cur) {
+      var name = "";
+      if (pinned && d && d.devices) {
+        for (var i = 0; i < d.devices.length; i++) { if (d.devices[i].product === pinned) { name = d.devices[i].model; break; } }
+      }
+      if (name) { cur.textContent = name; cur.removeAttribute("data-i18n"); }
+      else { cur.setAttribute("data-i18n", "pif_device_auto"); cur.textContent = t("pif_device_auto"); }
+    }
+    // Sheet list: Auto + every Pixel, emerald radio rows (no native <select>).
+    var list = $("pif-device-sheet-list"); if (!list) return;
+    var html = deviceOpt("auto", t("pif_device_auto"), !pinned);
+    if (d && d.devices && d.devices.length) {
+      html += d.devices.map(function (x) { return deviceOpt(x.product, x.model, x.product === pinned); }).join("");
+    }
+    list.innerHTML = html;
+  }
+  function openDeviceSheet() {
+    var sh = $("pif-device-sheet"); if (!sh) return;
+    if (!S._devSeen) { S._devSeen = 1; }
+    if (!S.devices) loadDevicesCached().then(function () { if (!(S.devices && S.devices.devices && S.devices.devices.length)) loadDevices(true); });
+    if (typeof sh.showModal === "function") { try { sh.showModal(); } catch (e) { sh.setAttribute("open", ""); } }
+    else sh.setAttribute("open", "");
+  }
+  function applyDevice(product) {
+    var sh = $("pif-device-sheet");
+    if (sh) { if (typeof sh.close === "function") { try { sh.close(); } catch (e) {} } sh.removeAttribute("open"); }
+    var btn = $("pif-device-btn");
+    featureRun(btn, "sh " + MOD + "/features/pif_devices.sh set " + (product || "auto") + " 2>&1", t("toast_pif_device"), {
+      then: function () { loadDevices(false); }
+    });
   }
 
   /* --------------------------------------------------------------- wiring */
+  function moveInd() {
+    var bar = document.querySelector(".tabbar"); if (!bar) return;
+    var on = bar.querySelector("button.is-active"), ind = bar.querySelector(".tab-ind");
+    if (!on || !ind) return;
+    ind.style.setProperty("--ind-w", on.offsetWidth + "px");
+    ind.style.setProperty("--ind-x", on.offsetLeft + "px");
+  }
   function switchTo(view) {
     $$(".view").forEach(function (v) { v.hidden = (v.id !== "v-" + view); });
     $$(".tabbar button").forEach(function (b) {
       var cur = b.getAttribute("data-view") === view;
+      b.classList.toggle("is-active", cur);
       if (cur) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
     });
+    moveInd();
     if (view === "keybox" && !S._catSeen) { S._catSeen = 1; loadCatalogCached(); }
     if (view === "engine" && !S._devSeen) { S._devSeen = 1; loadDevicesCached(); }
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -646,6 +808,8 @@
     document.documentElement.setAttribute("data-theme", th);
     var ico = th === "light" ? "#i-sun" : (th === "glass" ? "#i-glass" : "#i-moon");
     $("theme-ico").setAttribute("href", ico);
+    var tc = document.querySelector('meta[name="theme-color"]');
+    if (tc) tc.setAttribute("content", th === "light" ? "#eef3f0" : (th === "glass" ? "#03100c" : "#000000"));
   }
 
   function buildLangMenu() {
@@ -743,6 +907,9 @@
     $$(".tabbar button").forEach(function (b) {
       b.addEventListener("click", function () { switchTo(b.getAttribute("data-view")); });
     });
+    moveInd();
+    requestAnimationFrame(function () { var bar = document.querySelector(".tabbar"); if (bar) bar.classList.add("ind-anim"); });
+    window.addEventListener("resize", moveInd);
 
     // overview
     $("btn-rite").addEventListener("click", doRite);
@@ -768,6 +935,14 @@
       applyKeybox(b.getAttribute("data-kb-src"), b.getAttribute("data-kb-ver"), b);
     });
 
+    // keybox — TAKR repo (iframe, like Tricky Addon)
+    var kbTakr = $("btn-kb-takr");
+    if (kbTakr) kbTakr.addEventListener("click", takrOpen);
+    var takrSheet = $("takr-sheet");
+    var takrCloseBtn = $("takr-close");
+    if (takrCloseBtn) takrCloseBtn.addEventListener("click", takrClose);
+    if (takrSheet) takrSheet.addEventListener("click", function (e) { if (e.target === takrSheet) takrClose(); });
+
     // engine
     $$("#seg-engine button").forEach(function (b) {
       b.addEventListener("click", function () {
@@ -779,8 +954,22 @@
     $("btn-pif-update").addEventListener("click", function () {
       featureRun($("btn-pif-update"), "sh " + MOD + "/features/pif.sh 2>&1", t("toast_done"));
     });
-    var pifDevApply = $("btn-pif-device-apply");
-    if (pifDevApply) pifDevApply.addEventListener("click", function () { applyDevice(pifDevApply); });
+    var pifDevBtn = $("pif-device-btn");
+    if (pifDevBtn) pifDevBtn.addEventListener("click", openDeviceSheet);
+    var pifDevList = $("pif-device-sheet-list");
+    if (pifDevList) pifDevList.addEventListener("click", function (e) {
+      var o = e.target.closest("[data-product]"); if (!o) return;
+      applyDevice(o.getAttribute("data-product"));
+    });
+    var pifDevSheet = $("pif-device-sheet");
+    function closeDevSheet() {
+      var sh = $("pif-device-sheet"); if (!sh) return;
+      if (typeof sh.close === "function") { try { sh.close(); } catch (e) {} } sh.removeAttribute("open");
+    }
+    var pifDevClose = $("pif-device-sheet-close");
+    if (pifDevClose) pifDevClose.addEventListener("click", closeDevSheet);
+    // tap on the dim backdrop (the dialog element itself) closes the sheet
+    if (pifDevSheet) pifDevSheet.addEventListener("click", function (e) { if (e.target === pifDevSheet) closeDevSheet(); });
     var pifDevRefresh = $("btn-pif-device-refresh");
     if (pifDevRefresh) pifDevRefresh.addEventListener("click", function () { loadDevices(true); });
     $("btn-wv").addEventListener("click", function () {
@@ -810,7 +999,22 @@
     // first paint: probe bridge, then load the state snapshot
     probeBridge().then(function () {
       return loadState();
-    }).then(function () { render(); loadSetup(); loadCredits().then(render); });
+    }).then(function (ok) {
+      render(); loadSetup(); loadCredits().then(render);
+      // Self-heal: the bridge works but there is no snapshot yet (the boot
+      // pipeline did not finish, or the module was just updated). Rebuild the
+      // read-only producers live and reload, so the UI shows real device data
+      // without waiting for a reboot. These are info-only scripts — no changes
+      // to the system — so running them on open is safe.
+      if (BRIDGE_OK && !ok) {
+        run("sh " + MOD + "/features/keystore_info.sh >/dev/null 2>&1; " +
+            "sh " + MOD + "/features/modules_state.sh >/dev/null 2>&1; " +
+            "sh " + MOD + "/features/keybox_info.sh --if-needed >/dev/null 2>&1; " +
+            "sh " + MOD + "/webroot/common/device-info.sh >/dev/null 2>&1")
+          .then(function () { return loadState(); })
+          .then(function () { render(); });
+      }
+    });
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);

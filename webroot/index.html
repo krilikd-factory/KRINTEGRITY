@@ -4,8 +4,42 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
 <meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#000000">
 <link rel="icon" href="icon.svg">
+<script>
+/* Paint the system status/navigation bars to match the active theme before the first
+   render, so the root manager never leaves its default grey strip above the header
+   (parity with ASB and KriZygisk). The static config.json colors cover managers that
+   read only that; this meta covers MMRL / WebUI-X and keeps light/glass correct. */
+(function () {
+  var BAR = { dark: "#000000", light: "#eef3f0", glass: "#03100c" };
+  var t = null;
+  try { t = localStorage.getItem("krintegrity.theme"); } catch (e) {}
+  if (t !== "dark" && t !== "light" && t !== "glass") t = "dark";
+  document.documentElement.setAttribute("data-theme", t);
+  var m = document.querySelector('meta[name="theme-color"]');
+  if (m) m.setAttribute("content", BAR[t] || "#000000");
+})();
+</script>
 <title>KRINTEGRITY</title>
+<script>
+/* Enable edge-to-edge so the system status/navigation bars take the app's own
+   background instead of the root manager's default grey strip. The stock KernelSU
+   manager ignores config.json statusBarColor and <meta theme-color>; requesting
+   the manager's insets stylesheet is what actually turns on edge-to-edge (the same
+   method ASB uses, which is why ASB's bar is themed and this one was not). Loaded
+   non-render-blocking (media=print -> all on load); if the network fails, the local
+   env(safe-area-inset-*) fallbacks in style.css stay intact. Kept before style.css
+   so the manager's inset variables order correctly in the cascade. */
+(function () {
+  var link = document.createElement("link");
+  link.rel = "stylesheet";
+  link.href = "https://mui.kernelsu.org/internal/insets.css";
+  link.media = "print";
+  link.addEventListener("load", function () { link.media = "all"; }, { once: true });
+  document.head.appendChild(link);
+})();
+</script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -56,6 +90,7 @@
         <span class="rite-label" data-i18n="rite">Освятить устройство</span>
       </button>
       <p class="note" style="text-align:center" data-i18n="rite_sub">Полный ритуал целостности: таргеты · keybox · отпечаток · патч</p>
+      <div class="rite-progress" id="rite-progress" hidden><span></span></div>
 
       <div class="card">
         <div class="card-head">
@@ -98,6 +133,23 @@
             <button class="btn primary" id="btn-kb-update">
               <svg class="btn-ico" viewBox="0 0 24 24" fill="none"><use href="#i-download"/></svg>
               <span class="spin"></span><span data-i18n="kb_update">Обновить keybox</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <svg class="ico" viewBox="0 0 24 24" fill="none"><use href="#i-download"/></svg>
+          <h2 data-i18n="takr_title">Свежий keybox (TAKR)</h2>
+        </div>
+        <div class="card-rule"></div>
+        <div class="card-body">
+          <div class="note" data-i18n="takr_sub">Репозиторий KOWX712 (Tricky Addon Keybox Repository) — самые свежие hardware-кейбоксы. Проверку Cloudflare пройдёт встроенная страница; выбранный keybox скачается и установится автоматически.</div>
+          <div class="btn-row">
+            <button class="btn primary" id="btn-kb-takr">
+              <svg class="btn-ico" viewBox="0 0 24 24" fill="none"><use href="#i-key"/></svg>
+              <span class="spin"></span><span data-i18n="takr_open">Открыть репозиторий TAKR</span>
             </button>
           </div>
         </div>
@@ -175,11 +227,7 @@
         <div class="card-body">
           <div class="kv"><span class="k" data-i18n="en_pif_model">Профиль устройства</span><span class="v sk" id="pif-model">—</span></div>
           <div class="kv"><span class="k" data-i18n="en_pif_device">Устройство Pixel</span>
-            <span class="v"><select id="pif-device-select" style="max-width:100%;padding:7px 10px;border-radius:10px;border:1px solid rgba(127,127,127,.28);background:rgba(127,127,127,.08);color:inherit;font:inherit"><option value="" data-i18n="pif_device_auto">Авто (случайный Pixel)</option></select></span></div>
-          <button class="btn ghost" id="btn-pif-device-apply" style="margin-bottom:8px">
-            <svg class="btn-ico" viewBox="0 0 24 24" fill="none"><use href="#i-check"/></svg>
-            <span class="spin"></span><span data-i18n="en_pif_device_apply">Применить устройство</span>
-          </button>
+            <span class="v"><button class="picker" id="pif-device-btn" type="button"><span id="pif-device-cur" data-i18n="pif_device_auto">Авто (случайный Pixel)</span></button></span></div>
           <button class="btn ghost" id="btn-pif-device-refresh" style="margin-bottom:8px">
             <svg class="btn-ico" viewBox="0 0 24 24" fill="none"><use href="#i-refresh"/></svg>
             <span class="spin"></span><span data-i18n="en_pif_device_reload">Обновить список Pixel</span>
@@ -304,20 +352,37 @@
   </main>
 
   <nav class="tabbar" role="tablist">
-    <button data-view="overview" aria-current="page">
-      <svg class="tab-ico" viewBox="0 0 24 24" fill="none"><use href="#i-shield"/></svg>
+    <span class="tab-ind" aria-hidden="true"></span>
+    <button class="is-active" data-view="overview" role="tab" aria-current="page">
+      <span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path class="f" d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/>
+        <path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/>
+        <path d="M9 12l2 2 4-4"/>
+      </svg></span>
       <span class="tab-label" data-i18n="tab_overview">Обзор</span>
     </button>
-    <button data-view="keybox">
-      <svg class="tab-ico" viewBox="0 0 24 24" fill="none"><use href="#i-key"/></svg>
+    <button data-view="keybox" role="tab">
+      <span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle class="f" cx="12" cy="7" r="4"/>
+        <circle cx="12" cy="7" r="4"/>
+        <path d="M12 11v9M12 15.5h3M12 18.5h2.2"/>
+      </svg></span>
       <span class="tab-label" data-i18n="tab_keybox">Keybox</span>
     </button>
-    <button data-view="engine">
-      <svg class="tab-ico" viewBox="0 0 24 24" fill="none"><use href="#i-chip"/></svg>
+    <button data-view="engine" role="tab">
+      <span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect class="f" x="7" y="7" width="10" height="10" rx="2"/>
+        <rect x="6" y="6" width="12" height="12" rx="2.5"/>
+        <path d="M9.5 3v3M14.5 3v3M9.5 18v3M14.5 18v3M3 9.5h3M3 14.5h3M18 9.5h3M18 14.5h3"/>
+      </svg></span>
       <span class="tab-label" data-i18n="tab_engine">Движок</span>
     </button>
-    <button data-view="device">
-      <svg class="tab-ico" viewBox="0 0 24 24" fill="none"><use href="#i-phone"/></svg>
+    <button data-view="device" role="tab">
+      <span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect class="f" x="6" y="3" width="12" height="18" rx="3"/>
+        <rect x="6" y="3" width="12" height="18" rx="3"/>
+        <path d="M10.5 18h3"/>
+      </svg></span>
       <span class="tab-label" data-i18n="tab_device">Устройство</span>
     </button>
   </nav>
@@ -382,6 +447,21 @@
   <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3.5 21.5 20H2.5Z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M12 9.5v4.5M12 17h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
 </defs></svg>
+
+<dialog class="sheet" id="pif-device-sheet">
+  <h3 data-i18n="pif_sheet_title">Устройство Pixel</h3>
+  <p data-i18n="pif_sheet_sub">PIF подставит профиль выбранного Pixel. «Авто» берёт случайный свежий Pixel при каждом ритуале.</p>
+  <div class="picker-list" id="pif-device-sheet-list"></div>
+  <div class="btn-row"><button class="btn ghost" id="pif-device-sheet-close" data-i18n="close">Закрыть</button></div>
+</dialog>
+
+<dialog class="sheet takr-sheet" id="takr-sheet">
+  <h3 data-i18n="takr_title">Свежий keybox (TAKR)</h3>
+  <p class="note" id="takr-status" data-i18n="takr_loading">Загрузка репозитория…</p>
+  <iframe id="takr-frame" title="TAKR" allow="clipboard-read *; clipboard-write *"
+    style="width:100%;height:66vh;border:0;border-radius:12px;background:#fff"></iframe>
+  <div class="btn-row"><button class="btn ghost" id="takr-close" data-i18n="close">Закрыть</button></div>
+</dialog>
 
 <script src="kernelsu.js"></script>
 <script src="app.js"></script>
