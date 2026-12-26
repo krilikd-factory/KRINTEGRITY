@@ -1,5 +1,26 @@
 # KRINTEGRITY — Changelog
 
+## v2.2.10
+
+**Honest hero + three keybox-tab fixes.** No new engine — a focused fix release for the main-page
+verdict and the keybox tab.
+
+### Fixed
+- **Hero no longer contradicts the real Play Integrity verdict.** DEVICE went green on a PIF
+  profile alone; it now requires a *healthy keybox* as well, so with no keybox installed DEVICE
+  shows red — matching what the Play Integrity checker reports.
+- **«Свежие keybox» refresh now works.** The live list was fetched by the device shell
+  (`check_network` pings `1.1.1.1`, which many networks block), so it failed even though the keybox
+  *install* — which uses the WebView — worked. The list is now fetched straight from the WebView
+  (the index sends `access-control-allow-origin: *`), with the shell path kept only as a fallback.
+- **Installed keybox is stamped with its TAKR number.** Picking an entry from the live list now
+  carries that number through the install, so «Версия» shows e.g. `84` instead of a redundant
+  `TAKR`. (The TAKR index carries no per-keybox serial to match against later, so the number comes
+  from your explicit choice — nothing is fabricated.)
+- **«Проверить» and «Обновить keybox» are now distinct.** They behaved almost identically.
+  «Проверить» re-validates the current keybox; «Обновить keybox» now opens the TAKR picker to fetch
+  a fresh one.
+
 ## v2.2.9
 
 **The real keybox-install bug — found and fixed.** Installing a keybox (from TAKR *or* the
