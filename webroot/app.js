@@ -777,12 +777,21 @@
   }
 
   /* --------------------------------------------------------------- wiring */
+  function moveInd() {
+    var bar = document.querySelector(".tabbar"); if (!bar) return;
+    var on = bar.querySelector("button.is-active"), ind = bar.querySelector(".tab-ind");
+    if (!on || !ind) return;
+    ind.style.setProperty("--ind-w", on.offsetWidth + "px");
+    ind.style.setProperty("--ind-x", on.offsetLeft + "px");
+  }
   function switchTo(view) {
     $$(".view").forEach(function (v) { v.hidden = (v.id !== "v-" + view); });
     $$(".tabbar button").forEach(function (b) {
       var cur = b.getAttribute("data-view") === view;
+      b.classList.toggle("is-active", cur);
       if (cur) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
     });
+    moveInd();
     if (view === "keybox" && !S._catSeen) { S._catSeen = 1; loadCatalogCached(); }
     if (view === "engine" && !S._devSeen) { S._devSeen = 1; loadDevicesCached(); }
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -898,6 +907,9 @@
     $$(".tabbar button").forEach(function (b) {
       b.addEventListener("click", function () { switchTo(b.getAttribute("data-view")); });
     });
+    moveInd();
+    requestAnimationFrame(function () { var bar = document.querySelector(".tabbar"); if (bar) bar.classList.add("ind-anim"); });
+    window.addEventListener("resize", moveInd);
 
     // overview
     $("btn-rite").addEventListener("click", doRite);
