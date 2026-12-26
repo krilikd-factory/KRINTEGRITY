@@ -1,34 +1,60 @@
 #!/system/bin/sh
-# integrity_tuner.sh — KRINTEGRITY on-device Play Integrity auto-tuner.
+# integrity_tuner.sh — KRINTEGRITY on-device attestation sweep-solver.
 #
-# Rotates KRINTEGRITY settings (Pixel fingerprint, security-patch date, keybox) and, after
-# each change, drives the "Play Integrity API Checker" app (gr.nikolasspyr.integritycheck):
-# taps Check, reads the real BASIC / DEVICE / STRONG verdict from the result icons, and
-# records every combination so you can see which settings actually pass.
+# Rotates KRINTEGRITY settings and, after each change, reads the REAL verdict from checker
+# apps, recording every combination so you see what actually passes. Two checkers are driven:
+#   * Play Integrity  — gr.nikolasspyr.integritycheck  -> BASIC / DEVICE / STRONG
+#   * Key Attestation — io.github.vvb2060.keyattestation -> bootloader state + root-cert type +
+#                       security level (TEE/StrongBox) + optional device-ID attestation
+#
+# SWEEP DIMENSIONS
+#   engine   : teesim <-> trickystore          (REBOOT between engines — see --solve)
+#   keybox   : current + each .xml in --keybox-dir   (no reboot; applied live + GMS refresh)
+#   pif      : Pixel fingerprint pool / live roster   (no reboot)
+#   patch    : security_patch date / device_default   (no reboot)
+#
+# TWO MODES
+#   plain  (default)  : sweeps keybox x pif x patch on the CURRENT engine only. No reboots.
+#   --solve           : ALSO sweeps engines. Reboot-persistent: it applies a combo, and when it
+#                       must change engine it reboots, you type the decryption password, and it
+#                       RESUMES BY ITSELF after boot (a boot hook re-launches it). It keeps going
+#                       until Play Integrity shows 3 green checks (BASIC+DEVICE+STRONG = Pass),
+#                       or every combination is exhausted. A boot-watchdog auto-reverts the engine
+#                       if an engine switch ever fails to boot, so you are never stuck in a loop.
 #
 # IMPORTANT: KRINTEGRITY's own "verdict: STRONG" / strong_ready is only a LOCAL pre-check
 # (keybox valid, not revoked, not expired). The ground truth is the checker app's verdict,
-# produced by Google Play Services after a fresh attestation. This script trusts the app.
+# produced by Google Play Services / Keystore after a fresh attestation. This script trusts
+# the apps, never the local pre-check.
 #
-# WHERE TO RUN: on the phone itself, as root. Any of:
-#   - Termux:            su -c 'sh /sdcard/integrity_tuner.sh'
-#   - adb from a PC:     adb shell   then   su -c 'sh /sdcard/integrity_tuner.sh'
-#   - KernelSU terminal: sh /sdcard/integrity_tuner.sh
-# It re-execs itself through su if not already root.
+# HONEST LIMITS
+#   * STRONG needs a valid HARDWARE keybox. If none of your keyboxes can produce STRONG on this
+#     device, no combination will — the solver then reports the best it reached.
+#   * Device-ID key attestation (CANNOT_ATTEST_IDS, internal Keystore -66) needs hardware keys
+#     genuinely bound to THIS device's IDs. An injected/leaked keybox (TrickyStore/teesim) cannot
+#     produce those, and ID attestation is often mutually exclusive with "PI STRONG via spoof".
+#     The sweep records it truthfully per combo; it does not promise to make it pass.
 #
-# REQUIREMENTS: root; KRINTEGRITY installed; the checker app installed; the screen ON and
-# UNLOCKED for the whole run (input taps need it). Needs network (the Integrity API is online).
-# Uses only Android's own tools (uiautomator, input, am, pm, grep, sed) — no python, no PC.
+# WHERE TO RUN: on the phone itself, as root (it re-execs through su if needed). Any of:
+#   - KernelSU/Magisk terminal: sh /sdcard/integrity_tuner.sh --solve
+#   - Termux:                   su -c 'sh /sdcard/integrity_tuner.sh --solve'
+#   - adb from a PC:            adb shell   then   su -c 'sh /sdcard/integrity_tuner.sh --solve'
+# Use an ABSOLUTE path in --solve (it copies itself to a durable spot so it can resume on boot).
 #
-# SAFETY: this only changes KRINTEGRITY settings you could change by hand in its WebUI, and
-# runs the module's own feature scripts. It never touches anything outside the module's config,
-# the TrickyStore files it already manages, and the checker app. It also sets the three developer
-# animation scales to 0 for the run and restores them on exit, so the UI reads are reliable.
-# Pixel 6a is always excluded
-# (the user reports it is blocked). Engine switching (TrickyStore<->TEESim) needs a reboot and
-# is intentionally NOT done here — set the engine once by hand, then run this.
+# REQUIREMENTS: root; KRINTEGRITY installed; the Play Integrity checker installed (Key Attestation
+# checker optional); network; the screen ON and UNLOCKED while it drives the UI. Uses only
+# Android's own tools (uiautomator, input, am, pm, screencap, grep, sed, od, dd) — no python, no PC.
 #
-# Results: /sdcard/krintegrity_tuner/results-<date>.csv  and  .../tuner.log
+# SAFETY: it only changes KRINTEGRITY settings you could change by hand in its WebUI and runs the
+# module's own feature scripts; in --solve it also switches the keystore engine (a supported,
+# reboot-to-apply operation) and reboots. It never writes device serials/IMEI/accounts anywhere.
+# To ABORT a --solve run completely:  sh /sdcard/integrity_tuner.sh --abort
+#   (or:  rm -rf /data/adb/krintegrity_sweep
+#         rm -f /data/adb/service.d/krintegrity_sweep_resume.sh \
+#               /data/adb/post-fs-data.d/krintegrity_sweep_guard.sh )
+#
+# Results: /sdcard/krintegrity_tuner/results-<date>.csv  and  .../tuner-<date>.log
+#          (durable solver state + logs: /data/adb/krintegrity_sweep/)
 
 set -u
 
@@ -45,77 +71,107 @@ if [ "$(id -u 2>/dev/null)" != "0" ]; then
 fi
 
 # ---------------------------------------------------------------------------------------------
-# constants (verified against KRINTEGRITY v2.2.0 source)
+# constants
 # ---------------------------------------------------------------------------------------------
 MOD="/data/adb/modules/krintegrity"
 CFG="$MOD/webroot/common/cfg.sh"
+SPECTER="/data/adb/specter"
+KM_VAL="$SPECTER/config/val/keystore_manager.val"
 TS_SECPAT="/data/adb/tricky_store/security_patch.txt"
-PKG="gr.nikolasspyr.integritycheck"
-ACT="$PKG/.MainActivity"
-# Dump target lives in /data/local/tmp (shell-owned, u:r:shell_data_file:s0): writing the UI dump
-# to /sdcard from a root/su process goes through a different storage mount namespace, so
-# `uiautomator dump` can report success yet leave an empty file (the classic "exit 0, empty file").
+
+PI_PKG="gr.nikolasspyr.integritycheck"
+PI_ACT="$PI_PKG/.MainActivity"
+KA_PKG="io.github.vvb2060.keyattestation"
+KA_ACT="$KA_PKG/.home.HomeActivity"   # best-effort; falls back to monkey launcher
+
+# Dump/scratch under /data/local/tmp (shell-owned): writing a UI dump to /sdcard from a root/su
+# process crosses a storage mount namespace, so `uiautomator dump` can report success yet leave an
+# empty file (the classic "exit 0, empty file"). Keep the dump here, copy diagnostics to OUTDIR.
 UIXML="/data/local/tmp/_ktuner_ui.$$.xml"
+LINES="/data/local/tmp/_ktuner_lines.$$"
+PXRAW="/data/local/tmp/_ktuner_px.$$.raw"
 OUTDIR="/sdcard/krintegrity_tuner"
 
-# Pixel fingerprint pool = KRINTEGRITY's own preferred list (lib/pif_preferred.sh), product ids
-# of the form <codename>_beta. Pixel 6a (bluejay_beta) is deliberately omitted — it is blocked.
-# Pixel 10/11 (first API >= 36) are omitted too: with a non-RKP keybox they tend to fail STRONG.
-DEVICES_DEFAULT="oriole_beta raven_beta panther_beta cheetah_beta lynx_beta felix_beta tangorpro_beta shiba_beta husky_beta akita_beta tokay_beta caiman_beta komodo_beta comet_beta tegu_beta"
-# Always-blocked product (never selected, even from a live list):
-BLOCK_PRODUCTS="bluejay_beta"
+# durable solver state (survives reboot AND app-data wipes); delete to abort
+STATE="/data/adb/krintegrity_sweep"
+TUNER_COPY="$STATE/tuner.sh"
+SVC_D="/data/adb/service.d"
+PFS_D="/data/adb/post-fs-data.d"
+RESUMER="$SVC_D/krintegrity_sweep_resume.sh"
+GUARD="$PFS_D/krintegrity_sweep_guard.sh"
 
-# Security patches to try. device_default = TrickyStore's native "use the real build.prop patch".
+# Pixel fingerprint pool = KRINTEGRITY's own preferred list, product ids <codename>_beta.
+# Pixel 6a (bluejay_beta) deliberately omitted (blocked). Pixel 10/11 omitted: with a non-RKP
+# keybox they tend to fail STRONG.
+DEVICES_DEFAULT="oriole_beta raven_beta panther_beta cheetah_beta lynx_beta felix_beta tangorpro_beta shiba_beta husky_beta akita_beta tokay_beta caiman_beta komodo_beta comet_beta tegu_beta"
+BLOCK_PRODUCTS="bluejay_beta"
 PATCHES_DEFAULT="device_default 2026-12-05 2026-11-05"
 
 # ---------------------------------------------------------------------------------------------
 # options
 # ---------------------------------------------------------------------------------------------
-MAX_MIN=60          # stop after this many minutes
-INTERVAL=20         # seconds to wait between checks (>=15 avoids TOO_MANY_REQUESTS)
-SETTLE=9            # seconds to wait after gms restart before checking
-POLL_MAX=75         # max seconds to wait for a verdict after tapping Check
-DEVICES=""          # override device list (space-separated products); default = pool below
-PATCHES=""          # override patch list; default = PATCHES_DEFAULT
-KBDIR=""            # directory of keybox .xml files to try (each installed in turn)
-KEEP_KEYBOX=1       # also test the currently-installed keybox ("keep")
-LIVE_DEVICES=0      # fetch the live Pixel roster instead of the built-in pool
-STOP_ON_STRONG=0    # stop at the first STRONG/Pass combination
-USE_RITUAL=0        # apply via full action.sh instead of targeted feature scripts
+MAX_MIN=180         # solve budget (wall-clock, spans reboots); plain mode uses it too
+INTERVAL=20         # seconds between checks (>=15 avoids TOO_MANY_REQUESTS)
+SETTLE=9            # seconds after gms restart before checking
+POLL_MAX=75         # max seconds to wait for a PI verdict after tapping Check
+DEVICES=""          # override device list (space-separated products)
+PATCHES=""          # override patch list
+KBDIR=""            # directory of keybox .xml files to try
+KEEP_KEYBOX=1
+LIVE_DEVICES=0
+ENGINES=""          # solve: override engine order (e.g. "trickystore teesim")
+KA_ON=-1            # -1=auto (on if app installed), 0=off, 1=force on
+WANT_ID=0           # also require Key-Attestation device-ID attest to pass before stopping
+STOP_ON_STRONG=0    # legacy: stop at first STRONG=Pass (3-green is the real solve target)
+USE_RITUAL=0
 DRYRUN=0
 LIST_ONLY=0
+MODE="plain"        # plain | solve | resume | abort
 
 usage() {
     cat <<EOF
-integrity_tuner.sh — KRINTEGRITY Play Integrity auto-tuner (on-device, root)
+integrity_tuner.sh — KRINTEGRITY attestation sweep-solver (on-device, root)
+
+Режимы:
+  (без флага)        обычный прогон: keybox x pif x патч на ТЕКУЩЕМ движке, без ребутов
+  --solve            полный решатель: + перебор движков (с ребутами), сам продолжает после
+                     перезагрузки (ты вводишь пароль), пока не будет 3 зелёных в Play Integrity
+  --abort            прервать --solve: снять boot-хуки, вернуть исходный движок, очистить статус
 
 Опции:
-  --minutes N        лимит времени, мин (по умолчанию $MAX_MIN)
-  --interval N       пауза между проверками, сек (по умолчанию $INTERVAL, не меньше 15)
-  --settle N         ожидание после перезапуска GMS, сек (по умолчанию $SETTLE)
-  --devices "a b"    свой список продуктов (напр. "panther_beta husky_beta"); иначе — пул модуля
-  --live-devices     брать живой список Pixel (pif_devices.sh list), а не встроенный пул
-  --patches "x y"    свой список патчей (device_default или даты YYYY-MM-DD)
+  --engines "a b"    порядок движков для --solve (напр. "trickystore teesim"); иначе — доступные
   --keybox-dir DIR   каталог с .xml-кейбоксами — каждый ставится и проверяется по очереди
   --no-keep-keybox   не проверять текущий установленный кейбокс
-  --stop-on-strong   остановиться на первой комбинации со STRONG=Pass
+  --devices "a b"    свой список Pixel-продуктов; иначе — пул модуля
+  --live-devices     брать живой список Pixel (pif_devices.sh list), а не встроенный пул
+  --patches "x y"    свой список патчей (device_default или даты YYYY-MM-DD)
+  --ka / --no-ka     включить/выключить проверку Key Attestation (по умолчанию — авто)
+  --want-id-attest   останавливаться только когда И 3 зелёных PI, И прошла ID-аттестация ключа
+  --minutes N        бюджет времени, мин (по умолчанию $MAX_MIN; в --solve учитывает ребуты)
+  --interval N       пауза между проверками, сек (по умолчанию $INTERVAL, не меньше 15)
+  --settle N         ожидание после перезапуска GMS, сек (по умолчанию $SETTLE)
+  --stop-on-strong   остановиться на первом STRONG=Pass (не ждать все 3 зелёные)
   --ritual           применять через полный action.sh (а не точечные feature-скрипты)
-  --list             показать устройства/патчи/кейбоксы и выйти
+  --list             показать движки/устройства/патчи/кейбоксы и выйти
   --dry-run          показать план комбинаций без применения и проверок
   -h, --help         эта справка
 
-Pixel 6a (bluejay_beta) исключён всегда. Движок (TrickyStore/TEESim) не переключается
-(требует ребут) — задай его заранее сам.
+Pixel 6a (bluejay_beta) исключён всегда.
 
 Примеры:
   su -c 'sh /sdcard/integrity_tuner.sh'
-  su -c 'sh /sdcard/integrity_tuner.sh --keybox-dir /sdcard/keyboxes --minutes 90'
-  su -c 'sh /sdcard/integrity_tuner.sh --devices "panther_beta husky_beta tokay_beta" --stop-on-strong'
+  su -c 'sh /sdcard/integrity_tuner.sh --solve --keybox-dir /sdcard/keyboxes'
+  su -c 'sh /sdcard/integrity_tuner.sh --solve --engines "trickystore teesim" --want-id-attest'
+  su -c 'sh /sdcard/integrity_tuner.sh --abort'
 EOF
 }
 
 while [ $# -gt 0 ]; do
     case "$1" in
+        --solve) MODE="solve"; shift ;;
+        --resume) MODE="resume"; shift ;;
+        --abort) MODE="abort"; shift ;;
+        --engines) ENGINES="$2"; shift 2 ;;
         --minutes) MAX_MIN="$2"; shift 2 ;;
         --interval) INTERVAL="$2"; shift 2 ;;
         --settle) SETTLE="$2"; shift 2 ;;
@@ -124,6 +180,9 @@ while [ $# -gt 0 ]; do
         --patches) PATCHES="$2"; shift 2 ;;
         --keybox-dir) KBDIR="$2"; shift 2 ;;
         --no-keep-keybox) KEEP_KEYBOX=0; shift ;;
+        --ka) KA_ON=1; shift ;;
+        --no-ka) KA_ON=0; shift ;;
+        --want-id-attest) WANT_ID=1; shift ;;
         --stop-on-strong) STOP_ON_STRONG=1; shift ;;
         --ritual) USE_RITUAL=1; shift ;;
         --list) LIST_ONLY=1; shift ;;
@@ -138,10 +197,9 @@ done
 # ---------------------------------------------------------------------------------------------
 # logging / helpers
 # ---------------------------------------------------------------------------------------------
-mkdir -p "$OUTDIR" 2>/dev/null
+mkdir -p "$OUTDIR" "$STATE" 2>/dev/null
 STAMP="$(date +%Y%m%d-%H%M%S 2>/dev/null || echo run)"
 LOG="$OUTDIR/tuner-$STAMP.log"
-CSV="$OUTDIR/results-$STAMP.csv"
 
 log() { echo "$*"; echo "$(date '+%H:%M:%S' 2>/dev/null) $*" >> "$LOG" 2>/dev/null; }
 die() { echo "[x] $*" >&2; exit 1; }
@@ -160,6 +218,19 @@ model_of() {
 }
 
 # ---------------------------------------------------------------------------------------------
+# durable state file (key=value)
+# ---------------------------------------------------------------------------------------------
+st_get() { sed -n "s/^$1=//p" "$STATE/state" 2>/dev/null | head -n1; }
+st_set() {
+    mkdir -p "$STATE" 2>/dev/null; touch "$STATE/state" 2>/dev/null
+    if grep -q "^$1=" "$STATE/state" 2>/dev/null; then
+        sed -i "s|^$1=.*|$1=$2|" "$STATE/state" 2>/dev/null
+    else
+        echo "$1=$2" >> "$STATE/state"
+    fi
+}
+
+# ---------------------------------------------------------------------------------------------
 # preflight
 # ---------------------------------------------------------------------------------------------
 [ -d "$MOD" ] || die "KRINTEGRITY не найден в $MOD"
@@ -168,35 +239,23 @@ command -v uiautomator >/dev/null 2>&1 || die "нет uiautomator (нужен An
 command -v am >/dev/null 2>&1 || die "нет am"
 command -v input >/dev/null 2>&1 || die "нет input"
 
-if ! pm path "$PKG" >/dev/null 2>&1; then
-    log "[!] Приложение '$PKG' (Play Integrity API Checker) не установлено."
-    log "    Поставь его из Play Store / APKMirror и запусти скрипт снова."
-    [ "$LIST_ONLY" = 1 ] || [ "$DRYRUN" = 1 ] || die "нет приложения-чекера"
+if [ "$KA_ON" = "-1" ]; then
+    if pm path "$KA_PKG" >/dev/null 2>&1; then KA_ON=1; else KA_ON=0; fi
 fi
-
-# active keystore engine (info only)
-ENGINE="$(grep -o '"id":"[^"]*"' "$MOD/webroot/json/keystore_manager.json" 2>/dev/null | head -n1 | sed 's/.*:"//;s/"//')"
-[ -n "$ENGINE" ] || ENGINE="?"
 
 # ---------------------------------------------------------------------------------------------
 # shell-user helper + animation control (UI automation reliability)
 # ---------------------------------------------------------------------------------------------
-# Detect how to run a command as the shell user (uid 2000). Event injection (`input`) is the
-# canonical shell capability, so routing taps through shell — exactly as `adb shell input` does —
-# is more reliable than root on ROMs that gate INJECT_EVENTS. uiautomator itself is uid-agnostic
-# (both root and shell pass the RETRIEVE_WINDOW_CONTENT gate), so the dump keeps running as root.
-# $SH_PFX and $p are deliberately left UNQUOTED on use so they word-split into "su 2000 -c" + the
-# single command string — do not quote them.
+# Route event injection through the shell user (uid 2000) — exactly as `adb shell input` does —
+# which is more reliable than root on ROMs (incl. ColorOS/OxygenOS) that gate INJECT_EVENTS.
+# uiautomator itself is uid-agnostic, so the dump keeps running as root. $SH_PFX and $p are left
+# UNQUOTED on use so they word-split into "su 2000 -c" + the single command string.
 SH_PFX=""
 for p in "su 2000 -c" "su shell -c" "su -u 2000 -c"; do
     [ "$($p 'id -u' 2>/dev/null)" = "2000" ] && { SH_PFX="$p"; break; }
 done
-as_shell() {  # run one literal command STRING as shell uid when possible, else root. $1 must be literal.
-    if [ -n "$SH_PFX" ]; then $SH_PFX "$1"; else eval "$1"; fi
-}
+as_shell() { if [ -n "$SH_PFX" ]; then $SH_PFX "$1"; else eval "$1"; fi; }
 
-# Reduce the three developer animation scales so `uiautomator dump` can reach an idle state (a
-# running spinner/animation makes it fail with "could not get idle state"). Saved and restored.
 ANIM_SAVED=0; OLD_W=""; OLD_T=""; OLD_A=""
 anim_off() {
     command -v settings >/dev/null 2>&1 || return 0
@@ -208,12 +267,7 @@ anim_off() {
     settings put global animator_duration_scale 0 2>/dev/null
     ANIM_SAVED=1
 }
-_anim_put() {  # $1=key $2=saved value (restore exactly; delete if it was unset/null)
-    case "$2" in
-        ""|null) settings delete global "$1" 2>/dev/null ;;
-        *) settings put global "$1" "$2" 2>/dev/null ;;
-    esac
-}
+_anim_put() { case "$2" in ""|null) settings delete global "$1" 2>/dev/null ;; *) settings put global "$1" "$2" 2>/dev/null ;; esac; }
 anim_restore() {
     [ "$ANIM_SAVED" = 1 ] || return 0
     command -v settings >/dev/null 2>&1 || return 0
@@ -222,90 +276,42 @@ anim_restore() {
     _anim_put animator_duration_scale "$OLD_A"
     ANIM_SAVED=0
 }
-cleanup() { anim_restore; rm -f "$UIXML" "${KBFILE:-/nonexistent}" 2>/dev/null; }
+cleanup() { anim_restore; rm -f "$UIXML" "$LINES" "$PXRAW" "${KBFILE:-/nonexistent}" 2>/dev/null; }
 trap 'cleanup' EXIT INT TERM
 
 # ---------------------------------------------------------------------------------------------
-# build the dimensions
+# engine helpers
 # ---------------------------------------------------------------------------------------------
-# devices
-if [ -n "$DEVICES" ]; then
-    DEV_LIST="$DEVICES"
-elif [ "$LIVE_DEVICES" = 1 ]; then
-    log "[i] Запрашиваю живой список Pixel (pif_devices.sh list --fresh)…"
-    sh "$MOD/features/pif_devices.sh" list --fresh >/dev/null 2>&1
-    DEV_LIST="$(grep -o '"product":"[^"]*"' "$MOD/webroot/json/pif_devices.json" 2>/dev/null | sed 's/.*:"//;s/"//' | tr '\n' ' ')"
-    [ -n "$DEV_LIST" ] || { log "[!] Живой список пуст — беру встроенный пул."; DEV_LIST="$DEVICES_DEFAULT"; }
-else
-    DEV_LIST="$DEVICES_DEFAULT"
-fi
-# filter blocked products (Pixel 6a etc.)
-DEV_FILTERED=""
-for d in $DEV_LIST; do
-    blocked=0
-    for b in $BLOCK_PRODUCTS; do [ "$d" = "$b" ] && blocked=1; done
-    [ "$blocked" = 1 ] && { log "[i] Исключён $d ($(model_of "$d"))"; continue; }
-    DEV_FILTERED="$DEV_FILTERED $d"
-done
-DEV_LIST="$DEV_FILTERED"
-# prepend "keep" so the first pass measures the current fingerprint untouched
-DEV_LIST="keep$DEV_LIST"
+available_engines() { for e in teesim trickystore; do [ -d "$MOD/krintegrity_backends/$e" ] && echo "$e"; done; }
 
-# patches
-[ -n "$PATCHES" ] && PATCH_LIST="$PATCHES" || PATCH_LIST="$PATCHES_DEFAULT"
-
-# keyboxes: "keep" (current) + each .xml in KBDIR
-KB_LIST=""
-[ "$KEEP_KEYBOX" = 1 ] && KB_LIST="keep"
-if [ -n "$KBDIR" ]; then
-    if [ -d "$KBDIR" ]; then
-        for f in "$KBDIR"/*.xml; do
-            [ -f "$f" ] && KB_LIST="$KB_LIST
-$f"
-        done
-    else
-        log "[!] Каталог кейбоксов не найден: $KBDIR"
-    fi
-fi
-[ -n "$KB_LIST" ] || KB_LIST="keep"
-
-# ---------------------------------------------------------------------------------------------
-# --list / banner
-# ---------------------------------------------------------------------------------------------
-log "========================================================"
-log " KRINTEGRITY integrity tuner"
-log " движок: $ENGINE   лог: $LOG   csv: $CSV"
-log "========================================================"
-log "Отпечатки:"
-for d in $DEV_LIST; do log "   - $d  ($(model_of "$d"))"; done
-log "Патчи: $PATCH_LIST"
-log "Кейбоксы:"
-printf '%s\n' "$KB_LIST" | while IFS= read -r k; do [ -n "$k" ] && log "   - $k"; done
-
-if [ "$LIST_ONLY" = 1 ]; then exit 0; fi
-
-# ---------------------------------------------------------------------------------------------
-# apply helpers
-# ---------------------------------------------------------------------------------------------
-apply_device() {
-    # $1 = product or "keep"
-    [ "$1" = "keep" ] && return 0
-    sh "$MOD/features/pif_devices.sh" set "$1" >/dev/null 2>&1
+current_active_engine() {
+    cur="$(grep -o '"id":"[^"]*"' "$MOD/webroot/json/keystore_manager.json" 2>/dev/null | head -n1 | sed 's/.*:"//;s/"//')"
+    case "$cur" in teesim|trickystore) echo "$cur"; return ;; esac
+    sel="$(sh "$CFG" get keystore_manager auto 2>/dev/null)"
+    case "$sel" in teesim|trickystore) echo "$sel"; return ;; esac
+    available_engines | head -n1
 }
 
+set_engine() {  # $1 engine — persist selection (applied at next boot)
+    sh "$CFG" set keystore_manager "$1" >/dev/null 2>&1
+    mkdir -p "$(dirname "$KM_VAL")" 2>/dev/null
+    printf '%s' "$1" > "$KM_VAL" 2>/dev/null
+}
+
+# ---------------------------------------------------------------------------------------------
+# apply helpers (reboot-free dimensions)
+# ---------------------------------------------------------------------------------------------
+apply_device() { [ "$1" = "keep" ] && return 0; sh "$MOD/features/pif_devices.sh" set "$1" >/dev/null 2>&1; }
+
 apply_patch() {
-    # $1 = "device_default" or YYYY-MM-DD
     case "$1" in
         keep) return 0 ;;
         device_default)
-            # native TrickyStore token; security_patch.sh refuses it, so write the file directly.
-            if [ -f "$TS_SECPAT" ] || [ "$ENGINE" = "trickystore" ]; then
+            if [ -f "$TS_SECPAT" ] || [ "$(current_active_engine)" = "trickystore" ]; then
                 printf 'all=device_default\n' > "$TS_SECPAT" 2>/dev/null
             fi
             ;;
-        *)
-            sh "$MOD/features/security_patch.sh" --set "$1" >/dev/null 2>&1
-            ;;
+        *) sh "$MOD/features/security_patch.sh" --set "$1" >/dev/null 2>&1 ;;
     esac
 }
 
@@ -322,10 +328,7 @@ apply_keybox() {
     esac
 }
 
-refresh_gms() {
-    # the no-reboot way to drop the cached Play Integrity verdict
-    sh "$MOD/features/gms.sh" >/dev/null 2>&1
-}
+refresh_gms() { sh "$MOD/features/gms.sh" >/dev/null 2>&1; }
 
 local_strong() {
     sh "$MOD/features/keybox_info.sh" --fresh >/dev/null 2>&1
@@ -333,15 +336,11 @@ local_strong() {
 }
 
 # ---------------------------------------------------------------------------------------------
-# UI automation of the checker app
+# UI automation primitives
 # ---------------------------------------------------------------------------------------------
 dump_ui() {
-    # uiautomator dump fails when the foreground never goes idle ("could not get idle state") or
-    # the active window is momentarily null during a transition ("null root node"). Retry, and
-    # fall back to --windows (all interactive windows) for the null-root case. Gate on a real
-    # <hierarchy> root, not just a non-empty file: on failure the command returns BEFORE writing,
-    # so a stale/partial file must not count as success. Uncompressed first — --compressed prunes
-    # "unimportant" nodes and can drop the very button/icon we need.
+    # Gate on a real <hierarchy> root (not just a non-empty file): on failure the command returns
+    # BEFORE writing. Uncompressed first — --compressed prunes nodes and can drop the button/icon.
     i=0
     while [ $i -lt 4 ]; do
         rm -f "$UIXML" 2>/dev/null
@@ -349,204 +348,593 @@ dump_ui() {
         grep -q '<hierarchy' "$UIXML" 2>/dev/null && return 0
         uiautomator dump --windows "$UIXML" >/dev/null 2>&1
         grep -q '<hierarchy' "$UIXML" 2>/dev/null && return 0
-        i=$((i+1))
-        [ $i -lt 4 ] && sleep 1
+        i=$((i+1)); [ $i -lt 4 ] && sleep 1
     done
     return 1
 }
 
-# node_center <id-fragment>  -> "cx cy" (from bounds of the first matching node)
-node_center() {
-    nid="$1"
-    node="$(grep -o "<node[^>]*${nid}[^>]*>" "$UIXML" 2>/dev/null | head -n1)"
+bounds_center() {  # $1 = a single <node ...> string -> "cx cy"
+    printf '%s' "$1" | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\].*/\1 \2 \3 \4/p' \
+        | { read -r x1 y1 x2 y2; [ -n "${x2:-}" ] && echo $(( (x1+x2)/2 )) $(( (y1+y2)/2 )); }
+}
+
+node_center() {  # <id-or-attr fragment> -> "cx cy" from the first matching node
+    node="$(grep -o "<node[^>]*${1}[^>]*>" "$UIXML" 2>/dev/null | head -n1)"
     [ -n "$node" ] || return 1
-    coords="$(printf '%s' "$node" | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\].*/\1 \2 \3 \4/p')"
-    # shellcheck disable=SC2086
-    set -- $coords
-    [ $# -eq 4 ] || return 1
-    echo $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
+    bounds_center "$node"
 }
 
-# icon_desc <id-fragment> -> content-desc (Pass|Fail|Unknown|"")
-icon_desc() {
-    grep -o "<node[^>]*${1}[^>]*>" "$UIXML" 2>/dev/null | head -n1 \
-        | sed -n 's/.*content-desc="\([^"]*\)".*/\1/p'
+# find the Check button: resource-id (1nikolas exposes gr...:id/check_btn), then localized text,
+# then any clickable-with-text, then bottom-most clickable. No hardcoded coordinates.
+find_check() {
+    c="$(node_center 'check_btn')"; [ -n "$c" ] && { echo "$c"; return 0; }
+    tr '>' '>\n' < "$UIXML" > "$LINES" 2>/dev/null
+    node="$(grep -iE 'text="(check|проверить|проверка|prüfen|vérifier|verificar|comprobar|controlla|検査|チェック|확인|检查|检测)"' "$LINES" 2>/dev/null | head -n1)"
+    [ -z "$node" ] && node="$(grep 'clickable="true"' "$LINES" 2>/dev/null | grep -E 'text="[^"]+"' | tail -n1)"
+    [ -z "$node" ] && node="$(grep 'clickable="true"' "$LINES" 2>/dev/null | tail -n1)"
+    [ -n "$node" ] || return 1
+    bounds_center "$node"
 }
 
-dialog_present() {
-    grep -q 'Integrity API Error\|Server API Request Error' "$UIXML" 2>/dev/null
+icon_desc() {  # <id fragment> -> content-desc of first matching node
+    grep -o "<node[^>]*${1}[^>]*>" "$UIXML" 2>/dev/null | head -n1 | sed -n 's/.*content-desc="\([^"]*\)".*/\1/p'
 }
 
-dialog_code() {
-    # pull a recognisable error-code token from the dialog body
-    grep -o '[A-Z_]*_ERROR\|TOO_MANY_REQUESTS\|CANNOT_BIND_TO_SERVICE\|NETWORK_ERROR\|API_NOT_AVAILABLE\|APP_[A-Z_]*' "$UIXML" 2>/dev/null | head -n1
+norm_desc() {  # raw content-desc -> Pass|Fail|Unknown
+    case "$(printf '%s' "$1" | tr 'A-Z' 'a-z')" in
+        *pass*|*прой*|*успеш*) echo Pass ;;
+        *fail*|*провал*) echo Fail ;;
+        *) echo Unknown ;;
+    esac
 }
 
+dialog_present() { grep -q 'Integrity API Error\|Server API Request Error' "$UIXML" 2>/dev/null; }
+dialog_code() { grep -o '[A-Z_]*_ERROR\|TOO_MANY_REQUESTS\|CANNOT_BIND_TO_SERVICE\|NETWORK_ERROR\|API_NOT_AVAILABLE\|APP_[A-Z_]*' "$UIXML" 2>/dev/null | head -n1; }
 dismiss_dialog() {
     c="$(node_center 'android:id/button1')"
-    # shellcheck disable=SC2086
     if [ -n "$c" ]; then as_shell "input tap $c" >/dev/null 2>&1; else as_shell "input keyevent 4" >/dev/null 2>&1; fi
     sleep 1
 }
-
 wake_unlock() {
     as_shell "input keyevent KEYCODE_WAKEUP" >/dev/null 2>&1
     command -v wm >/dev/null 2>&1 && wm dismiss-keyguard >/dev/null 2>&1
 }
 
-# pi_check -> prints "OK <basic> <device> <strong>" or "ERR <reason>"; return 0 on a read verdict
-pi_check() {
-    wake_unlock
-    am start -W -n "$ACT" >/dev/null 2>&1 || monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
-    sleep 3
-    # clear any stale dialog from a previous run
-    dump_ui && dialog_present && dismiss_dialog
-    dump_ui || { echo "ERR ui_dump"; return 1; }
-    cbtn="$(node_center 'check_btn')"
-    if [ -z "$cbtn" ]; then sleep 2; dump_ui; cbtn="$(node_center 'check_btn')"; fi
-    [ -n "$cbtn" ] || { echo "ERR no_check_btn"; return 1; }
-    # shellcheck disable=SC2086
-    as_shell "input tap $cbtn" >/dev/null 2>&1   # tapping resets all icons to content-desc="Unknown"
-    t=0
-    while [ $t -lt "$POLL_MAX" ]; do
-        sleep 3; t=$((t+3))
+save_dump() {  # $1 tag -> copy the current dump + a screenshot to OUTDIR for diagnosis
+    cp "$UIXML" "$OUTDIR/dump-$1-$STAMP.xml" 2>/dev/null
+    screencap -p "$OUTDIR/shot-$1-$STAMP.png" 2>/dev/null
+    log "    [i] для диагностики сохранён дамп: $OUTDIR/dump-$1-$STAMP.xml"
+}
+
+# bring a package to the foreground (launch + wait for its nodes). $3 = timeout seconds.
+ensure_foreground() {
+    tmo="${3:-20}"; e=0
+    while [ "$e" -lt "$tmo" ]; do
+        wake_unlock
+        am start -W -n "$2" >/dev/null 2>&1 || monkey -p "$1" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+        sleep 3; e=$((e+3))
         dump_ui || continue
-        if dialog_present; then
-            code="$(dialog_code)"
-            dismiss_dialog
-            echo "ERR ${code:-api_error}"
-            return 2
-        fi
-        s="$(icon_desc 'strong_integrity_icon')"
-        if [ -n "$s" ] && [ "$s" != "Unknown" ]; then
-            b="$(icon_desc 'basic_integrity_icon')"
-            d="$(icon_desc 'device_integrity_icon')"
-            echo "OK ${b:-?} ${d:-?} ${s:-?}"
-            return 0
-        fi
+        grep -q "package=\"$1\"" "$UIXML" 2>/dev/null && return 0
     done
-    echo "ERR timeout"
-    return 3
+    return 1
 }
 
 # ---------------------------------------------------------------------------------------------
-# main loop
+# raw-pixel verdict fallback (screencap RAW; Android 13+ header is 16 bytes, NOT 12)
 # ---------------------------------------------------------------------------------------------
-echo "ts,idx,device,model,patch,keybox,basic,device_verdict,strong,local_strong_ready,note" > "$CSV"
+PX_W=0; PX_H=0; PX_FMT=0; PX_HDR=16; PX_ROW=0
+px_capture() {
+    rm -f "$PXRAW" 2>/dev/null
+    screencap > "$PXRAW" 2>/dev/null || return 1
+    _u32() { set -- $(dd if="$PXRAW" bs=1 skip="$1" count=4 2>/dev/null | od -An -tu1); echo $(( ${1:-0} + ${2:-0}*256 + ${3:-0}*65536 + ${4:-0}*16777216 )); }
+    PX_W="$(_u32 0)"; PX_H="$(_u32 4)"; PX_FMT="$(_u32 8)"
+    sz="$(wc -c < "$PXRAW" 2>/dev/null)"; sz="${sz:-0}"
+    [ "${PX_W:-0}" -gt 0 ] 2>/dev/null && [ "${PX_H:-0}" -gt 0 ] 2>/dev/null || return 1
+    if [ "$sz" -eq $(( 16 + PX_W*PX_H*4 )) ] 2>/dev/null; then PX_HDR=16; PX_ROW=$(( PX_W*4 ))
+    elif [ "$sz" -eq $(( 12 + PX_W*PX_H*4 )) ] 2>/dev/null; then PX_HDR=12; PX_ROW=$(( PX_W*4 ))
+    else PX_HDR=16; PX_ROW=$(( (sz-16) / PX_H )); fi
+    return 0
+}
+px_classify() {  # $1 cx $2 cy -> pass|fail|unknown (green-dominant vs red-dominant)
+    off=$(( PX_HDR + $2*PX_ROW + $1*4 ))
+    set -- $(dd if="$PXRAW" bs=1 skip="$off" count=4 2>/dev/null | od -An -tu1)
+    R="${1:-0}"; G="${2:-0}"; B="${3:-0}"
+    [ "$PX_FMT" = 5 ] && { t="$R"; R="$B"; B="$t"; }
+    if [ "$G" -gt $(( R + 30 )) ] && [ "$G" -gt $(( B + 10 )) ]; then echo pass
+    elif [ "$R" -gt $(( G + 30 )) ] && [ "$R" -gt $(( B + 10 )) ]; then echo fail
+    else echo unknown; fi
+}
+pxv() {  # <icon id fragment> -> Pass|Fail|Unknown via pixel at the icon centre (needs px_capture)
+    c="$(node_center "$1")"; [ -n "$c" ] || { echo Unknown; return; }
+    set -- $c; r="$(px_classify "$1" "$2")"
+    case "$r" in pass) echo Pass ;; fail) echo Fail ;; *) echo Unknown ;; esac
+}
 
-# Keybox list -> temp file so the innermost loop reads via redirection (NOT a pipe) and runs
-# in THIS shell. A `... | while` would run in a subshell, losing IDX and the STOP flag.
-KBFILE="$OUTDIR/.kblist"
-printf '%s\n' "$KB_LIST" | grep -v '^[[:space:]]*$' > "$KBFILE"
-KBN="$(grep -c . "$KBFILE" 2>/dev/null || echo 1)"
-NDEV="$(echo $DEV_LIST | wc -w)"
-NPAT="$(echo $PATCH_LIST | wc -w)"
-NCOMBO=$(( NDEV * NPAT * KBN ))
+pi_read() {  # read B D S from the current dump; pixel-fallback any Unknown. prints "B D S"
+    b="$(norm_desc "$(icon_desc 'basic_integrity_icon')")"
+    d="$(norm_desc "$(icon_desc 'device_integrity_icon')")"
+    s="$(norm_desc "$(icon_desc 'strong_integrity_icon')")"
+    if [ "$b" = Unknown ] || [ "$d" = Unknown ] || [ "$s" = Unknown ]; then
+        if px_capture; then
+            [ "$b" = Unknown ] && b="$(pxv 'basic_integrity_icon')"
+            [ "$d" = Unknown ] && d="$(pxv 'device_integrity_icon')"
+            [ "$s" = Unknown ] && s="$(pxv 'strong_integrity_icon')"
+        fi
+    fi
+    # token fallback if the icons never resolved (other checker / JSON view)
+    if [ "$b$d$s" = "UnknownUnknownUnknown" ]; then
+        grep -q 'MEETS_BASIC_INTEGRITY'  "$UIXML" 2>/dev/null && b=Pass
+        grep -q 'MEETS_DEVICE_INTEGRITY' "$UIXML" 2>/dev/null && d=Pass
+        grep -q 'MEETS_STRONG_INTEGRITY' "$UIXML" 2>/dev/null && s=Pass
+    fi
+    echo "$b $d $s"
+}
 
-log ""
-log "[i] Комбинаций: ~$NCOMBO (отпечатки×патчи×кейбоксы). Лимит: $MAX_MIN мин., пауза ${INTERVAL}с."
-log "[i] Телефон должен быть РАЗБЛОКИРОВАН и с интернетом всё время работы."
-[ -n "$SH_PFX" ] && log "[i] input через shell-uid ($SH_PFX)" || log "[i] shell-uid недоступен — input под root"
-if [ "$DRYRUN" != 1 ]; then
-    anim_off
-    [ "$ANIM_SAVED" = 1 ] && log "[i] Анимации временно отключены (восстановлю на выходе)."
-fi
-
-START="$(date +%s 2>/dev/null || echo 0)"
-DEADLINE=$(( START + MAX_MIN * 60 ))
-IDX=0
-STOP=0
-
-for dev in $DEV_LIST; do
-    [ "$STOP" = 1 ] && break
-    for patch in $PATCH_LIST; do
-        [ "$STOP" = 1 ] && break
-        while IFS= read -r kb; do
-            [ -n "$kb" ] || continue
-            now="$(date +%s 2>/dev/null || echo 0)"
-            if [ "$DEADLINE" -gt 0 ] && [ "$now" -ge "$DEADLINE" ] 2>/dev/null; then
-                log "[i] Достигнут лимит времени ($MAX_MIN мин) — останавливаюсь."
-                STOP=1; break
-            fi
-            IDX=$((IDX+1))
-            kbshort="$kb"; [ "$kb" != "keep" ] && kbshort="$(basename "$kb")"
-            label="#$IDX  $(model_of "$dev") / патч=$patch / kb=$kbshort"
-            log ""
-            log ">>> $label"
-            [ "$DRYRUN" = 1 ] && continue
-
-            kb_ok=1
-            apply_keybox "$kb" || kb_ok=0
-            if [ "$kb_ok" = 0 ]; then
-                printf '%s,%s,%s,%s,%s,%s,,,,,%s\n' "$(date +%H:%M:%S)" "$IDX" "$dev" "$(model_of "$dev")" "$patch" "$kbshort" "keybox_import_failed" >> "$CSV"
-                continue
-            fi
-            apply_device "$dev"
-            apply_patch "$patch"
-            if [ "$USE_RITUAL" = 1 ]; then sh "$MOD/action.sh" >/dev/null 2>&1; else refresh_gms; fi
-            lsr="$(local_strong)"
-            log "    локальный strong_ready=${lsr:-?} ; жду ${SETTLE}с переаттестации…"
-            sleep "$SETTLE"
-
-            res="$(pi_check)"
-            case "$res" in
-                *TOO_MANY_REQUESTS*) log "    [!] TOO_MANY_REQUESTS — пауза 90с и повтор"; sleep 90; res="$(pi_check)" ;;
-            esac
-
-            verb=""; verd=""; vers=""; note=""
-            case "$res" in
-                OK\ *)
-                    verb="$(echo "$res" | cut -d' ' -f2)"
-                    verd="$(echo "$res" | cut -d' ' -f3)"
-                    vers="$(echo "$res" | cut -d' ' -f4)"
-                    log "    ВЕРДИКТ  basic=$verb  device=$verd  STRONG=$vers"
-                    if [ "$vers" = "Pass" ]; then
-                        log "    *** STRONG ПРОЙДЕН: $label ***"
-                        [ "$STOP_ON_STRONG" = 1 ] && STOP=1
-                    fi
-                    ;;
-                *) note="$(echo "$res" | cut -d' ' -f2-)"; log "    ОШИБКА проверки: ${note:-?}" ;;
-            esac
-
-            printf '%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s\n' \
-                "$(date +%H:%M:%S)" "$IDX" "$dev" "$(model_of "$dev")" "$patch" "$kbshort" \
-                "$verb" "$verd" "$vers" "${lsr:-}" "$note" >> "$CSV"
-
-            [ "$STOP" = 1 ] && break
-            log "    пауза ${INTERVAL}с…"
-            sleep "$INTERVAL"
-        done < "$KBFILE"
+# ---------------------------------------------------------------------------------------------
+# checkers
+# ---------------------------------------------------------------------------------------------
+# check_pi -> "OK <basic> <device> <strong>" | "ERR <reason>"
+check_pi() {
+    ensure_foreground "$PI_PKG" "$PI_ACT" 20 || { echo "ERR pi_fg"; return 1; }
+    dump_ui && dialog_present && dismiss_dialog
+    dump_ui || { echo "ERR ui_dump"; return 1; }
+    c="$(find_check)"
+    [ -z "$c" ] && { sleep 2; dump_ui; c="$(find_check)"; }
+    [ -n "$c" ] || { save_dump pi_nocheck; echo "ERR no_check_btn"; return 1; }
+    as_shell "input tap $c" >/dev/null 2>&1    # tapping resets icons to content-desc="Unknown"
+    t=0
+    while [ "$t" -lt "$POLL_MAX" ]; do
+        sleep 3; t=$((t+3)); dump_ui || continue
+        if dialog_present; then code="$(dialog_code)"; dismiss_dialog; echo "ERR ${code:-api_error}"; return 2; fi
+        sraw="$(icon_desc 'strong_integrity_icon')"
+        if [ -n "$sraw" ] && [ "$(norm_desc "$sraw")" != Unknown ]; then
+            set -- $(pi_read); echo "OK ${1:-?} ${2:-?} ${3:-?}"; return 0
+        fi
     done
-done
+    # desc never resolved — last attempt via pixel
+    if px_capture; then
+        set -- $(pi_read)
+        case "$1$2$3" in *Pass*|*Fail*) echo "OK ${1:-?} ${2:-?} ${3:-?}"; return 0 ;; esac
+    fi
+    save_dump pi_timeout; echo "ERR timeout"; return 3
+}
+
+# tap a popup/overflow menu row by its visible text (best-effort; each tap re-attests)
+ka_menu_tap() {
+    as_shell "input keyevent 82" >/dev/null 2>&1    # KEYCODE_MENU opens the overflow
+    sleep 1; dump_ui || return 1
+    tr '>' '>\n' < "$UIXML" > "$LINES" 2>/dev/null
+    node="$(grep -F "text=\"$1\"" "$LINES" 2>/dev/null | head -n1)"
+    [ -n "$node" ] || { as_shell "input keyevent 4" >/dev/null 2>&1; return 1; }
+    c="$(bounds_center "$node")"; [ -n "$c" ] || return 1
+    as_shell "input tap $c" >/dev/null 2>&1; sleep 3
+    return 0
+}
+
+# check_ka -> "KA <boot> <root> <level> <id> <err>"
+#   boot : locked|unlocked|unknown|na   root: google-hw|rkp|knox|oem|aosp-sw|untrusted|unknown|na
+#   level: StrongBox|TEE|Software|none|na   id: pass|fail|na   err: ok|CANNOT_ATTEST_IDS|strongbox|attesterr
+# Reads vvb2060 KeyAttestation (selectors grounded in its source @ 1.8.4): bootloader state +
+# root-cert type + security level ALL depend on the installed keybox/engine — the signals the owner
+# wants. Device-ID attestation (serial/IMEI) is requested only with --want-id-attest (needs
+# Shizuku/Sui; best-effort menu taps). Failures are logged by the app (tag "KeyAttestation",
+# "Do attestation error."); success is not logged, so PASS is confirmed from the UI dump.
+check_ka() {
+    [ "$KA_ON" = 1 ] || { echo "KA na na na na off"; return 0; }
+    pm path "$KA_PKG" >/dev/null 2>&1 || { echo "KA na na na na noapp"; return 0; }
+    am force-stop "$KA_PKG" >/dev/null 2>&1          # clean process -> re-attests on launch
+    logcat -c >/dev/null 2>&1
+    ensure_foreground "$KA_PKG" "$KA_ACT" 25 || { echo "KA na na none na fg"; return 1; }
+    if [ "$WANT_ID" = 1 ]; then                      # the hard case: request device-ID attestation
+        ka_menu_tap "Use Shizuku" && ka_menu_tap "Attest device serial"
+    fi
+    w=0                                              # wait for the auto-attestation to finish
+    while [ "$w" -lt 30 ]; do
+        sleep 2; w=$((w+2)); dump_ui || continue
+        grep -q 'id/progress' "$UIXML" 2>/dev/null || break
+    done
+    dump_ui 2>/dev/null || true
+    ui="$(cat "$UIXML" 2>/dev/null)"
+    lc="$(logcat -d KeyAttestation:V '*:S' 2>/dev/null | tail -n 200)"
+    blob="$ui
+$lc"
+    err="ok"; id="na"
+    if printf '%s' "$blob" | grep -qiE 'CANNOT_ATTEST_IDS|internal Keystore code: -66|Unable to attest device ids|declared to have ID attestation'; then
+        err="CANNOT_ATTEST_IDS"; id="fail"
+    elif printf '%s' "$blob" | grep -qiE 'declared to have StrongBox support, but it is currently unavailable'; then
+        err="strongbox"
+    elif printf '%s' "$lc" | grep -qiE 'Do attestation error'; then
+        err="attesterr"
+    fi
+    boot="unknown"
+    if   printf '%s' "$ui" | grep -qiE 'Bootloader is locked'; then boot="locked"
+    elif printf '%s' "$ui" | grep -qiE 'Bootloader is unlocked|Root of trust set by end user'; then boot="unlocked"; fi
+    root="unknown"
+    if   printf '%s' "$ui" | grep -qiE 'Google hardware attestation root'; then root="google-hw"
+    elif printf '%s' "$ui" | grep -qiE 'Google remote key provisioning'; then root="rkp"
+    elif printf '%s' "$ui" | grep -qiE 'Knox attestation root'; then root="knox"
+    elif printf '%s' "$ui" | grep -qiE 'OEM root certificate'; then root="oem"
+    elif printf '%s' "$ui" | grep -qiE 'AOSP software attestation root'; then root="aosp-sw"
+    elif printf '%s' "$ui" | grep -qiE 'not trusted|Unknown root certificate'; then root="untrusted"; fi
+    lvl="none"
+    if   printf '%s' "$ui" | grep -qiE 'Security level: *StrongBox'; then lvl="StrongBox"
+    elif printf '%s' "$ui" | grep -qiE 'Security level: *TrustedEnvironment'; then lvl="TEE"
+    elif printf '%s' "$ui" | grep -qiE 'Security level: *Software'; then lvl="Software"; fi
+    if [ "$id" = "na" ] && printf '%s' "$ui" | grep -qiE 'text="(serial|IMEI|MEID)"'; then id="pass"; fi
+    echo "KA $boot $root $lvl $id $err"
+}
+
+# ---------------------------------------------------------------------------------------------
+# build the sweep dimensions (keybox x pif x patch)
+# ---------------------------------------------------------------------------------------------
+build_dims() {
+    if [ -n "$DEVICES" ]; then DEV_LIST="$DEVICES"
+    elif [ "$LIVE_DEVICES" = 1 ]; then
+        log "[i] Запрашиваю живой список Pixel (pif_devices.sh list --fresh)…"
+        sh "$MOD/features/pif_devices.sh" list --fresh >/dev/null 2>&1
+        DEV_LIST="$(grep -o '"product":"[^"]*"' "$MOD/webroot/json/pif_devices.json" 2>/dev/null | sed 's/.*:"//;s/"//' | tr '\n' ' ')"
+        [ -n "$DEV_LIST" ] || { log "[!] Живой список пуст — беру встроенный пул."; DEV_LIST="$DEVICES_DEFAULT"; }
+    else DEV_LIST="$DEVICES_DEFAULT"; fi
+    DEV_FILTERED=""
+    for d in $DEV_LIST; do
+        blocked=0; for b in $BLOCK_PRODUCTS; do [ "$d" = "$b" ] && blocked=1; done
+        [ "$blocked" = 1 ] && { log "[i] Исключён $d ($(model_of "$d"))"; continue; }
+        DEV_FILTERED="$DEV_FILTERED $d"
+    done
+    DEV_LIST="keep$DEV_FILTERED"
+
+    [ -n "$PATCHES" ] && PATCH_LIST="$PATCHES" || PATCH_LIST="$PATCHES_DEFAULT"
+
+    KB_LIST=""
+    [ "$KEEP_KEYBOX" = 1 ] && KB_LIST="keep"
+    if [ -n "$KBDIR" ]; then
+        if [ -d "$KBDIR" ]; then
+            for f in "$KBDIR"/*.xml; do [ -f "$f" ] && KB_LIST="$KB_LIST
+$f"; done
+        else log "[!] Каталог кейбоксов не найден: $KBDIR"; fi
+    fi
+    [ -n "$KB_LIST" ] || KB_LIST="keep"
+
+    KBFILE="$OUTDIR/.kblist"
+    printf '%s\n' "$KB_LIST" | grep -v '^[[:space:]]*$' > "$KBFILE"
+}
+
+is_green() {  # $1 basic $2 device $3 strong -> 0 if all Pass
+    [ "$1" = Pass ] && [ "$2" = Pass ] && [ "$3" = Pass ]
+}
+
+# ---------------------------------------------------------------------------------------------
+# inner sweep for ONE engine (reboot-free). Sets SOLVE_GREEN=1 and returns 0 on a stop-condition.
+# Uses globals: CSV, DEV_LIST, PATCH_LIST, KBFILE, INTERVAL, SETTLE, DEADLINE, IDX, KA_ON, WANT_ID
+# ---------------------------------------------------------------------------------------------
+SOLVE_GREEN=0
+inner_sweep() {
+    eng="$1"; STOP=0
+    for dev in $DEV_LIST; do
+        [ "$STOP" = 1 ] && break
+        for patch in $PATCH_LIST; do
+            [ "$STOP" = 1 ] && break
+            while IFS= read -r kb; do
+                [ -n "$kb" ] || continue
+                now="$(date +%s 2>/dev/null || echo 0)"
+                if [ "$DEADLINE" -gt 0 ] && [ "$now" -ge "$DEADLINE" ] 2>/dev/null; then
+                    log "[i] Достигнут лимит времени — останавливаю прогон этого движка."; STOP=1; break
+                fi
+                IDX=$((IDX+1))
+                kbshort="$kb"; [ "$kb" != "keep" ] && kbshort="$(basename "$kb")"
+                label="#$IDX  движок=$eng / $(model_of "$dev") / патч=$patch / kb=$kbshort"
+                log ""; log ">>> $label"
+                [ "$DRYRUN" = 1 ] && continue
+
+                kb_ok=1; apply_keybox "$kb" || kb_ok=0
+                if [ "$kb_ok" = 0 ]; then
+                    printf '%s,%s,%s,%s,%s,%s,%s,,,,,,,,,,%s\n' "$(date +%H:%M:%S)" "$IDX" "$eng" "$dev" "$(model_of "$dev")" "$patch" "$kbshort" "keybox_import_failed" >> "$CSV"
+                    continue
+                fi
+                apply_device "$dev"; apply_patch "$patch"
+                if [ "$USE_RITUAL" = 1 ]; then sh "$MOD/action.sh" >/dev/null 2>&1; else refresh_gms; fi
+                lsr="$(local_strong)"
+                log "    локальный strong_ready=${lsr:-?} ; жду ${SETTLE}с переаттестации…"
+                sleep "$SETTLE"
+
+                res="$(check_pi)"
+                case "$res" in *TOO_MANY_REQUESTS*) log "    [!] TOO_MANY_REQUESTS — пауза 90с и повтор"; sleep 90; res="$(check_pi)" ;; esac
+                verb="?"; verd="?"; vers="?"; note=""
+                case "$res" in
+                    OK\ *)
+                        verb="$(echo "$res" | cut -d' ' -f2)"; verd="$(echo "$res" | cut -d' ' -f3)"; vers="$(echo "$res" | cut -d' ' -f4)"
+                        log "    PI  basic=$verb device=$verd STRONG=$vers"
+                        ;;
+                    *) note="$(echo "$res" | cut -d' ' -f2-)"; log "    PI ошибка: ${note:-?}" ;;
+                esac
+
+                ka="$(check_ka)"
+                ka_boot="$(echo "$ka" | cut -d' ' -f2)"; ka_root="$(echo "$ka" | cut -d' ' -f3)"
+                ka_lvl="$(echo "$ka" | cut -d' ' -f4)"; ka_id="$(echo "$ka" | cut -d' ' -f5)"; ka_err="$(echo "$ka" | cut -d' ' -f6)"
+                [ "$KA_ON" = 1 ] && log "    KA  bootloader=$ka_boot  root=$ka_root  уровень=$ka_lvl  id-attest=$ka_id  (${ka_err})"
+
+                printf '%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s\n' \
+                    "$(date +%H:%M:%S)" "$IDX" "$eng" "$dev" "$(model_of "$dev")" "$patch" "$kbshort" \
+                    "$verb" "$verd" "$vers" "$ka_boot" "$ka_root" "$ka_lvl" "$ka_id" "$ka_err" "${lsr:-}" "$note" >> "$CSV"
+
+                # stop conditions
+                if is_green "$verb" "$verd" "$vers"; then
+                    if [ "$WANT_ID" = 1 ] && [ "$ka_id" != "pass" ]; then
+                        log "    3 зелёных PI есть, но ID-аттестация ключа не прошла (нужно --want-id-attest=выполнено) — ищу дальше."
+                    else
+                        log "    *** 3 ЗЕЛЁНЫЕ ГАЛОЧКИ: $label ***"
+                        SOLVE_GREEN=1; STOP=1; break
+                    fi
+                elif [ "$STOP_ON_STRONG" = 1 ] && [ "$vers" = Pass ]; then
+                    log "    *** STRONG=Pass (stop-on-strong): $label ***"; SOLVE_GREEN=1; STOP=1; break
+                fi
+
+                now="$(date +%s 2>/dev/null || echo 0)"
+                if [ "$DEADLINE" -gt 0 ] && [ "$now" -ge "$DEADLINE" ] 2>/dev/null; then STOP=1; break; fi
+                log "    пауза ${INTERVAL}с…"; sleep "$INTERVAL"
+            done < "$KBFILE"
+        done
+    done
+    [ "$SOLVE_GREEN" = 1 ] && return 0 || return 1
+}
+
+# ---------------------------------------------------------------------------------------------
+# boot hooks (auto-installed for --solve; removed when the sweep ends)
+# ---------------------------------------------------------------------------------------------
+install_hooks() {
+    mkdir -p "$SVC_D" "$PFS_D" 2>/dev/null
+    cat > "$RESUMER" <<'RESUMER_EOF'
+#!/system/bin/sh
+# KRINTEGRITY sweep-solver boot resumer (auto-installed; removed when the sweep ends).
+STATE=/data/adb/krintegrity_sweep
+TUNER="$STATE/tuner.sh"
+[ -f "$STATE/state" ] || exit 0
+[ -f "$TUNER" ] || exit 0
+st=$(sed -n 's/^status=//p' "$STATE/state" | head -n1)
+case "$st" in booting|running) ;; *) exit 0 ;; esac
+i=0
+while [ "$(getprop sys.boot_completed 2>/dev/null)" != 1 ] && [ $i -lt 120 ]; do sleep 2; i=$((i+1)); done
+( sh "$TUNER" --resume >> "$STATE/resume.log" 2>&1 & )
+exit 0
+RESUMER_EOF
+    chmod 0755 "$RESUMER" 2>/dev/null
+    cat > "$GUARD" <<'GUARD_EOF'
+#!/system/bin/sh
+# KRINTEGRITY sweep-solver boot watchdog: auto-revert the engine if a switch bootloops.
+STATE=/data/adb/krintegrity_sweep
+S="$STATE/state"
+[ -f "$S" ] || exit 0
+st=$(sed -n 's/^status=//p' "$S" | head -n1)
+[ "$st" = booting ] || exit 0
+pend=$(sed -n 's/^pending_engine=//p' "$S" | head -n1)
+base=$(sed -n 's/^baseline_engine=//p' "$S" | head -n1)
+att=$(sed -n 's/^boot_attempts=//p' "$S" | head -n1); att=${att:-0}; att=$((att+1))
+if grep -q '^boot_attempts=' "$S"; then sed -i "s/^boot_attempts=.*/boot_attempts=$att/" "$S" 2>/dev/null; else echo "boot_attempts=$att" >> "$S"; fi
+if [ "$att" -ge 3 ]; then
+    [ -n "$base" ] && printf '%s' "$base" > /data/adb/specter/config/val/keystore_manager.val 2>/dev/null
+    echo "$(date 2>/dev/null) bootloop on '$pend' -> reverted engine to '$base' (attempt $att)" >> "$STATE/events.log" 2>/dev/null
+    if grep -q '^status=' "$S"; then sed -i "s/^status=.*/status=aborted_bootloop/" "$S" 2>/dev/null; fi
+    rm -f /data/adb/service.d/krintegrity_sweep_resume.sh /data/adb/post-fs-data.d/krintegrity_sweep_guard.sh 2>/dev/null
+fi
+exit 0
+GUARD_EOF
+    chmod 0755 "$GUARD" 2>/dev/null
+}
+remove_hooks() { rm -f "$RESUMER" "$GUARD" 2>/dev/null; }
+
+do_reboot() { sync 2>/dev/null; log "[i] Перезагружаюсь… введи пароль — я продолжу сам."; svc power reboot 2>/dev/null || reboot 2>/dev/null; sleep 60; }
 
 # ---------------------------------------------------------------------------------------------
 # summary
 # ---------------------------------------------------------------------------------------------
-log ""
-log "========================================================"
-log " ИТОГ"
-log "========================================================"
-TOTAL=$(( $(grep -c . "$CSV" 2>/dev/null || echo 1) - 1 ))
-SP="$(tail -n +2 "$CSV" 2>/dev/null | cut -d, -f9 | grep -c '^Pass$')"
-DP="$(tail -n +2 "$CSV" 2>/dev/null | cut -d, -f8 | grep -c '^Pass$')"
-log "Проверено: $TOTAL   STRONG=Pass: $SP   DEVICE=Pass: $DP"
-log "Полный отчёт (CSV): $CSV"
-log ""
-log "--- STRONG = Pass ---"
-if [ "${SP:-0}" -gt 0 ] 2>/dev/null; then
-    tail -n +2 "$CSV" | while IFS=, read -r ts idx dv md pt kb vb vd vs lsr nt; do
-        [ "$vs" = "Pass" ] && echo "   $md  |  патч=$pt  |  kb=$kb"
+summary() {
+    [ -f "$CSV" ] || return 0
+    log ""; log "========================================================"; log " ИТОГ"; log "========================================================"
+    TOTAL=$(( $(grep -c . "$CSV" 2>/dev/null || echo 1) - 1 ))
+    SP="$(tail -n +2 "$CSV" 2>/dev/null | cut -d, -f10 | grep -c '^Pass$')"
+    DP="$(tail -n +2 "$CSV" 2>/dev/null | cut -d, -f9 | grep -c '^Pass$')"
+    log "Проверено: $TOTAL   STRONG=Pass: $SP   DEVICE=Pass: $DP"
+    log "Полный отчёт (CSV): $CSV"
+    log ""; log "--- 3 ЗЕЛЁНЫЕ (BASIC+DEVICE+STRONG = Pass) ---"
+    tail -n +2 "$CSV" 2>/dev/null | while IFS=, read -r ts idx eng dv md pt kb vb vd vs kab kar kal kai kae lsr nt; do
+        [ "$vb" = Pass ] && [ "$vd" = Pass ] && [ "$vs" = Pass ] && echo "   движок=$eng  |  $md  |  патч=$pt  |  kb=$kb  |  KA=$kab/$kar/$kal"
     done
-else
-    log "   (ни одной — смотри DEVICE=Pass ниже и полный CSV)"
-fi
-log ""
-log "--- DEVICE = Pass, но не STRONG ---"
-tail -n +2 "$CSV" | while IFS=, read -r ts idx dv md pt kb vb vd vs lsr nt; do
-    [ "$vd" = "Pass" ] && [ "$vs" != "Pass" ] && echo "   $md  |  патч=$pt  |  kb=$kb"
-done
+    [ "${SP:-0}" -gt 0 ] 2>/dev/null || log "   (ни одной — смотри Key Attestation ниже и полный CSV)"
+    log ""; log "--- Key Attestation: bootloader=locked + доверенный root ---"
+    tail -n +2 "$CSV" 2>/dev/null | while IFS=, read -r ts idx eng dv md pt kb vb vd vs kab kar kal kai kae lsr nt; do
+        [ "$kab" = locked ] && case "$kar" in google-hw|rkp|knox|oem) echo "   движок=$eng  |  $md  |  kb=$kb  |  root=$kar  |  уровень=$kal  |  id=$kai" ;; esac
+    done
+    log "   (bootloader=locked + google-hw/rkp root = нормальная аттестация ключа проходит — зависит от keybox)"
+    log ""; log "--- Key Attestation: ID-аттестация ключа прошла (serial/IMEI) ---"
+    tail -n +2 "$CSV" 2>/dev/null | while IFS=, read -r ts idx eng dv md pt kb vb vd vs kab kar kal kai kae lsr nt; do
+        [ "$kai" = pass ] && echo "   движок=$eng  |  $md  |  kb=$kb  |  root=$kar  |  уровень=$kal"
+    done
+    log "   (пусто = строгая привязка device-ID (serial/IMEI) не прошла ни на одной комбинации — это"
+    log "    самый трудный под-случай спуфа, см. задачу RKP-привязки; на bootloader/root он не влияет)"
+}
 
-rm -f "$UIXML" "$KBFILE" 2>/dev/null
-log ""
-log "Готово."
+# ---------------------------------------------------------------------------------------------
+# --abort
+# ---------------------------------------------------------------------------------------------
+if [ "$MODE" = "abort" ]; then
+    base="$(st_get baseline_engine)"
+    remove_hooks
+    if [ -n "$base" ]; then set_engine "$base"; log "[i] Движок возвращён на '$base' (применится после перезагрузки)."; fi
+    st_set status aborted
+    log "[i] Решатель прерван. Состояние: $STATE/state. Для полной очистки: rm -rf $STATE"
+    exit 0
+fi
+
+# ---------------------------------------------------------------------------------------------
+# preflight: PI checker must be installed to measure anything
+# ---------------------------------------------------------------------------------------------
+if ! pm path "$PI_PKG" >/dev/null 2>&1; then
+    log "[!] Приложение '$PI_PKG' (Play Integrity API Checker) не установлено."
+    log "    Поставь его (Play Store / APKMirror) и запусти снова."
+    [ "$LIST_ONLY" = 1 ] || [ "$DRYRUN" = 1 ] || die "нет приложения-чекера"
+fi
+
+AVAIL="$(available_engines | tr '\n' ' ')"
+CURENG="$(current_active_engine)"
+
+# ---------------------------------------------------------------------------------------------
+# RESUME (called by the boot hook after a reboot)
+# ---------------------------------------------------------------------------------------------
+if [ "$MODE" = "resume" ]; then
+    [ -f "$STATE/state" ] || die "нет состояния для --resume"
+    CSV="$(st_get csv)"; [ -n "$CSV" ] || CSV="$OUTDIR/results-resume.csv"
+    DEADLINE="$(st_get deadline_epoch)"; DEADLINE="${DEADLINE:-0}"
+    IDX="$(st_get idx)"; IDX="${IDX:-0}"
+    log "[i] Возобновление после перезагрузки."
+    anim_off
+    build_dims
+    # fall through to the shared solver loop (it waits for unlock right before it needs the UI)
+fi
+
+# ---------------------------------------------------------------------------------------------
+# SOLVE init (first run)
+# ---------------------------------------------------------------------------------------------
+if [ "$MODE" = "solve" ]; then
+    SELF="$(readlink -f "$0" 2>/dev/null || echo "$0")"
+    [ -f "$SELF" ] || die "не удаётся найти себя ($0) — запусти с АБСОЛЮТНЫМ путём для --solve"
+    cp "$SELF" "$TUNER_COPY" 2>/dev/null || die "не удалось скопировать скрипт в $TUNER_COPY (нужен для возобновления)"
+    chmod 0755 "$TUNER_COPY" 2>/dev/null
+
+    # engine order: --engines (filtered to available) else available with current first
+    ENG_ORDER=""
+    if [ -n "$ENGINES" ]; then
+        for e in $ENGINES; do case " $AVAIL " in *" $e "*) ENG_ORDER="$ENG_ORDER $e" ;; *) log "[!] Движок '$e' недоступен — пропускаю." ;; esac; done
+    else
+        ENG_ORDER=" $CURENG"
+        for e in $AVAIL; do [ "$e" != "$CURENG" ] && ENG_ORDER="$ENG_ORDER $e"; done
+    fi
+    ENG_ORDER="$(echo "$ENG_ORDER" | sed 's/^ *//;s/  */ /g')"
+    [ -n "$ENG_ORDER" ] || die "нет доступных движков для перебора"
+
+    CSV="$OUTDIR/results-$STAMP.csv"
+    echo "ts,idx,engine,device,model,patch,keybox,basic,device_v,strong,ka_boot,ka_root,ka_level,ka_id,ka_err,local_strong_ready,note" > "$CSV"
+    START="$(date +%s 2>/dev/null || echo 0)"
+    DEADLINE=$(( START + MAX_MIN * 60 )); [ "$MAX_MIN" -le 0 ] 2>/dev/null && DEADLINE=0
+    IDX=0
+
+    : > "$STATE/state"
+    st_set status running
+    st_set engines "$ENG_ORDER"
+    st_set baseline_engine "$CURENG"
+    st_set pending_engine ""
+    st_set boot_attempts 0
+    st_set csv "$CSV"
+    st_set deadline_epoch "$DEADLINE"
+    st_set idx "$IDX"
+
+    install_hooks
+    anim_off
+    build_dims
+
+    log "========================================================"
+    log " KRINTEGRITY sweep-solver (--solve)"
+    log " движки: $ENG_ORDER   (текущий: $CURENG)"
+    log " KA-проверка: $([ "$KA_ON" = 1 ] && echo вкл || echo выкл)   цель: 3 зелёных PI$([ "$WANT_ID" = 1 ] && echo " + ID-attest")"
+    log " csv: $CSV   state: $STATE"
+    log "========================================================"
+    log "Отпечатки:"; for d in $DEV_LIST; do log "   - $d ($(model_of "$d"))"; done
+    log "Патчи: $PATCH_LIST"
+    log "Кейбоксы:"; grep -c . "$KBFILE" >/dev/null 2>&1 && while IFS= read -r k; do [ -n "$k" ] && log "   - $k"; done < "$KBFILE"
+    [ "$LIST_ONLY" = 1 ] && exit 0
+    [ -n "$SH_PFX" ] && log "[i] input через shell-uid ($SH_PFX)" || log "[i] shell-uid недоступен — input под root"
+fi
+
+# ---------------------------------------------------------------------------------------------
+# SOLVER LOOP (shared by solve + resume) — a state machine that survives reboots
+# ---------------------------------------------------------------------------------------------
+if [ "$MODE" = "solve" ] || [ "$MODE" = "resume" ]; then
+    while :; do
+        engq="$(st_get engines)"
+        eng="$(echo "$engq" | cut -d' ' -f1)"
+        [ -n "$eng" ] || { st_set status done; break; }
+        now="$(date +%s 2>/dev/null || echo 0)"
+        if [ "$DEADLINE" -gt 0 ] && [ "$now" -ge "$DEADLINE" ] 2>/dev/null; then
+            log "[i] Исчерпан лимит времени — завершаю решатель."; st_set status done; break
+        fi
+        active="$(current_active_engine)"
+        if [ "$active" != "$eng" ]; then
+            # bound reboots per engine: an engine that boots fine but never becomes active must not loop
+            tries="$(st_get "try_$eng")"; tries="${tries:-0}"
+            if [ "$tries" -ge 2 ] 2>/dev/null; then
+                log "[!] Движок '$eng' не активируется после перезагрузки (попыток: $tries) — пропускаю."
+                rest="$(echo "$engq" | cut -d' ' -f2-)"; [ "$rest" = "$engq" ] && rest=""
+                st_set engines "$rest"; continue
+            fi
+            st_set "try_$eng" "$((tries+1))"
+            log "[i] Нужен движок '$eng' (сейчас '$active') — переключаю и перезагружаюсь."
+            set_engine "$eng"
+            st_set pending_engine "$eng"; st_set boot_attempts 0; st_set status booting; st_set idx "$IDX"
+            install_hooks
+            do_reboot
+            exit 0   # the boot resumer re-launches us with --resume
+        fi
+        st_set status running; st_set pending_engine ""
+        # wait for the screen to be unlocked — the checker cannot foreground over a secure keyguard
+        if ! ensure_foreground "$PI_PKG" "$PI_ACT" 900; then
+            log "[!] Экран не разблокирован — не могу проверять. Разблокируй и запусти снова: sh $TUNER_COPY --resume"
+            exit 1
+        fi
+        log ""; log "===== Движок активен: $eng — перебираю keybox/pif/патч ====="
+        SOLVE_GREEN=0
+        inner_sweep "$eng"
+        st_set idx "$IDX"
+        if [ "$SOLVE_GREEN" = 1 ]; then
+            st_set status done
+            log ""; log "*** ГОТОВО: условие выполнено на движке '$eng'. Оставляю этот движок активным. ***"
+            break
+        fi
+        # exhausted this engine -> pop it and continue (next one triggers a reboot at loop top)
+        rest="$(echo "$engq" | cut -d' ' -f2-)"
+        [ "$rest" = "$engq" ] && rest=""
+        st_set engines "$rest"
+        if [ -z "$rest" ]; then
+            st_set status done
+            log ""; log "[i] Все движки перебраны — 3 зелёных не достигнуто. Смотри CSV и ИТОГ ниже."
+            # return to the baseline engine for a predictable daily state
+            base="$(st_get baseline_engine)"
+            [ -n "$base" ] && [ "$base" != "$(current_active_engine)" ] && { set_engine "$base"; log "[i] Движок возвращён на исходный '$base' (применится после перезагрузки)."; }
+            break
+        fi
+    done
+    remove_hooks
+    summary
+    log ""; log "Готово."
+    exit 0
+fi
+
+# ---------------------------------------------------------------------------------------------
+# PLAIN MODE (default) — current engine only, no reboots (backward compatible)
+# ---------------------------------------------------------------------------------------------
+build_dims
+CSV="$OUTDIR/results-$STAMP.csv"
+echo "ts,idx,engine,device,model,patch,keybox,basic,device_v,strong,ka_boot,ka_root,ka_level,ka_id,ka_err,local_strong_ready,note" > "$CSV"
+
+log "========================================================"
+log " KRINTEGRITY integrity tuner (обычный прогон, без ребутов)"
+log " движок: $CURENG   лог: $LOG   csv: $CSV"
+log " KA-проверка: $([ "$KA_ON" = 1 ] && echo вкл || echo выкл)"
+log "========================================================"
+log "Отпечатки:"; for d in $DEV_LIST; do log "   - $d ($(model_of "$d"))"; done
+log "Патчи: $PATCH_LIST"
+log "Кейбоксы:"; while IFS= read -r k; do [ -n "$k" ] && log "   - $k"; done < "$KBFILE"
+log "[i] Для полного решателя с перебором движков и ребутами: добавь --solve"
+[ "$LIST_ONLY" = 1 ] && exit 0
+
+NDEV="$(echo $DEV_LIST | wc -w)"; NPAT="$(echo $PATCH_LIST | wc -w)"; KBN="$(grep -c . "$KBFILE" 2>/dev/null || echo 1)"
+log ""; log "[i] Комбинаций: ~$(( NDEV * NPAT * KBN )). Лимит: $MAX_MIN мин., пауза ${INTERVAL}с."
+log "[i] Телефон должен быть РАЗБЛОКИРОВАН и с интернетом всё время работы."
+[ -n "$SH_PFX" ] && log "[i] input через shell-uid ($SH_PFX)" || log "[i] shell-uid недоступен — input под root"
+if [ "$DRYRUN" != 1 ]; then anim_off; [ "$ANIM_SAVED" = 1 ] && log "[i] Анимации временно отключены (восстановлю на выходе)."; fi
+
+START="$(date +%s 2>/dev/null || echo 0)"; DEADLINE=$(( START + MAX_MIN * 60 )); [ "$MAX_MIN" -le 0 ] 2>/dev/null && DEADLINE=0
+IDX=0; SOLVE_GREEN=0
+inner_sweep "$CURENG"
+summary
+rm -f "$UIXML" "$LINES" "$PXRAW" "$KBFILE" 2>/dev/null
+log ""; log "Готово."
 exit 0
