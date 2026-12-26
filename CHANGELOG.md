@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Changed
+- New mark: the key in the gate of the Royal Arch, in the module list, the WebUI header and the covers.
+
 ### Fixed
 - Both keystore engines are installed ready to start: executable, with their configuration.
 - TEESimulator's `config.json` is read correctly by the BusyBox awk of the boot scripts, so a new

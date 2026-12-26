@@ -1,8 +1,11 @@
 # KRINTEGRITY — store / listing icons
 
-The KRINTEGRITY mark is a hexagonal-bow **Key** with a keyhole, on the
-krilikd-factory family tile (emerald → gold on AMOLED). Source of truth is
-[`icon.svg`](icon.svg) — a 256×256 vector; the PNGs below are rendered from it.
+The KRINTEGRITY mark is a golden **Key** with an emerald, six-sided bow standing in
+the gate of the Royal Arch, its keystone above, on the emerald hexagon of the
+krilikd-factory family. [`icon.svg`](icon.svg) is the same 256×256 vector as
+`webroot/icon.svg`, drawn by `docs/assets/brand/build_marks.py` of
+[AutoSystemBoost](https://github.com/krilikd-factory/AutoSystemBoost); the PNGs
+below are rendered from it.
 
 | File | Size | Use |
 |------|------|-----|
