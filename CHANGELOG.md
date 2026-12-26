@@ -21,6 +21,7 @@ across. Supersedes the v2.2.3 preview build (same WebUI, plus the maintenance fi
   the stash is removed, instead of leaving the stale install-time snapshot.
 
 ### Changed
+- New mark: the key in the gate of the Royal Arch, in the module list, the WebUI header and the covers.
 - Bottom navigation reworked in the AutoSystemBoost style: a sliding pill indicator and
   duotone icons that fill on the active tab, blur/translucency kept.
 - `module.prop` in the house style (bold name with a leading dash, Dima_Krylov author,
