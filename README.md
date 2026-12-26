@@ -1,6 +1,6 @@
 <p align="center">
   <a href="README.md"><img src="https://img.shields.io/badge/🇬🇧%20English-16a34a?style=flat-square" alt="English"></a>
-  <a href="docs/README.ru.md"><img src="https://img.shields.io/badge/🇷🇺%20Русский-1f2937?style=flat-square" alt="Русский (soon)"></a>
+  <a href="https://github.com/krilikd-factory/KRINTEGRITY"><img src="https://img.shields.io/badge/🇷🇺%20Русский-1f2937?style=flat-square" alt="Русский (soon)"></a>
 </p>
 
 <p align="center">
@@ -90,7 +90,7 @@ A report from another phone is welcome in [Issues](https://github.com/krilikd-fa
 
 ## 🚀 Installation
 
-Install the whole stack in this order so each layer sees a settled base (the whole stack is on the [organization page](https://github.com/krilikd-factory)):
+Install the whole stack in this order so each layer sees a settled base (the diagram above carries the same numbers):
 
 1. **KRILIKD‑KERNEL** → boot once.
 2. **KriZygisk** — the single Zygisk engine.
