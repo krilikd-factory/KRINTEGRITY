@@ -1,5 +1,35 @@
 # KRINTEGRITY — Changelog
 
+## v1.1.0
+
+WebUI keybox storage browser and Pixel device picker — bringing the
+"choose keybox from the repo" and "spoof a specific Pixel" workflows
+(familiar from Tricky Addon) into KRINTEGRITY's own masonic WebUI.
+
+### Added
+- **Keybox storage browser** (Keybox tab → *Хранилище keybox*). Lists the
+  live keybox catalog — the same source `keybox.sh` already pulls from — with
+  per-entry source, version, validity and RKP/soft-ban/revoked badges, a search
+  box, and one-tap *Apply*. Applying writes `keybox_select_source` /
+  `keybox_select_version` and runs the existing keybox installer, so the chosen
+  keybox is fetched and installed through the normal, verified path. Backed by
+  the new `features/keybox_catalog.sh` (writes `webroot/json/keybox_catalog.json`;
+  `--fresh` bypasses the TTL cache; serves the cached catalog when offline).
+- **PIF Pixel device picker** (Engine tab → Play Integrity Fix card). Pick a
+  specific Pixel (Pixel 8/9/… and newer as Google lists them) and the fingerprint
+  is generated for *that* device. The roster is harvested live from Google's
+  Pixel Beta list by `autopif4.sh` (new guarded `PIF_LIST_ONLY` mode — normal
+  fingerprint runs are untouched), so every option is a product a current, valid
+  Canary fingerprint actually exists for — nothing is hard-coded or fabricated.
+  New `features/pif_devices.sh` (`list` / `set <product>`); *Auto* clears the pin
+  and restores random selection. `pif.sh` now honours a pinned device.
+
+### Notes
+- Both lists load lazily on tab open from cache; the *Refresh* buttons do the
+  (networked) crawl on demand. The Pixel list is cached for 24 h.
+- OTA `update.json` reflects v1.1.0 after the next tagged release; until then
+  install the delivered zip.
+
 ## v1.0.2
 
 Keystore engine migration: TEESimulator moves to its own module.

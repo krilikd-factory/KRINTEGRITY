@@ -52,6 +52,15 @@
       kb_auto_replace_sub: "Менять AOSP/отозванный/просроченный при ритуале",
       kb_proactive: "Упреждающее обновление",
       kb_proactive_sub: "Планировщик следит за свежестью каждый час",
+      kb_store_title: "Хранилище keybox", kb_store_search: "Поиск по источнику…",
+      kb_store_hint: "Нажмите «обновить», чтобы загрузить каталог.",
+      kb_store_empty: "Ничего не найдено", kb_store_offline: "Каталог недоступен (нет сети?)",
+      kb_store_apply: "Применить", kb_store_current: "Активен",
+      en_pif_device: "Устройство Pixel", en_pif_device_apply: "Применить устройство",
+      en_pif_device_reload: "Обновить список", pif_device_auto: "Авто (случайный Pixel)",
+      pif_device_hint: "Обновите список, затем выберите модель",
+      toast_kb_applied: "Keybox выбран — применяется", toast_pif_device: "Профиль устройства применяется",
+      toast_loading: "Загрузка…",
       en_title: "Движок аттестации", en_auto: "Авто", en_auto_sub: "рекоменд.",
       en_teesim_sub: "программный TEE", en_ts_sub: "аппаратный",
       en_note: "TEE-Simulator выдаёт STRONG даже при сломанном аппаратном TEE (teeBroken). Применяется после перезагрузки.",
@@ -106,6 +115,15 @@
       kb_auto_replace_sub: "Swap AOSP/revoked/expired during the rite",
       kb_proactive: "Proactive refresh",
       kb_proactive_sub: "Scheduler checks freshness hourly",
+      kb_store_title: "Keybox storage", kb_store_search: "Search by source…",
+      kb_store_hint: "Press refresh to load the catalog.",
+      kb_store_empty: "Nothing found", kb_store_offline: "Catalog unavailable (offline?)",
+      kb_store_apply: "Apply", kb_store_current: "Active",
+      en_pif_device: "Pixel device", en_pif_device_apply: "Apply device",
+      en_pif_device_reload: "Refresh list", pif_device_auto: "Auto (random Pixel)",
+      pif_device_hint: "Refresh the list, then pick a model",
+      toast_kb_applied: "Keybox selected — applying", toast_pif_device: "Device profile applying",
+      toast_loading: "Loading…",
       en_title: "Attestation engine", en_auto: "Auto", en_auto_sub: "recommended",
       en_teesim_sub: "software TEE", en_ts_sub: "hardware",
       en_note: "TEE-Simulator yields STRONG even when the hardware TEE is broken (teeBroken). Applied after reboot.",
@@ -142,6 +160,10 @@
     $$("[data-i18n]").forEach(function (el) {
       var k = el.getAttribute("data-i18n");
       if (I18N[LANG] && I18N[LANG][k] != null) el.textContent = I18N[LANG][k];
+    });
+    $$("[data-i18n-ph]").forEach(function (el) {
+      var k = el.getAttribute("data-i18n-ph");
+      if (I18N[LANG] && I18N[LANG][k] != null) el.setAttribute("placeholder", I18N[LANG][k]);
     });
     render();
   }
@@ -512,6 +534,95 @@
     });
   }
 
+  /* ------------------------------------------------------- keybox storage */
+  function loadCatalogCached() {
+    return readJSON(JSON_DIR + "/keybox_catalog.json").then(function (c) {
+      S.catalog = c; renderCatalog();
+    });
+  }
+  function loadCatalog(fresh) {
+    var box = $("kb-store-list");
+    if (box) box.innerHTML = '<div class="note">' + t("toast_loading") + "</div>";
+    return run("sh " + MOD + "/features/keybox_catalog.sh" + (fresh ? " --fresh" : "") + " 2>/dev/null")
+      .then(function () { return readJSON(JSON_DIR + "/keybox_catalog.json"); })
+      .then(function (c) { S.catalog = c; renderCatalog(); });
+  }
+  function renderCatalog() {
+    var box = $("kb-store-list"); if (!box) return;
+    var c = S.catalog;
+    if (!c) { box.innerHTML = '<div class="note">' + t("kb_store_hint") + "</div>"; return; }
+    var entries = (c.catalog && c.catalog.entries) || c.entries || [];
+    if (!entries.length) {
+      box.innerHTML = '<div class="note">' + t(c.ok === false ? "kb_store_offline" : "kb_store_empty") + "</div>"; return;
+    }
+    var se = $("kb-store-search");
+    var q = ((se && se.value) || "").toLowerCase();
+    var kb = S.keybox || {};
+    var html = entries.filter(function (e) {
+      if (!e || !e.source) return false;
+      if (!q) return true;
+      return (e.source + " " + (e.text || e.version || "")).toLowerCase().indexOf(q) >= 0;
+    }).map(function (e) {
+      var ver = String(e.version == null ? "" : e.version);
+      var label = escapeHTML(e.source) + " · " + escapeHTML(String(e.text || ver));
+      var badges = "";
+      if (e.rkp) badges += ' <span class="badge mute">RKP</span>';
+      if (e.softbanned) badges += ' <span class="badge warn">soft-ban</span>';
+      if (e.revoked) badges += ' <span class="badge bad">revoked</span>';
+      var sub = e.expires_at ? (t("kb_expires") + " " + fmtDate(e.expires_at)) : "";
+      var cur = !!(kb.installed && kb.source === e.source &&
+        (String(kb.source_version || "") === ver || (e.text && String(kb.text || "") === String(e.text))));
+      return '<div class="row"><div class="row-main"><div class="row-title">' + label + badges +
+        '</div><div class="row-sub">' + escapeHTML(sub) + '</div></div>' +
+        '<button class="btn' + (cur ? " primary" : "") + '" data-kb-src="' + escapeHTML(e.source) +
+        '" data-kb-ver="' + escapeHTML(ver) + '"><span class="spin"></span><span>' +
+        t(cur ? "kb_store_current" : "kb_store_apply") + "</span></button></div>";
+    }).join("");
+    box.innerHTML = html || ('<div class="note">' + t("kb_store_empty") + "</div>");
+  }
+  function applyKeybox(src, ver, btn) {
+    if (!src || (btn && btn.classList.contains("busy"))) return;
+    setBusy(btn, true);
+    cfgSet("keybox_select_source", src)
+      .then(function () { return cfgSet("keybox_select_version", ver); })
+      .then(function () { return run("sh " + MOD + "/features/keybox.sh 2>&1"); })
+      .then(function (r) {
+        setBusy(btn, false);
+        if (r && (r.code === 0 || r.code === 124)) toast(t("toast_kb_applied")); else toast(t("toast_err"), "err");
+        run("sh " + MOD + "/features/keybox_info.sh --fresh 2>/dev/null").then(function () {
+          refresh().then(renderCatalog);
+        });
+      });
+  }
+
+  /* --------------------------------------------------- PIF device picker */
+  function loadDevicesCached() {
+    return readJSON(JSON_DIR + "/pif_devices.json").then(function (d) { S.devices = d; renderDevices(); });
+  }
+  function loadDevices(fresh) {
+    return run("sh " + MOD + "/features/pif_devices.sh list" + (fresh ? " --fresh" : "") + " 2>/dev/null")
+      .then(function () { return readJSON(JSON_DIR + "/pif_devices.json"); })
+      .then(function (d) { S.devices = d; renderDevices(); return d; });
+  }
+  function renderDevices() {
+    var sel = $("pif-device-select"); if (!sel) return;
+    var d = S.devices, pinned = (d && d.pinned) || "";
+    var html = '<option value="">' + escapeHTML(t("pif_device_auto")) + "</option>";
+    if (d && d.devices && d.devices.length) {
+      html += d.devices.map(function (x) {
+        return '<option value="' + escapeHTML(x.product) + '"' + (x.product === pinned ? " selected" : "") +
+          ">" + escapeHTML(x.model) + "</option>";
+      }).join("");
+    }
+    sel.innerHTML = html;
+    if (pinned) sel.value = pinned;
+  }
+  function applyDevice(btn) {
+    var sel = $("pif-device-select"); if (!sel) return;
+    var product = sel.value || "auto";
+    featureRun(btn, "sh " + MOD + "/features/pif_devices.sh set " + product + " 2>&1", t("toast_pif_device"));
+  }
+
   /* --------------------------------------------------------------- wiring */
   function switchTo(view) {
     $$(".view").forEach(function (v) { v.hidden = (v.id !== "v-" + view); });
@@ -519,6 +630,8 @@
       var cur = b.getAttribute("data-view") === view;
       if (cur) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
     });
+    if (view === "keybox" && !S._catSeen) { S._catSeen = 1; loadCatalogCached(); }
+    if (view === "engine" && !S._devSeen) { S._devSeen = 1; loadDevicesCached(); }
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -644,6 +757,17 @@
     $("sw-force-keybox").addEventListener("click", function () { onSwitch(this, "toggle_keybox_auto_replace"); });
     $("sw-kb-watch").addEventListener("click", function () { onSwitch(this, "toggle_keybox_info"); });
 
+    // keybox storage (browse keybox repo, like Tricky Addon)
+    var kbStoreRefresh = $("btn-kb-store-refresh");
+    if (kbStoreRefresh) kbStoreRefresh.addEventListener("click", function () { loadCatalog(true); });
+    var kbStoreSearch = $("kb-store-search");
+    if (kbStoreSearch) kbStoreSearch.addEventListener("input", renderCatalog);
+    var kbStoreList = $("kb-store-list");
+    if (kbStoreList) kbStoreList.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-kb-src]"); if (!b) return;
+      applyKeybox(b.getAttribute("data-kb-src"), b.getAttribute("data-kb-ver"), b);
+    });
+
     // engine
     $$("#seg-engine button").forEach(function (b) {
       b.addEventListener("click", function () {
@@ -655,6 +779,10 @@
     $("btn-pif-update").addEventListener("click", function () {
       featureRun($("btn-pif-update"), "sh " + MOD + "/features/pif.sh 2>&1", t("toast_done"));
     });
+    var pifDevApply = $("btn-pif-device-apply");
+    if (pifDevApply) pifDevApply.addEventListener("click", function () { applyDevice(pifDevApply); });
+    var pifDevRefresh = $("btn-pif-device-refresh");
+    if (pifDevRefresh) pifDevRefresh.addEventListener("click", function () { loadDevices(true); });
     $("btn-wv").addEventListener("click", function () {
       confirmSheet(t("en_wv_title"), t("en_wv_confirm"), t("en_wv_run")).then(function (ok) {
         if (!ok) return;

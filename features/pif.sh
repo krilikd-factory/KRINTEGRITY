@@ -16,7 +16,24 @@ fi
 _NAME=$(grep "^name=" "$PIF_DIR/module.prop" | cut -d= -f2-)
 log_i "PIF" "Detected: $_NAME"
 
+# WebUI device picker: a pinned Pixel product id (set by pif_devices.sh).
+_pinned=$(cfg_get pif_device '' 2>/dev/null)
+
 _pif_apply_or_random() {
+  # Pinned device: generate a valid Canary fingerprint for exactly that Pixel,
+  # bypassing preferred/random selection. The INJECT path keeps its own flow.
+  if [ -n "$_pinned" ] && [ "$1" != inject ]; then
+    check_network || { log_e "PIF" "No internet connection"; exit 1; }
+    _pif_out=$(PRODUCT="$_pinned" sh "$PIF_DIR/autopif4.sh" 2>/dev/null) || log_w "PIF" "autopif4.sh (pinned $_pinned) failed"
+    _pif_model=$(echo "$_pif_out" | grep '^MODEL=' | head -1 | sed 's/^MODEL=//')
+    if [ -n "$_pif_model" ]; then
+      log_i "PIF" "Pinned device applied: $_pif_model"
+    else
+      log_w "PIF" "Pinned device '$_pinned' produced no profile"
+    fi
+    unset _pif_out _pif_model
+    return 0
+  fi
   _pap_rc=0
   pif_apply_preferred "$_NAME" || _pap_rc=$?
   if [ "$_pap_rc" -eq 2 ]; then

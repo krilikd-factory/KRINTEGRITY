@@ -88,6 +88,16 @@ MODEL_LIST="$(grep -A1 'tr id=' PIXEL_${SRC}_HTML | grep 'td' | sed 's;.*<td>\(.
 PRODUCT_LIST="$(grep 'tr id=' PIXEL_${SRC}_HTML | sed 's;.*<tr id="\(.*\)">.*;\1_beta;')";
 echo "$PRODUCT_LIST" | wc -w;
 
+# KRINTEGRITY: list-only mode for the WebUI device picker. Emits one
+# "MODEL|PRODUCT" line per live Pixel Beta device, then exits — the normal
+# fingerprint-generation path below is untouched when PIF_LIST_ONLY is unset.
+if [ "${PIF_LIST_ONLY:-0}" = "1" ]; then
+  printf '%s\n' "$MODEL_LIST" > PIF_MODELS;
+  printf '%s\n' "$PRODUCT_LIST" > PIF_PRODUCTS;
+  awk 'NR==FNR{m[FNR]=$0;next}{if($0!="")print m[FNR]"|"$0}' PIF_MODELS PIF_PRODUCTS;
+  exit 0;
+fi;
+
 item "Selecting Pixel Beta device ...";
 if [ "$FORCE_MATCH" ]; then
   DEVICE="$(getprop ro.product.device)";

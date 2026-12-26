@@ -126,6 +126,25 @@
           </div>
         </div>
       </div>
+
+      <div class="card">
+        <div class="card-head">
+          <svg class="ico" viewBox="0 0 24 24" fill="none"><use href="#i-key"/></svg>
+          <h2 data-i18n="kb_store_title">Хранилище keybox</h2>
+        </div>
+        <div class="card-rule"></div>
+        <div class="card-body">
+          <input id="kb-store-search" type="search" data-i18n-ph="kb_store_search" placeholder="Поиск по источнику…" autocomplete="off" spellcheck="false"
+            style="width:100%;box-sizing:border-box;margin-bottom:10px;padding:9px 12px;border-radius:12px;border:1px solid rgba(127,127,127,.28);background:rgba(127,127,127,.08);color:inherit;font:inherit">
+          <div id="kb-store-list" class="store-list" style="display:flex;flex-direction:column;gap:8px;max-height:46vh;overflow:auto">
+            <div class="note" data-i18n="kb_store_hint">Нажмите «обновить», чтобы загрузить каталог.</div>
+          </div>
+          <button class="btn ghost" id="btn-kb-store-refresh" style="margin-top:10px">
+            <svg class="btn-ico" viewBox="0 0 24 24" fill="none"><use href="#i-refresh"/></svg>
+            <span class="spin"></span><span data-i18n="en_pif_device_reload">Обновить список</span>
+          </button>
+        </div>
+      </div>
     </section>
 
     <!-- ===================== ENGINE / PROTECTION ===================== -->
@@ -155,6 +174,16 @@
         <div class="card-rule"></div>
         <div class="card-body">
           <div class="kv"><span class="k" data-i18n="en_pif_model">Профиль устройства</span><span class="v sk" id="pif-model">—</span></div>
+          <div class="kv"><span class="k" data-i18n="en_pif_device">Устройство Pixel</span>
+            <span class="v"><select id="pif-device-select" style="max-width:100%;padding:7px 10px;border-radius:10px;border:1px solid rgba(127,127,127,.28);background:rgba(127,127,127,.08);color:inherit;font:inherit"><option value="" data-i18n="pif_device_auto">Авто (случайный Pixel)</option></select></span></div>
+          <button class="btn ghost" id="btn-pif-device-apply" style="margin-bottom:8px">
+            <svg class="btn-ico" viewBox="0 0 24 24" fill="none"><use href="#i-check"/></svg>
+            <span class="spin"></span><span data-i18n="en_pif_device_apply">Применить устройство</span>
+          </button>
+          <button class="btn ghost" id="btn-pif-device-refresh" style="margin-bottom:8px">
+            <svg class="btn-ico" viewBox="0 0 24 24" fill="none"><use href="#i-refresh"/></svg>
+            <span class="spin"></span><span data-i18n="en_pif_device_reload">Обновить список Pixel</span>
+          </button>
           <button class="btn" id="btn-pif-update">
             <svg class="btn-ico" viewBox="0 0 24 24" fill="none"><use href="#i-refresh"/></svg>
             <span class="spin"></span><span data-i18n="en_pif_update">Обновить отпечаток</span>
