@@ -1,5 +1,17 @@
 # KRINTEGRITY — Changelog
 
+## v2.0.1
+
+### Fixed
+- **WebUI status bar no longer grey.** The system status and navigation bars
+  now match the active theme instead of the root manager's default grey strip,
+  for parity with AutoSystemBoost and KriZygisk. `webroot/config.json` declares
+  `statusBarColor` / `navigationBarColor` + `fullscreen` (read by KernelSU), and
+  a dynamic `theme-color` meta — set before first paint and resynced on theme
+  change — keeps MMRL / WebUI-X correct across the dark / light / glass themes.
+  The header and tab bar already pad for `env(safe-area-inset-*)`, so going
+  edge-to-edge needs no layout change.
+
 ## v2.0.0
 
 **True All-in-One.** KRINTEGRITY is now a single module. After flashing, the
