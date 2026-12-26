@@ -77,14 +77,16 @@ A report from another phone is welcome in [Issues](https://github.com/krilikd-fa
 
 ## 🚀 Installation
 
-Install the whole stack in this order so each layer sees a settled base:
+Install the whole stack from the bottom layer up:
 
 1. **KRILIKD‑KERNEL** → boot once.
-2. **KriZygisk** — the single Zygisk engine.
-3. **AutoSystemBoost** — perf/power/net policy.
-4. **KriSUFS** — SUSFS mount/trace hiding.
-5. **KRINTEGRITY** *(last)* — takes ownership of attestation properties over the settled base.
+2. **KriSUFS** — SUSFS mount/trace hiding.
+3. **KriZygisk** — the single Zygisk engine.
+4. **KRINTEGRITY** — owns the attestation properties.
+5. **AutoSystemBoost** — perf/power/net policy.
 6. Reboot.
+
+Only the kernel has to come first. The modules find each other at boot, not at install, so their order is not critical.
 
 Before installing KRINTEGRITY, **remove** any standalone Play Integrity Fork / Fix, Tricky Store (OSS) + addon, TEESimulator, or other attestation modules — KRINTEGRITY bundles and manages its own. The installer also disables known conflicts automatically.
 
