@@ -54,13 +54,22 @@ fi
 
 # The backends are modules of their own, so removing this one left them running with nobody to
 # manage them. Only the copies this module installed go; keybox, targets and engine config in
-# /data/adb/tricky_store and /data/adb/teesim stay.
-for _be in tricky_store teesim playintegrityfork TA_utl; do
+# /data/adb/tricky_store and /data/adb/teesim stay. The addon moves itself to .TA_utl on Magisk.
+for _be in tricky_store teesim playintegrityfork TA_utl .TA_utl; do
   _bd="${MODDIR%/*}/$_be"
   [ -f "$_bd/.krintegrity_owned" ] || continue
+  if [ "$_be" = playintegrityfork ]; then
+    # Its config lives in the module folder; the copy the installer picks up again dates from the
+    # last install, so take the current one (the list is PIF_CFG_FILES in customize.sh).
+    mkdir -p "$SPECTER_DIR/pif" 2>/dev/null || true
+    for _f in custom.pif.json custom.pif.prop custom.app_replace_list.txt pif.json autopif.json \
+      skipaddprop skipdelprop skipmatchdevice skippersistprop; do
+      [ ! -f "$_bd/$_f" ] || cp -af "$_bd/$_f" "$SPECTER_DIR/pif/$_f" 2>/dev/null || true
+    done
+  fi
   touch "$_bd/remove" 2>/dev/null && log_i "UNINSTALL" "Backend $_be is removed on the next restart"
 done
-unset _be _bd
+unset _be _bd _f
 
 # Clean up all log files and data files
 rm -rf "$SPECTER_DIR/log" 2>/dev/null || rm -f "$SPECTER_DIR/log"/*.log "$SPECTER_DIR/log"/*.gz 2>/dev/null || true

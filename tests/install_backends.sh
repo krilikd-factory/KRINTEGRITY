@@ -37,15 +37,22 @@ sh "$T/run.sh" > /dev/null
 [ "$(cat "$T/adb/tricky_store/target.txt")" = mine ] || fail "a reinstall replaced the user's targets"
 
 # Uninstall takes the copies this module installed, never one the user installed on their own.
+cp -a "$M/TA_utl" "$M/.TA_utl"
 rm -f "$M/TA_utl/.krintegrity_owned"
+echo 'MODEL=Example' > "$M/playintegrityfork/custom.pif.prop"
 {
-  echo "log_i() { :; }; MODDIR='$M/krintegrity'"
+  echo "log_i() { :; }; MODDIR='$M/krintegrity'; SPECTER_DIR='$T/specter'"
   sed -n '/^for _be in /,/^done$/p' "$ROOT/uninstall.sh"
 } > "$T/un.sh"
 sh -e "$T/un.sh"
-for m in tricky_store teesim playintegrityfork; do
+for m in tricky_store teesim playintegrityfork .TA_utl; do
   [ -e "$M/$m/remove" ] || fail "$m stays enabled after KRINTEGRITY is removed"
 done
 [ -e "$M/TA_utl/remove" ] && fail "a module KRINTEGRITY did not install was removed"
 [ -s "$T/adb/teesim/config.json" ] && [ -s "$T/adb/tricky_store/target.txt" ] || fail "the user's data went with the modules"
+grep -qx 'MODEL=Example' "$T/specter/pif/custom.pif.prop" || fail "the current PIF profile went with the module"
+list() { tr -s ' \\\n' ' ' | sed 's/^ //; s/ $//'; }
+[ "$(sed -n 's/^PIF_CFG_FILES="\(.*\)"$/\1/p' "$ROOT/customize.sh" | list)" = \
+  "$(sed -n '/for _f in custom/,/; do/p' "$ROOT/uninstall.sh" | sed 's/.*for _f in//; s/; do//' | list)" ] ||
+  fail "install and uninstall keep different PIF files"
 echo "PASS install backends: both engines can be started and are configured, a reinstall keeps the user's data, uninstall takes only its own backends"

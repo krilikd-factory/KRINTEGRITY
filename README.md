@@ -103,6 +103,8 @@ Before installing KRINTEGRITY, **remove** any standalone Play Integrity Fork / F
 
 > Flash the release ZIP from your root manager and reboot. Open the KRINTEGRITY WebUI to see the verdict and choose the engine / keybox / PIF profile.
 
+Removing KRINTEGRITY also removes the backend modules it installed (after a reboot); a copy you installed yourself later stays. Your keybox, target lists and PIF profile are kept in `/data/adb` for the next install.
+
 ## 🔑 Credits & upstreams
 
 KRINTEGRITY is packaged by **krilikd**. It builds on and bundles the work of others, each under its own license — see [CREDITS.md](CREDITS.md) / [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [NOTICE](NOTICE):
