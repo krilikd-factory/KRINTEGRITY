@@ -6,6 +6,14 @@ KEYBOX_URL_FALLBACK="https://rawbin.dpejoh.workers.dev/key"
 ATTESTATION_URL="https://rawbin.dpejoh.com/clips/attestation"
 CATALOG_URL="https://rawbin.dpejoh.com/catalog"
 CATALOG_URL_FALLBACK="https://rawbin.dpejoh.workers.dev/catalog"
+# TAKR — the original Tricky Addon Keybox Repository (KOWX712). Its per-keybox
+# downloads are Cloudflare-Turnstile-gated, so the shell cannot fetch them; the
+# WebUI loads this site in an iframe (the challenge is solved at its own origin,
+# where the domain-locked site key is valid), receives a one-time download URL by
+# postMessage, fetches the raw XML cross-origin (the service sends ACAO: *) and
+# hands it to features/keybox_import.sh. dpejoh above stays the ungated mirror the
+# shell auto path uses — it lags TAKR by days, so TAKR is the fresh source.
+KEYBOX_REPO_URL="https://keybox.kowx712.cc"
 GOOGLE_REVOCATION_URL="https://android.googleapis.com/attestation/status?encrypted=0"
 FALLBACK_KEYBOXES="Yuri/8"
 

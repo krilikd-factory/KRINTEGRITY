@@ -57,6 +57,11 @@
       kb_store_hint: "Нажмите «обновить», чтобы загрузить каталог.",
       kb_store_empty: "Ничего не найдено", kb_store_offline: "Каталог недоступен (нет сети?)",
       kb_store_apply: "Применить", kb_store_current: "Активен",
+      takr_title: "Свежий keybox (TAKR)",
+      takr_sub: "Репозиторий KOWX712 (Tricky Addon Keybox Repository) — самые свежие hardware-кейбоксы. Проверку Cloudflare пройдёт встроенная страница; выбранный keybox скачается и установится автоматически.",
+      takr_open: "Открыть репозиторий TAKR", takr_loading: "Загрузка репозитория…",
+      takr_installing: "Устанавливаю keybox…", takr_done: "Keybox из TAKR установлен",
+      takr_err: "Не удалось получить keybox", takr_offline: "Нет сети",
       en_pif_device: "Устройство Pixel", en_pif_device_apply: "Применить устройство",
       en_pif_device_reload: "Обновить список", pif_device_auto: "Авто (случайный Pixel)",
       pif_device_hint: "Обновите список, затем выберите модель",
@@ -122,6 +127,11 @@
       kb_store_hint: "Press refresh to load the catalog.",
       kb_store_empty: "Nothing found", kb_store_offline: "Catalog unavailable (offline?)",
       kb_store_apply: "Apply", kb_store_current: "Active",
+      takr_title: "Fresh keybox (TAKR)",
+      takr_sub: "KOWX712's Tricky Addon Keybox Repository — the freshest hardware keyboxes. The embedded page clears the Cloudflare check; the keybox you pick is downloaded and installed automatically.",
+      takr_open: "Open TAKR repository", takr_loading: "Loading repository…",
+      takr_installing: "Installing keybox…", takr_done: "Keybox installed from TAKR",
+      takr_err: "Could not fetch the keybox", takr_offline: "No network",
       en_pif_device: "Pixel device", en_pif_device_apply: "Apply device",
       en_pif_device_reload: "Refresh list", pif_device_auto: "Auto (random Pixel)",
       pif_device_hint: "Refresh the list, then pick a model",
@@ -623,6 +633,72 @@
       });
   }
 
+  /* ------------------------------------------------ TAKR keybox repo */
+  // TAKR (keybox.kowx712.cc) gates downloads behind Cloudflare Turnstile, which is
+  // domain-locked to its own origin, so we embed the live site in an iframe (the
+  // same design Tricky Addon uses): the challenge is solved inside the frame, and
+  // a postMessage handshake hands back a one-time download URL we fetch (the
+  // service sends ACAO: *) and pipe to features/keybox_import.sh for validation.
+  var TAKR_URL = "https://keybox.kowx712.cc";
+  var takrPing = null;
+  function takrClose() {
+    var sh = $("takr-sheet"), fr = $("takr-frame");
+    if (takrPing) { clearInterval(takrPing); takrPing = null; }
+    if (fr) fr.src = "about:blank";
+    if (sh) { if (typeof sh.close === "function") { try { sh.close(); } catch (e) {} } sh.removeAttribute("open"); }
+  }
+  function takrOpen() {
+    var sh = $("takr-sheet"), fr = $("takr-frame"), st = $("takr-status");
+    if (!sh || !fr) return;
+    if (st) st.textContent = t("takr_loading");
+    fr.src = TAKR_URL + "/" + (LANG === "ru" ? "ru" : "en");
+    if (typeof sh.showModal === "function") { try { sh.showModal(); } catch (e) { sh.setAttribute("open", ""); } }
+    else sh.setAttribute("open", "");
+    if (takrPing) clearInterval(takrPing);
+    takrPing = setInterval(function () {
+      try { if (fr.contentWindow) fr.contentWindow.postMessage({ type: "handshake" }, TAKR_URL); } catch (e) {}
+    }, 500);
+  }
+  function takrInstall(url) {
+    var st = $("takr-status");
+    if (st) st.textContent = t("takr_installing");
+    return fetch(url).then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.text();
+    }).then(function (xml) {
+      if (!xml || xml.indexOf("<") < 0) throw new Error("empty");
+      var b64;
+      try { b64 = btoa(unescape(encodeURIComponent(xml))); } catch (e) { b64 = btoa(xml); }
+      var tmp = DATA + "/tmp/takr_import.xml";
+      var cmd = "mkdir -p " + DATA + "/tmp && chmod 700 " + DATA + "/tmp 2>/dev/null; " +
+        "printf '%s' '" + b64 + "' | base64 -d > " + tmp +
+        " && sh " + MOD + "/features/keybox_import.sh " + tmp + " 2>&1";
+      return run(cmd);
+    }).then(function (r) {
+      if (r && r.code === 0) {
+        toast(t("takr_done"));
+        return run("sh " + MOD + "/features/keybox_info.sh --fresh 2>/dev/null")
+          .then(function () { return refresh(); }).then(renderCatalog);
+      }
+      var tail = (r && r.stderr) ? String(r.stderr).replace(/\s+$/, "").split("\n").pop() : "";
+      toast(tail ? (t("takr_err") + ": " + tail) : t("takr_err"), "err");
+    }).catch(function (e) {
+      toast(t("takr_err") + ": " + (e && e.message ? e.message : String(e)), "err");
+    });
+  }
+  function onTakrMessage(ev) {
+    if (ev.origin !== TAKR_URL) return;
+    var msg = ev.data || {};
+    if (msg.type === "handshake_ack") {
+      if (takrPing) { clearInterval(takrPing); takrPing = null; }
+      var st = $("takr-status"); if (st) st.textContent = "";
+    } else if (msg.type === "download" && msg.url) {
+      takrClose();
+      takrInstall(msg.url);
+    }
+  }
+  window.addEventListener("message", onTakrMessage);
+
   /* --------------------------------------------------- PIF device picker */
   function loadDevicesCached() {
     return readJSON(JSON_DIR + "/pif_devices.json").then(function (d) { S.devices = d; renderDevices(); });
@@ -819,6 +895,14 @@
       var b = e.target.closest("[data-kb-src]"); if (!b) return;
       applyKeybox(b.getAttribute("data-kb-src"), b.getAttribute("data-kb-ver"), b);
     });
+
+    // keybox — TAKR repo (iframe, like Tricky Addon)
+    var kbTakr = $("btn-kb-takr");
+    if (kbTakr) kbTakr.addEventListener("click", takrOpen);
+    var takrSheet = $("takr-sheet");
+    var takrCloseBtn = $("takr-close");
+    if (takrCloseBtn) takrCloseBtn.addEventListener("click", takrClose);
+    if (takrSheet) takrSheet.addEventListener("click", function (e) { if (e.target === takrSheet) takrClose(); });
 
     // engine
     $$("#seg-engine button").forEach(function (b) {

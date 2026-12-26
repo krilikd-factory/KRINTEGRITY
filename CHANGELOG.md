@@ -1,5 +1,26 @@
 # KRINTEGRITY — Changelog
 
+## v2.1.0
+
+### Added
+- **Fresh keyboxes straight from TAKR (`keybox.kowx712.cc`).** The Keybox tab has
+  a new *Fresh keybox (TAKR)* card that opens KOWX712's Tricky Addon Keybox
+  Repository — the upstream source, days ahead of the `rawbin.dpejoh` mirror the
+  shell catalog uses (that mirror had already fallen to #70 with expired entries,
+  while TAKR serves current valid hardware RKP keyboxes). TAKR gates downloads
+  behind Cloudflare Turnstile, which is locked to its own domain, so the WebUI
+  embeds the live site in an iframe (the challenge is solved there) and receives a
+  one-time download URL by `postMessage`, mirroring how Tricky Addon itself does
+  it. The fetched keybox is validated by the new `features/keybox_import.sh`
+  (attestation-key + certificate-validity + Google-revocation checks, the same
+  gate as the catalog path) before it is installed into the active keystore.
+- `webroot/config.json` now ships a Content-Security-Policy that allows the TAKR
+  iframe and its download fetch while keeping everything else same-origin.
+
+### Notes
+- The ungated `rawbin.dpejoh` catalog remains the automatic shell fallback; TAKR
+  is the manual, always-fresh source.
+
 ## v2.0.1
 
 ### Fixed
