@@ -1,18 +1,34 @@
-# Banner, Social preview and link row
+# Cover, link row and Social preview
 
-## `/banner.png` and `docs/assets/readme-banner.svg`
+## The animated cover, the link row and `/banner.png`
 
-`docs/assets/readme-banner.svg` (1024x400, animated) is the source; `/banner.png` is one still
-frame of it and is what the README shows and what the root manager draws on the module card
-(`banner=` in module.prop, raw GitHub, `main`). It is not part of the module ZIP.
+`docs/assets/readme-cover.svg` (1672x941, animated) is the picture on top of the README, in the look of
+the AutoSystemBoost, KriZygisk and KRILIKD Kernel covers. The mark sits in
+a vault lock; BASIC, DEVICE and STRONG are sealed one after another and shoot its bolts home.
+`docs/assets/readme-stack-1.svg` to `readme-stack-5.svg` join it from below: the five projects in the
+order of the layers, KRINTEGRITY lit, each tile a link. `/banner.png` is the card cover the root manager loads through `banner=` in `module.prop`
+(raw GitHub, `main`): KernelSU Next draws it behind the whole card, so the name stands between the author
+line and the switch and the emblem under the switch, both clear of the card's text (`card-zones.txt` holds
+their boxes). None of them is part of the module ZIP.
 
-The emblem in the ring is `webroot/icon.svg` without its dark tile. It is copied, never redrawn:
+All of it is built by one script of the shared kit in
+[AutoSystemBoost](https://github.com/krilikd-factory/AutoSystemBoost/tree/main/docs/assets/brand):
 
-    sh docs/banner/render.sh                       # refresh the mark, render, reduce to 256 colours
-    python3 docs/banner/build_banner.py --check    # fails if the banner holds an older icon
+```sh
+cd <AutoSystemBoost>/docs/assets/brand
+cp <KRINTEGRITY>/webroot/icon.svg icon_krintegrity.svg          # only after the icon changed
+python3 build_module_covers.py krintegrity <KRINTEGRITY>
+```
 
-Needs Python with Pillow and Node with Playwright (Chromium). The lettering uses the fonts named
-in the SVG; look at the PNG after a render on another machine.
+`node <KriZygisk>/docs/banner/preview.js banner.png <dir> docs/banner/card-zones.txt` draws the card in every
+shape it takes and lists any overlap.
+
+The emblem is `webroot/icon.svg` without its dark tile, copied, never redrawn. The words on the pills
+repeat this README: when a feature changes, change it in `COVERS` of the script and build again.
+Needs Python with Pillow and fontTools, Node with Playwright (Chromium) and the fonts Inter Display,
+DejaVu Sans Mono and Noto Color Emoji.
+
+The stack diagram is shown only on the [organization page](https://github.com/krilikd-factory).
 
 ## `docs/assets/social-preview.png`
 
@@ -25,13 +41,3 @@ AutoSystemBoost; the words and the emblem of this one are in `social-preview.jso
 
 GitHub does not read this file from the repository. After every change upload it by hand:
 **Settings → General → Social preview → Edit → Upload an image**.
-
-## `docs/assets/readme-stack-1..5.svg`
-
-The row of linked cards under the README banner, one tile per project in the order of the layers:
-KRILIKD Kernel, KriSUFS, KriZygisk, KRINTEGRITY (lit), AutoSystemBoost. Built in AutoSystemBoost:
-
-    cd <AutoSystemBoost>/docs/assets/brand
-    python3 build_covers.py --row krintegrity <KRINTEGRITY>/docs/assets
-
-The stack diagram is shown only on the [organization page](https://github.com/krilikd-factory).
