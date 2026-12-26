@@ -187,6 +187,27 @@ if [ -f "$KEYBOX_FILE" ]; then
       fi
     fi
   fi
+
+  # Imported keybox (e.g. from TAKR): the chain above found no provenance because a
+  # manually imported serial is not in the catalog. Surface the label stamped at
+  # import time so the WebUI shows a real source instead of a blank "—". Trust it
+  # only when its stored serial still matches the installed keybox, so a keybox later
+  # installed by another path does not inherit a stale label.
+  if [ -z "$_source" ]; then
+    _imp_source=$(cat "$CONFIG_DIR/val/keybox_import_source.val" 2>/dev/null || echo "")
+    _imp_serial=$(cat "$CONFIG_DIR/val/keybox_import_serial.val" 2>/dev/null || echo "")
+    if [ -n "$_imp_source" ] && [ -n "${_serial:-}" ] && [ "$_imp_serial" = "$_serial" ]; then
+      _source="$_imp_source"
+      _imp_version=$(cat "$CONFIG_DIR/val/keybox_import_version.val" 2>/dev/null || echo "")
+      [ -n "$_imp_version" ] && _source_version="$_imp_version"
+      if [ -n "$_source_version" ]; then _text="$_source $_source_version"; else _text="$_source"; fi
+      log_d "KEYBOX_INFO" "Provenance from import stamp: $_source"
+    else
+      _source="Imported"
+      _text="Imported"
+      log_d "KEYBOX_INFO" "Installed keybox has no catalog/import provenance"
+    fi
+  fi
 fi
 
 # --- STRONG readiness + expiry (canonical, server-computed) ---

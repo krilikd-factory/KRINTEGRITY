@@ -62,6 +62,7 @@
       takr_open: "Открыть репозиторий TAKR", takr_loading: "Загрузка репозитория…",
       takr_installing: "Устанавливаю keybox…", takr_done: "Keybox из TAKR установлен",
       takr_err: "Не удалось получить keybox", takr_offline: "Нет сети",
+      takr_hint: "Ссылка одноразовая — переоткрой репозиторий и выбери keybox заново.",
       en_pif_device: "Устройство Pixel", en_pif_device_apply: "Применить устройство",
       en_pif_device_reload: "Обновить список", pif_device_auto: "Авто (случайный Pixel)",
       pif_device_hint: "Обновите список, затем выберите модель",
@@ -132,6 +133,7 @@
       takr_open: "Open TAKR repository", takr_loading: "Loading repository…",
       takr_installing: "Installing keybox…", takr_done: "Keybox installed from TAKR",
       takr_err: "Could not fetch the keybox", takr_offline: "No network",
+      takr_hint: "The link is single-use — reopen the repository and pick a keybox again.",
       en_pif_device: "Pixel device", en_pif_device_apply: "Apply device",
       en_pif_device_reload: "Refresh list", pif_device_auto: "Auto (random Pixel)",
       pif_device_hint: "Refresh the list, then pick a model",
@@ -659,20 +661,37 @@
       try { if (fr.contentWindow) fr.contentWindow.postMessage({ type: "handshake" }, TAKR_URL); } catch (e) {}
     }, 500);
   }
-  function takrInstall(url) {
+  function takrDelay(ms) {
+    return new Promise(function (res) { setTimeout(res, ms); });
+  }
+  // Fetch the one-time link with a few retries: a Cloudflare origin 520 (and other
+  // 5xx/429, or a transient network drop) is usually momentary and clears on a
+  // second try. A genuinely consumed link keeps failing and is surfaced below.
+  function takrFetch(url, tries) {
+    return fetch(url).then(function (r) {
+      if (r.ok) return r.text();
+      if (tries > 1 && (r.status >= 500 || r.status === 429)) {
+        return takrDelay((4 - tries) * 1200).then(function () { return takrFetch(url, tries - 1); });
+      }
+      throw new Error("HTTP " + r.status);
+    }, function (netErr) {
+      if (tries > 1) return takrDelay((4 - tries) * 1200).then(function () { return takrFetch(url, tries - 1); });
+      throw netErr;
+    });
+  }
+  function takrInstall(url, version) {
     var st = $("takr-status");
     if (st) st.textContent = t("takr_installing");
-    return fetch(url).then(function (r) {
-      if (!r.ok) throw new Error("HTTP " + r.status);
-      return r.text();
-    }).then(function (xml) {
+    // Sanitise the version label from the frame before it reaches the shell command.
+    var ver = version ? String(version).replace(/[^A-Za-z0-9 ._-]/g, "").slice(0, 32) : "";
+    return takrFetch(url, 3).then(function (xml) {
       if (!xml || xml.indexOf("<") < 0) throw new Error("empty");
       var b64;
       try { b64 = btoa(unescape(encodeURIComponent(xml))); } catch (e) { b64 = btoa(xml); }
       var tmp = DATA + "/tmp/takr_import.xml";
       var cmd = "mkdir -p " + DATA + "/tmp && chmod 700 " + DATA + "/tmp 2>/dev/null; " +
         "printf '%s' '" + b64 + "' | base64 -d > " + tmp +
-        " && sh " + MOD + "/features/keybox_import.sh " + tmp + " 2>&1";
+        " && sh " + MOD + "/features/keybox_import.sh " + tmp + " 'TAKR' '" + ver + "' 2>&1";
       return run(cmd);
     }).then(function (r) {
       if (r && r.code === 0) {
@@ -683,7 +702,8 @@
       var tail = (r && r.stderr) ? String(r.stderr).replace(/\s+$/, "").split("\n").pop() : "";
       toast(tail ? (t("takr_err") + ": " + tail) : t("takr_err"), "err");
     }).catch(function (e) {
-      toast(t("takr_err") + ": " + (e && e.message ? e.message : String(e)), "err");
+      var m = (e && e.message) ? e.message : String(e);
+      toast(t("takr_err") + ": " + m + " — " + t("takr_hint"), "err");
     });
   }
   function onTakrMessage(ev) {
@@ -694,7 +714,14 @@
       var st = $("takr-status"); if (st) st.textContent = "";
     } else if (msg.type === "download" && msg.url) {
       takrClose();
-      takrInstall(msg.url);
+      takrInstall(msg.url, msg.version || msg.name || msg.label || "");
+    } else if (msg.type === "error" || msg.error) {
+      // The frame reported a problem (e.g. its own 520) instead of a download — show
+      // it rather than letting the sheet sit there silently.
+      var em = msg.error || msg.message || ("HTTP " + (msg.status || "?"));
+      var est = $("takr-status");
+      if (est) est.textContent = t("takr_err") + ": " + em;
+      toast(t("takr_err") + ": " + em + " — " + t("takr_hint"), "err");
     }
   }
   window.addEventListener("message", onTakrMessage);

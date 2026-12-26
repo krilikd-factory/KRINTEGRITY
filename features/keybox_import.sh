@@ -9,7 +9,7 @@
 # postMessage, fetches the raw <AndroidAttestation> XML cross-origin and writes
 # it to a temp file. This script validates that file the same way the catalog
 # download path does and installs it into the active keystore.
-#   keybox_import.sh <path-to-raw-keybox.xml>
+#   keybox_import.sh <path-to-raw-keybox.xml> [source-label] [version]
 set -e
 MODDIR=${0%/*}
 . "$MODDIR/../lib/common.sh"
@@ -62,5 +62,13 @@ printf '%s' "" > "$CONFIG_DIR/val/keybox_private.val" 2>/dev/null || true
 printf '%s' "" > "$CONFIG_DIR/val/keybox_select_source.val" 2>/dev/null || true
 printf '%s' "" > "$CONFIG_DIR/val/keybox_select_version.val" 2>/dev/null || true
 
-log_i "KEYBOX" "Keybox imported from TAKR and installed"
+# Stamp the provenance — a source label (default "Imported"; the WebUI's TAKR flow
+# passes "TAKR"), an optional version, and the serial it belongs to — so keybox_info
+# shows a real source instead of a blank "—". The serial lets keybox_info drop this
+# label automatically once a different keybox is installed by another path.
+printf '%s' "${2:-Imported}" > "$CONFIG_DIR/val/keybox_import_source.val" 2>/dev/null || true
+printf '%s' "${3:-}" > "$CONFIG_DIR/val/keybox_import_version.val" 2>/dev/null || true
+printf '%s' "${_serial:-}" > "$CONFIG_DIR/val/keybox_import_serial.val" 2>/dev/null || true
+
+log_i "KEYBOX" "Keybox imported and installed (source ${2:-Imported})"
 echo "ok"

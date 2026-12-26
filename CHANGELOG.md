@@ -1,5 +1,32 @@
 # KRINTEGRITY — Changelog
 
+## v2.2.1
+
+### Fixed — Keybox Source/Version showed "—" after a manual/TAKR import
+- A keybox imported from TAKR (or any manual XML import) left the WebUI's
+  **Source** and **Version** tiles blank ("—"): the importer cleared the catalog
+  selection vals and TAKR serials are not in the dpejoh catalog, so
+  `keybox_info.sh` had no provenance to report. `keybox_import.sh` now stamps the
+  source label ("TAKR" from the WebUI flow, "Imported" otherwise), an optional
+  version and the keybox serial; `keybox_info.sh` surfaces that label when the
+  serial is not found in the catalog, and drops it automatically once a different
+  keybox is installed by another path (serial-matched, so no stale label lingers).
+
+### Fixed — TAKR download could stall or fail with "status code 520"
+- `takrInstall` fetched the one-time TAKR link once with no retry, so a transient
+  Cloudflare origin 520 (or a 5xx/429/network blip) failed outright and the sheet
+  could sit there silently. The fetch now retries with backoff (three attempts on
+  5xx/429/network), the error toast carries the status plus a hint that the link is
+  single-use (reopen the repository and pick again), and `onTakrMessage` now relays
+  an error message posted by the frame instead of ignoring it.
+
+### Added — diagnostics/integrity_tuner.sh
+- On-device, root auto-tuner that rotates the Pixel fingerprint, security-patch
+  date and keybox, and verifies each combination against the **Play Integrity API
+  Checker** app's real verdict — it taps Check and reads the result icons — logging
+  every combination to CSV and ranking the ones that pass. Pixel 6a is excluded.
+  See `diagnostics/README.md`.
+
 ## v2.2.0
 
 ### Fixed — WebUI showed no live data (empty verdict, "не установлен", "?" rows, footer stuck at v1.0.0)
