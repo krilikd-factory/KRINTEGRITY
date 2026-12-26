@@ -55,11 +55,11 @@ Everything is controlled from the **masonic WebUI**: the attestation verdict, ke
 
 | Area | What you get |
 |:---|:---|
-| 🏅 **Play Integrity** | BASIC · DEVICE · STRONG from one module, with a live verdict in the WebUI. |
+| 🏅 **Play Integrity** | BASIC · DEVICE · STRONG from one module; the WebUI estimates from the keybox, the engine and the profile which level is within reach. |
 | 🔐 **Two keystore engines** | Software TEE (TEESimulator, default — STRONG even on a broken hardware TEE) or hardware‑path TrickyStoreOSS; switch and reboot, exactly one active. |
 | 🗝️ **Keybox management** | Status, validity, Google‑revocation and RKP‑expiry checks, auto‑replace of an unhealthy keybox, and a **keybox catalog browser** to pick a specific STRONG/DEVICE keybox. |
-| 📱 **PIF device profile** | Pick a Pixel device profile, or let auto refresh a fresh valid Pixel fingerprint daily. |
-| 🎬 **Widevine L1** | Optional DRM L1 restore for HD streaming. |
+| 📱 **PIF device profile** | Pick a Pixel device profile, or switch on the daily refresh of a valid Pixel fingerprint (off by default). |
+| 🎬 **Widevine L1** | Optional DRM L1 restore for HD streaming (Qualcomm devices with the vendor `KmInstallKeybox` tool). |
 | 🧩 **One module, four backends** | PIF, TEESimulator, TrickyStore and Tricky Addon are bundled and driven centrally — no four‑module wiring, no conflicting writers. |
 | 🧷 **Conflict resolution** | Detects and neutralises competing attestation/keystore modules on install (see `config/conflicts.txt`); migrates an existing Specter without wiping your settings. |
 | 🎨 **Masonic WebUI** | Overview · Keybox · Engine · Device tabs; dark AMOLED, light and Liquid Glass; RU / EN. |

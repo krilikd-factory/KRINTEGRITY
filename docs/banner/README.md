@@ -8,8 +8,9 @@ a vault lock; BASIC, DEVICE and STRONG are sealed one after another and shoot it
 `docs/assets/readme-stack-1.svg` to `readme-stack-5.svg` join it from below: the five projects in the
 order of the layers, KRINTEGRITY lit, each tile a link. `/banner.png` is the card cover the root manager loads through `banner=` in `module.prop`
 (raw GitHub, `main`): KernelSU Next draws it behind the whole card, so the name stands between the author
-line and the switch and the emblem under the switch, both clear of the card's text (`card-zones.txt` holds
-their boxes). None of them is part of the module ZIP.
+line and the switch and the emblem under the switch (`card-zones.txt` holds their boxes). On the owner's
+card (405 dp wide, developer lines on) both are clear of the text; without the developer lines, or on a
+narrower card with a larger font, they can touch the description or the switch. None of them is part of the module ZIP.
 
 All of it is built by one script of the shared kit in
 [AutoSystemBoost](https://github.com/krilikd-factory/AutoSystemBoost/tree/main/docs/assets/brand):
@@ -20,8 +21,9 @@ cp <KRINTEGRITY>/webroot/icon.svg icon_krintegrity.svg          # only after the
 python3 build_module_covers.py krintegrity <KRINTEGRITY>
 ```
 
-`node <KriZygisk>/docs/banner/preview.js banner.png <dir> docs/banner/card-zones.txt` draws the card in every
-shape it takes and lists any overlap.
+`node <KriZygisk>/docs/banner/preview.js banner.png <dir> docs/banner/card-zones.txt
+docs/banner/card-text.json` (one line) draws the card in every shape it takes and lists any overlap;
+`card-text.json` holds the words the manager shows on it.
 
 The emblem is `webroot/icon.svg` without its dark tile, copied, never redrawn. The words on the pills
 repeat this README: when a feature changes, change it in `COVERS` of the script and build again.
