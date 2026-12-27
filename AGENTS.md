@@ -9,24 +9,31 @@ KRINTEGRITY — слой **аттестации** стека KRILIKD: Play Integ
 правок — та, что указана в задании; PR не создавать, пока владелец не попросит.
 
 ## Карта репозитория
-- `customize.sh` — установщик монолита: вендорит движки внутрь модуля, удаляет старые
-  модули-сиблинги (`tricky_store`/`teesim`/`TA_utl` и standalone PIF), раскладывает
-  PIF-стеш в `modules/playintegrityfork` БЕЗ `module.prop` (чтобы менеджер его не показывал),
-  гасит конфликты (`config/conflicts.txt`), сохраняет PIF-конфиг между переустановками.
-- `lib/` — контракты: `keystore.sh` (движок teesim | trickystore | auto), `keybox.sh`
-  (каталог/валидность/RKP), `pif_preferred.sh`, `constants.sh`, `common.sh`.
-- `features/` — действия WebUI (keybox, pif, keybox_catalog, engine switch…).
+- `customize.sh` — установщик монолита: вендорит движок OMK внутрь модуля, удаляет старые
+  модули-сиблинги (`tricky_store`/`teesim`/`TA_utl`/`oh_my_keymint` и standalone PIF),
+  раскладывает PIF-стеш в `modules/playintegrityfork` БЕЗ `module.prop` (чтобы менеджер его
+  не показывал), гасит конфликты (`config/conflicts.txt`), сохраняет PIF-конфиг.
+- `lib/` — контракты: `keystore.sh` (единственный движок — `omk`; формат `toml`),
+  `keystore_toml.sh` ([trust]/scoop), `keybox.sh` (каталог/валидность/RKP),
+  `props.sh` (boot-state), `pif_preferred.sh`, `constants.sh`, `common.sh`.
+- `features/` — действия WebUI и пайплайна (keybox, pif, security_patch, gms,
+  gms_firstclear, omk_early, play_report…).
 - `krintegrity_backends/` — вендоренные движки, запускаются ИЗ самого модуля
-  (не отдельные модули): `pif/` (его `zygisk/<abi>.so` хостится в корневом `zygisk/`;
-  SELinux-правила движков слиты в корневой `sepolicy.rule`), `teesim/`, `trickystore/`.
+  (не отдельные модули): `omk/` (CustomMyKeymint — keystore2-демоны `daemon`+`daemon-injector`,
+  данные в `/data/misc/keystore/omk`; SELinux-правила слиты в корневой `sepolicy.rule`),
+  `pif/` (его `zygisk/<abi>.so` хостится в корневом `zygisk/` — PIF держит zygisk-слот,
+  OMK для STRONG zygisk не нужен).
 - `webroot/` — масонский WebUI (`index.html`, `app.js`, `kernelsu.js`, `common/cfg.sh`,
   `json/`). Тексты — RU и EN.
 - `LICENSES/`, `NOTICE`, `THIRD_PARTY_NOTICES.md`, `CREDITS.md` — атрибуция бэкендов.
 
 ## Проверки перед пушем
 - Шелл: `for f in $(git ls-files '*.sh'); do sh -n "$f" || echo "FAIL $f"; done`.
-- Установка и удаление бэкендов: `sh tests/install_backends.sh`.
-- Список приложений TEESimulator: `sh tests/teesim_targets.sh`.
+- On-device скрипты (`service.sh`, `post-fs-data.sh`, `features/*.sh`, `lib/*.sh`) —
+  дополнительно `mksh -n`, т.к. менеджеры рута исполняют их через mksh.
+- OMK-движок на месте: `test -x krintegrity_backends/omk/daemon && test -x
+  krintegrity_backends/omk/daemon-injector && test -f
+  krintegrity_backends/omk/libs/arm64-v8a/keymint`.
 - WebUI: `node --check webroot/app.js && node --check webroot/kernelsu.js`.
 - JSON: `for j in $(git ls-files 'webroot/json/*.json' '*.json'); do node -e "JSON.parse(require('fs').readFileSync('$j','utf8'))" || echo "FAIL $j"; done`.
 - При смене версии: `module.prop` (`version`+`versionCode`) и `CHANGELOG.md` идут вместе.
@@ -38,7 +45,7 @@ KRINTEGRITY — слой **аттестации** стека KRILIKD: Play Integ
 - **Один владелец на поверхность.** KRINTEGRITY — единственный писатель свойств аттестации,
   когда установлен; KriSUSFS отдаёт их через `stack_props_owned()`. Не дублировать проходы
   (PIF не должен повторно ставить boot-state ключи, которые ставит `lib/props.sh`).
-- **Ровно один keystore-движок активен.** teesim и trickystore взаимоисключающи.
+- **Ровно один keystore-движок активен.** Это OMK (CustomMyKeymint); других нет.
 - При правке функции обновляй её спутников: README (EN/RU), тексты WebUI (RU/EN), CHANGELOG.
 - Никогда не добавляй в репозиторий серийники, IMEI, данные аккаунтов, идентификаторы сети
   или логи устройства.

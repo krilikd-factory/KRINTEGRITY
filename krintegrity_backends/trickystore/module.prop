@@ -1,7 +1,0 @@
-id=tricky_store
-name=Tricky Store OSS
-version=v3.1.0 (201-7b16712-release)
-versionCode=201
-author=beakthoven
-description=A trick of keystore but open source.
-updateJson=https://raw.githubusercontent.com/beakthoven/TrickyStoreOSS/main/update.json

@@ -1,9 +1,0 @@
-allow keystore system_file unix_dgram_socket *
-allow system_file keystore unix_dgram_socket *
-allow keystore system_file file *
-allow crash_dump keystore process *
-# Keystore injection: the keystore domain dlopen()s the TrickyStoreOSS hook from
-# /data/adb (adb_data_file) and from the /data/local/tmp staging fallback
-# (shell_data_file). (The TEESimulator engine is now a separate module and ships
-# its own, stricter policy in krintegrity_backends/teesim/sepolicy.rule.)
-allow keystore { adb_data_file shell_data_file } file *
