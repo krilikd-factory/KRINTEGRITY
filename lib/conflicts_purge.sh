@@ -33,7 +33,12 @@ purge_conflicting_modules() {
   # 1) exact ids
   for _cid in $_kri_conflict_ids; do _kri_purge_mod "$_cid"; done
 
-  # 2) heuristic sweep by id/name (the stash carries no module.prop, so it is skipped)
+  # 2) heuristic sweep by id/name (the stash carries no module.prop, so it is skipped).
+  #    The id and the display name are matched SEPARATELY, never concatenated: gluing
+  #    them let a benign pair cross-match (id "tricky_launcher" + name "Super Store"
+  #    → "tricky_launcher super store" hit "*tricky*store*" and deleted an unrelated
+  #    module). Now a module is purged only when its id OR its name matches on its
+  #    own — renamed variants are still caught by whichever field carries the token.
   if [ -d "$MODULES_DIR" ]; then
     for _mp in "$MODULES_DIR"/*/module.prop; do
       [ -f "$_mp" ] || continue
@@ -41,11 +46,18 @@ purge_conflicting_modules() {
       [ -n "$_mid" ] || continue
       case "$_kri_keep" in *" $_mid "*) continue ;; esac
       _mname=$(sed -n 's/^name=//p' "$_mp" 2>/dev/null | head -n1)
-      _probe=$(printf '%s %s' "$_mid" "$_mname" | tr 'A-Z' 'a-z')
-      case "$_probe" in
-        *tricky*store*|*trickystore*|*keymint*|*teesim*|*tee?simulator*|*tsupport*|*yurikey*|*integritybox*|*playintegrityfix*|*safetynet*fix*|*sensitive?props*|*tricky?addon*)
-          _kri_purge_mod "$_mid" ;;
+      _idl=$(printf '%s' "$_mid"   | tr 'A-Z' 'a-z')
+      _nml=$(printf '%s' "$_mname" | tr 'A-Z' 'a-z')
+      _hit=0
+      case "$_idl" in
+        *tricky*store*|*trickystore*|*keymint*|*teesim*|*tee?simulator*|*tsupport*|*yurikey*|*integritybox*|*playintegrityfix*|*safetynet*fix*|*sensitive?props*|*tricky?addon*) _hit=1 ;;
       esac
+      if [ "$_hit" = 0 ]; then
+        case "$_nml" in
+          *tricky*store*|*trickystore*|*keymint*|*teesim*|*tee?simulator*|*tsupport*|*yurikey*|*integritybox*|*playintegrityfix*|*safetynet*fix*|*sensitive?props*|*tricky?addon*) _hit=1 ;;
+        esac
+      fi
+      [ "$_hit" = 1 ] && _kri_purge_mod "$_mid"
     done
   fi
 

@@ -40,6 +40,7 @@ mk oh_my_keymint "Oh My Keymint"                    # exact id
 mk somekeystore "My CustomMyKeymint rebuild"       # heuristic by display name
 mk krizygisk "KriZygisk"                            # owner's own stack — keep
 mk random_app "Just a normal module"               # unrelated — keep
+mk tricky_launcher "Super Store"                    # cross-field decoy — MUST keep
 mkdir -p "${MODULES_DIR}_update/tricky_store"       # staged OTA of a conflict
 
 purge_conflicting_modules
@@ -49,7 +50,7 @@ for gone in tricky_store oh_my_keymint somekeystore; do
 done
 [ ! -d "${MODULES_DIR}_update/tricky_store" ] && pass "removed staged _update/tricky_store" || die "left staged _update/tricky_store"
 [ ! -d "$TEESIM_DIR" ] && pass "cleaned foreign teesim trace" || die "left teesim trace"
-for keep in krintegrity playintegrityfork krizygisk random_app; do
+for keep in krintegrity playintegrityfork krizygisk random_app tricky_launcher; do
   [ -d "$MODULES_DIR/$keep" ] && pass "kept $keep" || die "wrongly removed $keep"
 done
 [ -f "$work/data/tricky_store/keybox.xml" ] && pass "protected reused tricky_store data" || die "wiped reused tricky_store data"
