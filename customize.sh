@@ -19,8 +19,7 @@ print_banner() {
 print_credits() {
   ui_print "  ── built on open source ──"
   ui_print "   · Specter            — dpejoh"
-  ui_print "   · TrickyStoreOSS     — beakthoven"
-  ui_print "   · TEESimulator       — JingMatrix & upstream"
+  ui_print "   · CustomMyKeymint    — James Clef & ITxiao6666"
   ui_print "   · PlayIntegrityFork  — osm0sis & chiteroman"
   ui_print "   full licenses: CREDITS.md / LICENSES/"
   ui_print ""
@@ -95,20 +94,21 @@ install_inotifyd "$MODPATH"
 [ -f "$MODPATH/deps/classes.dex" ] && set_perm "$MODPATH/deps/classes.dex" 0 0 0644
 
 # ======================================================================
-# Monolith layout — the whole stack runs from INSIDE this one module.
+# Monolith layout (v3.0.0) — the whole stack runs from INSIDE this one module.
 # Nothing is installed as a separate module in the manager anymore:
-#   · PlayIntegrityFork -> our own zygisk/<abi>.so (shipped at the module
-#       root) + a config stash at modules/playintegrityfork that carries NO
-#       module.prop, so the manager never lists it. The prebuilt PIF library
-#       hardcodes that path for pif.json/custom.pif.*/classes.dex.
-#   · TrickyStoreOSS / TEESimulator -> vendored under krintegrity_backends/,
-#       started by service.sh; exactly one engine runs (keystore_manager,
-#       auto -> trickystore). Their SELinux rules are merged into this module's
-#       sepolicy.rule.
-#   · Tricky Addon -> dropped (KRINTEGRITY has its own WebUI).
+#   · OhMyKeymint (OMK) -> the single keystore engine, vendored under
+#       krintegrity_backends/omk, started by service.sh (daemon + daemon-injector,
+#       keystore2 ptrace injection). Its data lives in $OMK_DIR; config.toml is
+#       generated on-device. SELinux rules merged into this module's sepolicy.rule.
+#   · PlayIntegrityFork -> our own zygisk/<abi>.so (shipped at the module root) +
+#       a config stash at modules/playintegrityfork that carries NO module.prop,
+#       so the manager never lists it. The prebuilt PIF library hardcodes that
+#       path for pif.json/custom.pif.*/classes.dex. PIF keeps the zygisk slot
+#       (fingerprint); OMK needs no zygisk for STRONG.
+#   · TrickyStore / TEESimulator / Tricky Addon -> dropped.
 # Attestation props are owned by lib/props.sh, so PIF's prop/boot scripts are
-# not shipped. keybox / target / security_patch live in $TRICKY_DIR and the
-# teesim data dir, independent of any module dir, and survive a rollback.
+# not shipped. keybox / injector / config live in $OMK_DIR, independent of the
+# module dir, and survive a rollback.
 # ======================================================================
 MODULES_DIR=/data/adb/modules
 BK="$MODPATH/krintegrity_backends"
@@ -117,7 +117,7 @@ TRICKY_DIR=/data/adb/tricky_store
 # --- Remove backend modules left by older KRINTEGRITY / standalone installs ---
 # These are exactly the extra modules ("каша") the all-in-one gets rid of. Their
 # DATA dirs ($TRICKY_DIR, $TEESIM_DIR, the PIF config) are left intact below.
-for _old in tricky_store teesim TA_utl; do
+for _old in tricky_store teesim TA_utl oh_my_keymint; do
   for _od in "$MODULES_DIR/$_old" "${MODULES_DIR}_update/$_old"; do
     if [ -d "$_od" ]; then
       rm -rf "$_od" 2>/dev/null && ui_print "- Removed old sibling module: $_old"
@@ -126,53 +126,39 @@ for _old in tricky_store teesim TA_utl; do
 done
 unset _old _od
 
-# ---- TrickyStoreOSS engine (vendored; runs from inside this module) ----------
-TS_SRC="$BK/trickystore"
-if [ -d "$TS_SRC" ]; then
-  if [ -f "$TS_SRC/lib/$ABI_DIR/libinject.so" ]; then
-    mv -f "$TS_SRC/lib/$ABI_DIR/libinject.so" "$TS_SRC/inject"
-    chmod 0755 "$TS_SRC/inject"
-  fi
-  [ -f "$TS_SRC/daemon" ] && chmod 0755 "$TS_SRC/daemon"
-  mkdir -p "$TRICKY_DIR"
-  [ -f "$TRICKY_DIR/keybox.xml" ] || cp "$TS_SRC/keybox.xml" "$TRICKY_DIR/keybox.xml" 2>/dev/null || true
-  [ -f "$TRICKY_DIR/target.txt" ] || cp "$TS_SRC/target.txt" "$TRICKY_DIR/target.txt" 2>/dev/null || true
-  # Generate-mode (teeBroken): on an unlocked bootloader / Android 13+ RKP device
-  # the engine must GENERATE the chain from the keybox, not leaf-patch the real
-  # RKP chain — otherwise the true (unlocked) RootOfTrust leaks and DEVICE/STRONG
-  # fail. Seed it here; service.sh (ksm_write_tee_status) keeps it in step with
-  # the tee_broken config on every boot.
-  [ -f "$TRICKY_DIR/tee_status" ] || printf 'teeBroken=true' > "$TRICKY_DIR/tee_status" 2>/dev/null || true
-  ui_print "- TrickyStoreOSS engine vendored; data in $TRICKY_DIR (generate-mode on)"
-fi
-
-# ---- TEESimulator engine (vendored; alternative engine, selectable from WebUI) ---
-# In-process reference-KeyMint-TA (jingmatrix/teesimulator), patched so
-# getHardwareInfo reports a KeyMint version to keystore2 and CREATION_DATETIME
-# is stamped at the keystore level like a real device. Its own keystore2
-# interceptor (data in $TEESIM_DIR); mutually exclusive with trickystore.
-TEESIM_SRC="$BK/teesim"
-if [ -d "$TEESIM_SRC" ]; then
-  # Keep only this device's ABI; the daemon looks in its own <abi>/.
+# ---- OhMyKeymint (OMK) engine — the SINGLE vendored keystore engine ----------
+# CustomMyKeymint's Rust KeyMint v300 replacement: it GENERATES the whole
+# attestation chain from the keybox and injects a forged RootOfTrust
+# (device_boot_locked=true, verified_boot_state=Verified) for both TEE and
+# StrongBox — the only path that yields MEETS_DEVICE / STRONG on an unlocked /
+# Android 13+ RKP device. STRONG comes from the keystore2 ptrace injection done by
+# the two daemons (daemon + daemon-injector), NOT from a zygisk companion, so the
+# single module zygisk/ slot stays with PlayIntegrityFork (fingerprint). The OMK
+# config.toml is generated on-device by the keymint daemon; the keybox + injector
+# are seeded into $OMK_DIR (keystore uid 1017) by post-fs-data.sh.
+OMK_SRC="$BK/omk"
+if [ -d "$OMK_SRC" ]; then
+  # Keep only this device's ABI binaries.
   for _abi in arm64-v8a x86_64; do
-    [ "$_abi" = "$ABI_DIR" ] || rm -rf "$TEESIM_SRC/$_abi"
+    [ "$_abi" = "$ABI_DIR" ] || rm -rf "$OMK_SRC/libs/$_abi"
   done
-  if [ ! -d "$TEESIM_SRC/$ABI_DIR" ]; then
-    ui_print "  ! TEESimulator has no $ABI_DIR build (64-bit only) — trickystore will be the engine"
-    rm -rf "$TEESIM_SRC"
-  else
-    [ -f "$TEESIM_SRC/$ABI_DIR/inject" ]     && chmod 0755 "$TEESIM_SRC/$ABI_DIR/inject"
-    [ -f "$TEESIM_SRC/$ABI_DIR/teesim-uds" ] && chmod 0755 "$TEESIM_SRC/$ABI_DIR/teesim-uds"
-    for _s in stage.sh supervise.sh service.sh daemon late-load.sh hotinstall.sh uninstall.sh; do
-      [ -f "$TEESIM_SRC/$_s" ] && chmod 0755 "$TEESIM_SRC/$_s"
-    done
-    # Seed the teesim data dir without clobbering an existing config/keybox.
-    mkdir -p "$TEESIM_DIR"
-    [ -f "$TEESIM_CONFIG" ] || cp "$TEESIM_SRC/config.default.json" "$TEESIM_CONFIG" 2>/dev/null || true
-    [ -f "$TEESIM_KEYBOX" ] || cp "$TRICKY_DIR/keybox.xml" "$TEESIM_KEYBOX" 2>/dev/null || true
-    ui_print "- TEESimulator engine vendored ($ABI_DIR); data in $TEESIM_DIR"
+  if [ ! -f "$OMK_SRC/libs/$ABI_DIR/keymint" ] || [ ! -f "$OMK_SRC/libs/$ABI_DIR/inject" ]; then
+    abort "! OMK has no $ABI_DIR engine build (arm64-v8a 64-bit only)"
   fi
-  unset _abi _s
+  chmod 0755 "$OMK_SRC/daemon" "$OMK_SRC/daemon-injector" \
+    "$OMK_SRC/libs/$ABI_DIR/keymint" "$OMK_SRC/libs/$ABI_DIR/inject" 2>/dev/null || true
+  # State dir for the daemons' restart protocol + hot-update symlink.
+  mkdir -p "$OMK_RESTART_DIR"
+  [ -e "$OMK_RESTART_DIR/omkdata" ] || ln -s "$OMK_DIR" "$OMK_RESTART_DIR/omkdata" 2>/dev/null || true
+  rm -f "$OMK_RESTART_DIR/restart.keymint" "$OMK_RESTART_DIR/restart.injector" \
+        "$OMK_RESTART_DIR/restart.all" 2>/dev/null || true
+  # Keystore data dir; the bundled keybox/injector are seeded (and chowned to
+  # keystore uid 1017) by post-fs-data.sh on every boot without clobbering a
+  # keybox the user later imports.
+  mkdir -p "$OMK_DIR" "$OMK_DIR/data" "$OMK_DIR/logs" 2>/dev/null || true
+  ui_print "- OhMyKeymint engine vendored ($ABI_DIR); data in $OMK_DIR"
+else
+  abort "! OMK engine payload missing from package"
 fi
 
 # ---- PlayIntegrityFork (zygisk .so hosted by THIS module) --------------------
@@ -258,16 +244,13 @@ ui_print "  Control: open KRINTEGRITY WebUI (KSU/APatch) after reboot."
 ui_print ""
 set_perm_recursive "$MODPATH" 0 0 0755 0644
 
-# The blanket 0644 above would strip the exec bit from the vendored engine
+# The blanket 0644 above would strip the exec bit from the vendored OMK engine
 # binaries and launchers under the module tree — restore it for exactly those.
-[ -f "$MODPATH/krintegrity_backends/trickystore/inject" ] && chmod 0755 "$MODPATH/krintegrity_backends/trickystore/inject"
-[ -f "$MODPATH/krintegrity_backends/trickystore/daemon" ] && chmod 0755 "$MODPATH/krintegrity_backends/trickystore/daemon"
-for _tb in "$MODPATH/krintegrity_backends/teesim/$ABI_DIR/inject" \
-           "$MODPATH/krintegrity_backends/teesim/$ABI_DIR/teesim-uds"; do
-  [ -f "$_tb" ] && chmod 0755 "$_tb"
+for _ob in "$MODPATH/krintegrity_backends/omk/daemon" \
+           "$MODPATH/krintegrity_backends/omk/daemon-injector" \
+           "$MODPATH/krintegrity_backends/omk/libs/$ABI_DIR/keymint" \
+           "$MODPATH/krintegrity_backends/omk/libs/$ABI_DIR/inject"; do
+  [ -f "$_ob" ] && chmod 0755 "$_ob"
 done
-for _ts in stage.sh supervise.sh service.sh daemon late-load.sh hotinstall.sh uninstall.sh; do
-  [ -f "$MODPATH/krintegrity_backends/teesim/$_ts" ] && chmod 0755 "$MODPATH/krintegrity_backends/teesim/$_ts"
-done
-unset _tb _ts
+unset _ob
 return 0

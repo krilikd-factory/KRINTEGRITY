@@ -12,3 +12,8 @@ export ROOT_SOL
 log_d "POSTFS" "detected $ROOT_TYPE ($ROOT_SOL), resolving conflicts"
 resolve_conflicts
 log_d "POSTFS" "conflicts resolved"
+
+# OMK keystore engine: seed its data dir and replay the synced security-patch /
+# vbmeta.digest props BEFORE the Android framework starts caching them, so the
+# attestation and the system properties a verifier reads stay in agreement.
+[ -f "$MODDIR/features/omk_early.sh" ] && sh "$MODDIR/features/omk_early.sh" 2>/dev/null || true

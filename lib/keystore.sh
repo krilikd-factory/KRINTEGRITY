@@ -1,5 +1,6 @@
 # shellcheck shell=sh
-# Enabled backends only: teesim → Tricky Store / Tricky Store OSS → OMK.
+# v3.0.0: OMK (CustomMyKeymint) is the SINGLE keystore engine, vendored inside
+# KRINTEGRITY and started from $OMK_HOME. TrickyStore and teesim were removed.
 #
 # Keystore manager contract (set by detect_keystore_manager):
 #   KSM              backend id: teesim | trickystore | omk | none
@@ -16,20 +17,12 @@
 # this file (plus the per-format helpers) knows backend-specific paths.
 
 _ksm_auto_pick() {
-  # Monolith: teesim and trickystore are vendored INSIDE KRINTEGRITY (see
-  # $TEESIM_HOME / $TS_HOME), not separate modules, so selection is by which
-  # payload is present on this ABI. Prefer TRICKYSTORE: on Android 13+ RKP
-  # devices only its generate mode (tee_status=teeBroken=true) can REPLACE the
-  # real RKP attestation chain with the keybox — teesim's patch path leaves the
-  # real (unlocked) RootOfTrust in place, so MEETS_DEVICE / STRONG fail on an
-  # unlocked bootloader. Fall back to teesim, then OMK (standalone module).
-  if [ -f "$TS_HOME/daemon" ] && [ -f "$TS_HOME/classes.dex" ]; then
-    printf '%s\n' trickystore
-  elif [ -n "$(ls "$TEESIM_HOME"/*/teesim-uds 2>/dev/null)" ]; then
-    printf '%s\n' teesim
-  elif module_enabled "${OMK_MODULE##*/}" >/dev/null; then
-    printf '%s\n' omk
-  fi
+  # v3.0.0 monolith: OMK is vendored inside KRINTEGRITY ($OMK_HOME) and is the
+  # ONLY engine. On an unlocked / Android 13+ RKP device the keymint engine
+  # GENERATES the whole attestation chain from the keybox and injects a forged
+  # RootOfTrust (device_boot_locked, verified_boot_state=Verified) for both TEE
+  # and StrongBox — which is what yields MEETS_DEVICE / STRONG. Always OMK.
+  printf '%s\n' omk
 }
 
 # Write the TrickyStoreOSS generate-mode switch so the engine generates the
@@ -68,9 +61,11 @@ detect_keystore_manager() {
   # _ts_prop (module_detect) return non-zero; under `set -e` an unguarded
   # `VAR=$(func-returning-nonzero)` aborts the WHOLE caller silently — which is
   # exactly what broke keybox_import.sh (died right after its first log line).
+  # v3.0.0: OMK is the only engine. A legacy keystore_manager=trickystore|teesim
+  # from an older install is ignored (those engines no longer exist) — always OMK.
   _dkm_override=$(cfg_get keystore_manager auto 2>/dev/null) || _dkm_override=auto
   case "$_dkm_override" in
-    trickystore|teesim|omk) KSM=$_dkm_override ;;
+    omk) KSM=omk ;;
     *)
       KSM=$(_ksm_auto_pick)
       [ -n "$KSM" ] || KSM=none

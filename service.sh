@@ -73,40 +73,45 @@ pif_enforce_provider >/dev/null 2>&1 || true
 # Before keystore_info / first_boot (refresh_module_description enforces again later).
 ksm_enforce_singleton >/dev/null || true
 
-# --- Monolith: start the single chosen keystore engine ------------------------
-# teesim and trickystore are vendored INSIDE this module (not separate modules),
-# so nothing else starts their daemon — we do, for exactly the engine selected
-# by keystore_manager (auto -> trickystore). Their SELinux rules are merged into this
-# module's sepolicy.rule (applied by the manager at post-fs-data); their data
-# lives in $TEESIM_DIR / $TRICKY_DIR. The engine scripts daemonise and return.
+# --- Monolith: start the single vendored keystore engine (OMK) ----------------
+# OMK (CustomMyKeymint) is vendored INSIDE this module under krintegrity_backends/omk
+# and is the only engine. STRONG comes from its two daemons patching keystore2 via
+# ptrace (daemon = keymint supervisor, daemon-injector = keystore2 injector); no
+# zygisk companion is needed (PIF keeps the zygisk slot). Each daemon is
+# single-instance (self-locking); we also guard with a pidfile so a userspace
+# (KernelSU soft) reboot does not spawn duplicates. Their SELinux rules are merged
+# into this module's sepolicy.rule; data lives in $OMK_DIR.
+_omk_pid_alive() {
+  # $1 = pidfile, $2 = script path the cmdline must contain
+  [ -f "$1" ] || return 1
+  _op=$(cat "$1" 2>/dev/null) || _op=""
+  [ -n "$_op" ] && kill -0 "$_op" 2>/dev/null &&
+    tr '\0' ' ' < "/proc/$_op/cmdline" 2>/dev/null | grep -F "$2" >/dev/null 2>&1
+}
+_omk_start_daemon() {
+  # $1 = daemon script, $2 = pidfile the daemon writes after taking its lock
+  _omk_pid_alive "$2" "$1" && { log_d "SERVICE" "OMK daemon already running: $1"; return 0; }
+  rm -f "$2" 2>/dev/null || true
+  sh "$1" >/dev/null 2>&1 &
+}
 start_keystore_engine() {
   detect_keystore_manager
-  case "$KSM" in
-    teesim)
-      if [ -n "$(ls "$MODDIR/krintegrity_backends/teesim"/*/teesim-uds 2>/dev/null)" ]; then
-        log_i "SERVICE" "Starting keystore engine: TEESimulator"
-        sh "$MODDIR/krintegrity_backends/teesim/service.sh" \
-          >"$SPECTER_DIR/log/engine_teesim.log" 2>&1 || log_e "SERVICE" "teesim engine start failed (exit $?)"
-      else
-        log_w "SERVICE" "teesim selected but no ABI build present; engine not started"
-      fi
-      ;;
-    trickystore)
-      # Ensure generate-mode (teeBroken) BEFORE the daemon starts so it generates
-      # the attestation chain from the keybox on this unlocked/RKP device.
-      ksm_write_tee_status
-      if [ -f "$MODDIR/krintegrity_backends/trickystore/daemon" ]; then
-        log_i "SERVICE" "Starting keystore engine: TrickyStoreOSS"
-        sh "$MODDIR/krintegrity_backends/trickystore/service.sh" \
-          >"$SPECTER_DIR/log/engine_trickystore.log" 2>&1 || log_e "SERVICE" "trickystore engine start failed (exit $?)"
-      else
-        log_w "SERVICE" "trickystore selected but payload missing; engine not started"
-      fi
-      ;;
-    *)
-      log_i "SERVICE" "No vendored keystore engine active (KSM=$KSM)"
-      ;;
-  esac
+  [ "$KSM" = "omk" ] || { log_i "SERVICE" "No keystore engine active (KSM=$KSM)"; return 0; }
+  _omk_home="$MODDIR/krintegrity_backends/omk"
+  if [ ! -f "$_omk_home/daemon" ] || [ ! -f "$_omk_home/daemon-injector" ]; then
+    log_w "SERVICE" "OMK payload missing; keystore engine not started"
+    return 0
+  fi
+  chmod 0755 "$_omk_home/daemon" "$_omk_home/daemon-injector" 2>/dev/null || true
+  for _ob in "$_omk_home"/libs/*/keymint "$_omk_home"/libs/*/inject; do
+    [ -f "$_ob" ] && chmod 0755 "$_ob" 2>/dev/null || true
+  done
+  unset _ob
+  mkdir -p "$OMK_RESTART_DIR" 2>/dev/null || true
+  log_i "SERVICE" "Starting keystore engine: OhMyKeymint (keymint + injector daemons)"
+  _omk_start_daemon "$_omk_home/daemon"          "$OMK_RESTART_DIR/keymint-daemon.pid"
+  _omk_start_daemon "$_omk_home/daemon-injector" "$OMK_RESTART_DIR/injector-daemon.pid"
+  unset _omk_home
 }
 start_keystore_engine
 

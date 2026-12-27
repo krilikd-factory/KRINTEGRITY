@@ -116,12 +116,17 @@ pif_enforce_provider() {
 }
 
 # -- OhMyKeymint (OMK) paths (defaults, overridable by env) --
+# v3.0.0: OMK is the SINGLE keystore engine and is vendored INSIDE KRINTEGRITY
+# (binaries under $OMK_HOME), not a separate oh_my_keymint module. OMK_MODULE is
+# kept only so a legacy standalone install is still detected and disabled.
 : "${OMK_MODULE:=$MODULES_BASE/oh_my_keymint}"
 : "${OMK_DIR:=/data/misc/keystore/omk}"
 : "${OMK_KEYBOX:=$OMK_DIR/keybox.xml}"
 : "${OMK_INJECTOR:=$OMK_DIR/injector.toml}"
 : "${OMK_CONFIG:=$OMK_DIR/config.toml}"
 : "${OMK_RESTART_DIR:=/data/adb/omk}"
+# Snapshot that gates post-fs-data early patch replay (version=1 marks "synced").
+: "${OMK_PATCH_SNAPSHOT:=$OMK_DIR/data/security_patch_defaults.toml}"
 
 # -- JingMatrix TEESimulator (id=teesim); RS still uses TRICKY_DIR --
 : "${TEESIM_DIR:=/data/adb/teesim}"
@@ -134,6 +139,10 @@ pif_enforce_provider() {
 # above ($TEESIM_DIR) and $TRICKY_DIR — independent of the module dir.
 : "${KRINT_HOME:=$MODULES_BASE/krintegrity}"
 : "${ENGINES_DIR:=$KRINT_HOME/krintegrity_backends}"
+# v3.0.0: OMK is the only vendored engine. (TEESIM_HOME/TS_HOME kept for the
+# install-time cleanup of any leftover older layout; the engines themselves are
+# gone from the tree.)
+: "${OMK_HOME:=$ENGINES_DIR/omk}"
 : "${TEESIM_HOME:=$ENGINES_DIR/teesim}"
 : "${TS_HOME:=$ENGINES_DIR/trickystore}"
 
@@ -171,7 +180,13 @@ cfg_set() {
   printf '%s' "$2" > "$CONFIG_DIR/val/$1.val"
 }
 
-# gms_clear_data:0 — pm clear wipes Play purchase/login (biometric prompt on next open).
+# gms_clear_data:0 — per-fix pm clear of GMS data (off: keeps login/Wallet/watch).
+# firstboot_gms_clear:1 — ONE pm clear of com.google.android.gms AFTER the first
+#   install's pipeline, so Play/Wallet drop the stale "device not certified" verdict
+#   and re-evaluate on the new attestation (shows "phone meets security standards").
+#   It logs the accounts out once; cards + Bluetooth watch are re-added after. Runs
+#   exactly once (guarded by $SPECTER_DIR/.gms_firstclear_done); later fixes never clear.
+# patch_pin_mode: device (use the device's own build.prop patch) | fixed (use patch_pin_date).
 SPECTER_TOGGLE_DEFAULTS="
 toggle_prop_handler:1 toggle_boot_state_props:1 toggle_bootmode_spoof:1
 toggle_boot_hash:1
@@ -183,7 +198,7 @@ rom_fingerprint_pif:1
 toggle_rom_fingerprint_names:1 toggle_rom_fingerprint_prefix:1
 toggle_rom_fingerprint_build_type:1
 toggle_action_gms:1 toggle_action_target:1
-toggle_action_security_patch:0 toggle_action_pif:1 toggle_action_keybox:1
+toggle_action_security_patch:1 toggle_action_pif:1 toggle_action_keybox:1
 toggle_action_hma:0
 toggle_action_force_target:0
 toggle_action_force_hma:0
@@ -191,6 +206,8 @@ toggle_action_force_keybox:0
 toggle_action_security_patch_device:1 toggle_action_security_patch_bulletin:1
 toggle_action_security_patch_synthetic:1
 toggle_action_gms_force_stop:1 toggle_action_gms_clear_data:0
+toggle_firstboot_gms_clear:1
+patch_pin_mode:device patch_pin_date:
 toggle_auto_hma:0
 toggle_auto_target:1 toggle_keybox_info:1 toggle_keybox_auto_replace:1 toggle_autopif:0
 toggle_action_widevine:0
