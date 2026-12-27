@@ -57,7 +57,7 @@ jobs:
         with:
           tag_name: ${{ steps.v.outputs.tag }}
           name: KRINTEGRITY ${{ steps.v.outputs.tag }}
-          body_path: CHANGELOG.md
+          body_path: docs/RELEASE_NOTES.md
           files: KRINTEGRITY-${{ steps.v.outputs.tag }}.zip
           fail_on_unmatched_files: true
 
