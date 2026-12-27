@@ -782,8 +782,9 @@
     }
     var mTitle = en ? (master.role_en || master.role || t("cr_master_title"))
                     : (master.role || t("cr_master_title"));
-    var html =
-      '<div class="cr-master">' +
+    // The Grand Master (krilikd) opens the owner's GitHub profile too, like every
+    // other name in the brotherhood — same <a target="_blank"> as row() above.
+    var mInner =
         '<svg class="cr-sigil" viewBox="0 0 72 72" aria-hidden="true" focusable="false">' +
           '<circle class="crs-ring" cx="36" cy="36" r="31"/>' +
           '<path class="crs-compass" d="M36 16 L50 52 L36 44 L22 52 Z"/>' +
@@ -791,8 +792,11 @@
           '<circle class="crs-core" cx="36" cy="37" r="3.4"/>' +
         "</svg>" +
         '<div class="cr-name">' + escapeHTML(master.name) + "</div>" +
-        '<div class="cr-master-title">' + escapeHTML(mTitle) + "</div>" +
-      "</div>";
+        '<div class="cr-master-title">' + escapeHTML(mTitle) + "</div>";
+    var html =
+      master.github
+        ? '<a class="cr-master" href="' + escapeHTML(master.github) + '" target="_blank" rel="noopener">' + mInner + "</a>"
+        : '<div class="cr-master">' + mInner + "</div>";
     if (keybox.length) {
       html += '<div class="cr-group"><div class="cr-group-h">' + escapeHTML(t("cr_keybox")) + "</div>" +
         keybox.map(row).join("") + "</div>";

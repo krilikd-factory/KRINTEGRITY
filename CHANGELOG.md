@@ -67,6 +67,12 @@ Google Play once. You consecrate the device once — DEVICE/STRONG is then resto
   дата; по умолчанию выкл — берётся реальный патч). Защищаемые приложения редактируются по каждому приложению.
 - **♻️ Безопасное обновление Play/GMS** — чистит только кэш GMS/Play (никогда `pm clear`), аккаунты и часы
   Wear OS сохраняются.
+- **🧹 Чистка следов без «дыр» в области свойств.** Нейтрализация чужих spoof/PixelProps/custom-ROM свойств
+  идёт правкой значения на месте, а не `resetprop --delete`: удаление оставляло «пустой лист» (tombstone) в
+  области `u:object_r:system_prop:s0`, который детекторы ловят как жёсткую подпись resetprop (Duck Detector
+  «Custom ROM» и «System Properties», Honeypot `prop_area_integrity`). Теперь узел trie остаётся целым —
+  дыр-следов нет, а spoof всё равно обнулён. *(ROM/spoof-prop cleanup now patches values in place instead of
+  `resetprop --delete`, so no empty leaf / tombstone is left in the system_prop area for detectors to flag.)*
 
 ### WebUI (масонский / masonic)
 - Вкладки **Обзор · Keybox · Движок · Устройство**; тёмный AMOLED, светлый и Liquid Glass; **RU / EN**.
@@ -74,8 +80,15 @@ Google Play once. You consecrate the device once — DEVICE/STRONG is then resto
   screen with no scroll at any DPI / screen size.)*
 - **⚡ Вкладка «Движок» открывается быстрее** (отрисовка вне экрана откладывается, загрузки движка — после
   первого кадра). *(Engine tab opens faster.)*
-- На вкладке «Устройство» порядок: Устройство → **Братство авторов** → Диагностика.
+- На вкладке «Устройство» порядок: Устройство → **Братство авторов** → Диагностика; имя **KRILIKD** в
+  Братстве кликабельно и ведёт на личный GitHub-профиль. *(KRILIKD in the credits links to the GitHub profile.)*
 - Ритуал «Освятить устройство» играет масонскую анимацию освящения с пятиступенчатым прогрессом.
+- **📜 Презентабельный «свиток обряда» в окне Action.** Текстовый вывод ритуала (нативное окно «Действие»
+  рут-менеджера) оформлен как масонский свиток KRILIKD FACTORY: шапка с ключом-печатью, секции с emoji
+  (🕯 движок, 🔑 keybox, 🧬 отпечаток, ♻️ сервисы Google, 🏛 Google Play), честный статус STRONG и подвод
+  «Печать наложена», а шум от перезапусков/версий свёрнут. Текст — на языке устройства (10 языков, английский
+  как запасной). *(The rite's Action-window output is rendered as a masonic KRILIKD FACTORY scroll — emoji
+  sections, an honest STRONG line, collapsed noise — localized to the device language.)*
 - **🔎 Честный вердикт «Обзора».** Пока устройство не освящено, баннер показывает «ОЖИДАЕТ ОСВЯЩЕНИЯ», а девиз
   скрыт — никакой «полной целостности» до запуска движка. Плитка **BASIC** при этом отражает реальность
   (базовая целостность держится на boot-props ещё до ритуала), а **DEVICE/STRONG** остаются нейтральными до
@@ -92,6 +105,8 @@ Google Play once. You consecrate the device once — DEVICE/STRONG is then resto
   status in the device language, English fallback.)*
 - Карточка отражает реальное состояние целостности сама — при загрузке и после любого изменения; показывает
   `🏅 STRONG-ready`, когда keybox strong-способен (готовность, не утверждение, что STRONG уже пройден).
+- Аккуратные переносы: каждый статусный emoji привязан к своему слову неразрывным пробелом, поэтому значок и
+  текст не разрываются на разные строки. *(Status emoji bound to their words so they never wrap apart.)*
 
 ### Совместимость / Compatibility
 - Root-менеджеры: **KernelSU** и форки, **APatch/FolkPatch**, **Magisk**. Вендоренный движок — **arm64‑v8a**.

@@ -12,17 +12,21 @@ log_i "CROM_PROPS" "Cleaning custom ROM props"
 _crom="lineage|infinity|evolution|crdroid|arrow|mistos|axion|pixelos|rising|lunaris|halcyon|havoc|alphadroid|avium|bliss|calyx|derpfest|graphene|lmodroid|lumine|matrixx|superior|clover|yaap"
 _cleaned=0
 
+# Neutralise custom-ROM props IN PLACE (empty value) instead of `resetprop --delete`:
+# a deleted prop leaves an empty leaf (tombstone) in the system_prop area that
+# integrity detectors flag as a hard resetprop signature. An in-place patch keeps
+# the trie node (no hole) and still clears the ROM-identifying value.
 _props=$(resetprop 2>/dev/null | grep -iE "$_crom" | cut -d'[' -f2 | cut -d']' -f1 || true)
 for _prop in $_props; do
   [ -z "$_prop" ] && continue
-  resetprop --delete "$_prop" 2>/dev/null || true
+  [ -z "$(resetprop "$_prop" 2>/dev/null)" ] && continue
+  resetprop -n "$_prop" "" 2>/dev/null || true
   _cleaned=$((_cleaned + 1))
 done
 unset _prop _props
 
 _rm=$(resetprop ro.modversion 2>/dev/null || echo "")
-resetprop --delete "ro.modversion" 2>/dev/null || true
-[ -n "$_rm" ] && _cleaned=$((_cleaned + 1))
+[ -n "$_rm" ] && resetprop -n "ro.modversion" "" 2>/dev/null && _cleaned=$((_cleaned + 1))
 unset _rm
 
 if [ "$_cleaned" -gt 0 ]; then

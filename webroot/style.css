@@ -749,7 +749,9 @@ main{flex:1;padding:4px var(--pad) 120px;display:flex;flex-direction:column;gap:
 
 /* ---------- brotherhood credits (KRILIKD as Grand Master) ---------- */
 #credits-body{color:var(--text-2)}
-.cr-master{display:flex;flex-direction:column;align-items:center;text-align:center;gap:5px;padding:4px 0 10px}
+.cr-master{display:flex;flex-direction:column;align-items:center;text-align:center;gap:5px;padding:4px 0 10px;text-decoration:none;color:inherit;-webkit-tap-highlight-color:transparent}
+a.cr-master{cursor:pointer}
+a.cr-master:active{opacity:.82}
 .cr-sigil{width:62px;height:62px;overflow:visible}
 .crs-ring{fill:none;stroke:var(--accent);stroke-width:1;opacity:.22;transform-box:fill-box;transform-origin:center;animation:esSpin 40s linear infinite}
 .crs-compass{fill:var(--gold);opacity:.92}

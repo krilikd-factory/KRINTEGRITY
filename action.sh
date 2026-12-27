@@ -202,7 +202,7 @@ _force_keybox=$(cfg_get toggle_action_force_keybox 0)
 
   log_u "ACTION" ""
   log_i "ACTION" "Full integrity pipeline completed"
-} 2>&1 | tee -a "$ACTION_LOG"
+} 2>&1 | sh "$MODDIR/lib/rite_present.sh" | tee -a "$ACTION_LOG"
 
 if [ "$_first_boot" = "0" ]; then
   printf '{"script":"action.sh","output":"Full integrity pipeline completed","time":"%s","code":0}\n' "$(date -u +%Y-%m-%dT%H:%M:%S.000Z)" >> "$SPECTER_DIR/log/history.jsonl"

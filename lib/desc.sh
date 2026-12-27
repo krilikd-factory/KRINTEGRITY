@@ -141,6 +141,16 @@ refresh_module_description() {
     unset _lodge
   fi
 
+  # Bind each status emoji to the word right after it with a non-breaking space
+  # (U+00A0), so the root-manager card never wraps an emoji onto a line by itself
+  # (owner report: "🏅"/"🛡️" left stranded at a line break). The " · " separators
+  # stay ordinary spaces, so the card still wraps cleanly at those boundaries.
+  _nb=$(printf '\302\240')
+  for _em in '🔑' '🚨' '✅' '❌' '⚠️' '🏅' '🛡️'; do
+    _new_desc=$(printf '%s' "$_new_desc" | sed "s/$_em /$_em$_nb/g")
+  done
+  unset _em _nb
+
   log_d "DESC" "New description: $_new_desc"
   cfg_set "override.description" "$_new_desc"
 

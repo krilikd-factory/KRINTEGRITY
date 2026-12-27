@@ -35,7 +35,11 @@ if [ "$_rf_hexpatch" != "0" ]; then
     _rf_props=$(resetprop 2>/dev/null | grep -i "$_rf_pattern" | cut -d'[' -f2 | cut -d']' -f1 || true)
     for _rf_prop in $_rf_props; do
       [ -z "$_rf_prop" ] && continue
-      resetprop --delete "$_rf_prop" 2>/dev/null || true
+      # Neutralise in place rather than --delete: a deleted prop leaves an empty
+      # leaf (tombstone) in the system_prop area that detectors flag as a hard
+      # resetprop signature; an in-place value patch leaves no hole.
+      [ -z "$(resetprop "$_rf_prop" 2>/dev/null)" ] && continue
+      resetprop -n "$_rf_prop" "" 2>/dev/null || true
       _cleaned=$((_cleaned + 1))
     done
   done
@@ -75,7 +79,7 @@ if [ "$_rf_hexpatch" != "0" ]; then
   _rf_health=$(resetprop init.svc.vendor.lineage_health 2>/dev/null || echo "")
   if [ -n "$_rf_health" ]; then
     setprop ctl.stop vendor.lineage_health 2>/dev/null || true
-    resetprop -d init.svc.vendor.lineage_health 2>/dev/null || true
+    resetprop -n init.svc.vendor.lineage_health "" 2>/dev/null || true
     _cleaned=$((_cleaned + 1))
     log_d "ROM_FP" "Stopped vendor.lineage_health"
   fi
