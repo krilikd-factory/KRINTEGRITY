@@ -383,7 +383,14 @@
       (kb.cert_validity === "valid" || kb.cert_validity === undefined);
 
     var basic = (keystoreActive || kbInstalled) ? "ok" : "warn";
-    var device = pif ? "ok" : "warn";
+    // DEVICE integrity needs a valid hardware attestation (a HEALTHY keybox) plus
+    // a device fingerprint. A PIF profile ALONE never passes DEVICE — without a
+    // keybox the real Play Integrity verdict is DEVICE ✗, so show it red (not
+    // green) instead of contradicting the on-device checker.
+    var device;
+    if (kbHealthy && pif) device = "ok";
+    else if (kbInstalled) device = "warn";
+    else device = "off";
     // STRONG implies DEVICE implies BASIC: STRONG is never "ok" without a live
     // fingerprint (DEVICE). A healthy keybox with no PIF profile is "reachable",
     // not ready — this mirrors the real Play Integrity verdict (BASIC only).
@@ -452,7 +459,7 @@
     kbState.classList.remove("sk");
     kbState.innerHTML = keyboxBadge(kb, ver);
     setText("kb-source", kb.installed ? (kb.source || "—") : t("st_missing"));
-    setText("kb-version", kb.installed ? (kb.text || kb.source_version || "—") : "—");
+    setText("kb-version", kb.installed ? (kb.source_version || kb.text || "—") : "—");
     setText("kb-validity", kb.installed ? certLabel(kb.cert_validity) : "—",
       kb.cert_validity === "valid" ? "good" : (kb.installed ? "bad" : ""));
     var exRow = $("kb-expires-row");
@@ -720,12 +727,47 @@
   // which is reachable without the Cloudflare gate, so the freshest real keyboxes
   // (e.g. 84) are shown. The per-keybox download IS gated, so tapping an entry
   // opens the TAKR iframe to finish the install through the same validated path.
+  // The device shell's network path (check_network pings 1.1.1.1, which many
+  // networks block) often fails even when the WebView has connectivity — that is
+  // why the keybox INSTALL (WebView fetch) worked but this list refresh (shell
+  // fetch) did not. The index sends ACAO:* , so fetch it straight from the WebView
+  // like the install does; only fall back to the shell-written cache if that fails.
+  function takrNormalize(j) {
+    var arr = (j && j.keyboxes) || [];
+    var entries = arr.filter(function (e) { return e && e.status === "valid" && e.display !== false; })
+      .sort(function (a, b) { return (Number(b.id) || 0) - (Number(a.id) || 0); })
+      .map(function (e) {
+        return {
+          id: e.id,
+          root_type: e.root_type || "",
+          key_format: e.key_format || "",
+          is_rkp: !!e.is_rkp,
+          strongbox: /strongbox/i.test(String(e.root_type || "")) || !!e.strongbox,
+          expires_at: e.nearest_expiry || ""
+        };
+      });
+    return { ok: true, total: (typeof j.total === "number" ? j.total : arr.length), entries: entries };
+  }
   function loadTakrList() {
     var box = $("kb-store-list");
-    if (box) box.innerHTML = '<div class="note">' + t("toast_loading") + "</div>";
-    return run("sh " + MOD + "/features/keybox_takr_list.sh 2>/dev/null")
-      .then(function () { return readJSON(JSON_DIR + "/keybox_takr.json"); })
-      .then(function (d) { S.takr = d; renderTakrList(); });
+    if (box && !(S.takr && S.takr.entries && S.takr.entries.length)) box.innerHTML = '<div class="note">' + t("toast_loading") + "</div>";
+    return fetch(TAKR_URL + "/api/keyboxes", { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .then(function (j) {
+        S.takr = takrNormalize(j);
+        renderTakrList();
+        // Best-effort: persist the fresh list to the shell cache so a later cold
+        // open shows it instantly (the JSON is small and single-line, no quotes).
+        try { run("printf '%s' '" + JSON.stringify(S.takr).replace(/'/g, "'\\''") + "' > " + JSON_DIR + "/keybox_takr.json 2>/dev/null"); } catch (e) {}
+        return S.takr;
+      })
+      .catch(function () {
+        // WebView fetch failed too — fall back to the shell fetch + its cache.
+        return run("sh " + MOD + "/features/keybox_takr_list.sh 2>/dev/null")
+          .then(function () { return readJSON(JSON_DIR + "/keybox_takr.json"); })
+          .then(function (d) { S.takr = d || { ok: false, entries: [] }; renderTakrList(); return S.takr; },
+            function () { S.takr = { ok: false, entries: [] }; renderTakrList(); });
+      });
   }
   function renderTakrList() {
     var box = $("kb-store-list"); if (!box) return;
@@ -851,7 +893,12 @@
       var st = $("takr-status"); if (st) st.textContent = "";
     } else if (msg.type === "download" && msg.url) {
       takrClose();
-      takrInstall(msg.url, msg.version || msg.name || msg.label || "");
+      // Prefer a number the frame itself reports; otherwise fall back to the entry
+      // the user tapped in our live list. Consume the pick so it never leaks to a
+      // later unrelated install.
+      var ver = msg.version || msg.name || msg.label || msg.id || S.takrPick || "";
+      S.takrPick = "";
+      takrInstall(msg.url, ver);
     } else if (msg.type === "error" || msg.error) {
       // The frame reported a problem (e.g. its own 520) instead of a download — show
       // it rather than letting the sheet sit there silently.
@@ -1112,10 +1159,10 @@
       featureRun($("btn-kb-check"), "sh " + MOD + "/features/keybox_info.sh --fresh 2>&1", t("toast_done"));
     });
     $("btn-kb-update").addEventListener("click", function () {
-      // --if-needed: re-validate the active keybox and keep it when healthy,
-      // instead of force-rotating from the catalog (which errors when the
-      // installed keybox is imported / not catalog-tracked, or the source is gated).
-      featureRun($("btn-kb-update"), "sh " + MOD + "/features/keybox.sh --if-needed 2>&1", t("toast_done"));
+      // "Обновить keybox" = fetch a FRESH keybox (open the TAKR picker). This is a
+      // distinct action from "Проверить", which only re-validates the one you have
+      // (the two used to behave almost identically, which was confusing).
+      takrOpen();
     });
     $("sw-force-keybox").addEventListener("click", function () { onSwitch(this, "toggle_keybox_auto_replace"); });
     $("sw-kb-watch").addEventListener("click", function () { onSwitch(this, "toggle_keybox_info"); });
@@ -1133,7 +1180,11 @@
     if (kbStoreList) kbStoreList.addEventListener("click", function (e) {
       var b = e.target.closest("[data-takr-id]"); if (!b) return;
       // The fresh index is open, but the keybox download is Cloudflare-gated, so
-      // finish inside the TAKR iframe (which clears the challenge).
+      // finish inside the TAKR iframe (which clears the challenge). Remember the
+      // number the user picked so the installed keybox is stamped with it — the
+      // TAKR index carries no per-keybox serial to match against afterwards, so
+      // the user's explicit choice is the only truthful source for the number.
+      S.takrPick = String(b.getAttribute("data-takr-id") || "").replace(/[^0-9]/g, "");
       toast(t("takr_pick").replace("%s", b.getAttribute("data-takr-id")));
       takrOpen();
     });
