@@ -1,6 +1,6 @@
 <p align="center">
   <a href="README.md"><img src="https://img.shields.io/badge/🇬🇧%20English-16a34a?style=flat-square" alt="English"></a>
-  <a href="https://github.com/krilikd-factory/KRINTEGRITY"><img src="https://img.shields.io/badge/🇷🇺%20Русский-1f2937?style=flat-square" alt="Русский (soon)"></a>
+  <a href="README.ru.md"><img src="https://img.shields.io/badge/🇷🇺%20Русский-1f2937?style=flat-square" alt="Русский"></a>
 </p>
 
 <p align="center">
@@ -62,7 +62,10 @@ Everything is controlled from the **masonic WebUI**: the attestation verdict, ke
 | 🎚️ **KriPIF flags editor** | Toggle the seven device‑fingerprint flags live (`spoofBuild`, `spoofProps`, `spoofProvider`, `spoofSignature`, `spoofVendingFinger`, `spoofVendingSdk`, `verboseLogs`); `spoofProvider` is guarded to stay **off** so the engine keeps the hardware chain. |
 | ♻️ **Safe Play/GMS refresh** | One tap force‑stops GMS/Play and clears **only** their cache so Play Integrity re‑attests — never `pm clear`, so Google accounts and a paired Wear OS watch survive. |
 | 🧩 **One self‑contained module** | KriKey and KriPIF are vendored and driven centrally — no multi‑module wiring, no conflicting writers. |
-| 🧷 **Conflict resolution** | Detects and neutralises competing attestation/keystore modules on install (see `config/conflicts.txt`); migrates an existing control‑plane install without wiping your settings. |
+| 🧷 **Conflict auto‑purge** | On install it removes competing keystore / TEE / Play‑Integrity modules — known ids **and** a name/id heuristic that catches renamed variants — and cleans their foreign traces in `/data/adb`, while **never** touching the data KRINTEGRITY reuses (your keybox, fingerprint, engine). Nothing to uninstall by hand. |
+| 🔁 **One‑time hardware fix** | After the very first consecration the module shows a masonic toast and reboots once (~5 s) so a cold boot locks the keystore2 injection in from the start — first install only, never again. |
+| 🌐 **Adaptive status card** | The root‑manager module card writes its masonic status in the device's own language (10 languages, English fallback) — no setting to touch. |
+| ⏱️ **Your refresh interval** | The proactive keybox‑refresh timer is yours to set — presets (1 / 6 / 12 / 24 / 48 h) or any custom hour value — from the Keybox tab. |
 | 🩺 **Diagnostics self‑test** | One tap (“Проверить всё” on the Device tab) runs a read‑only stack self‑test — module, data, keystore engine, keybox health, security patch, KriPIF, TAKR & rawbin reachability, last integrity rite — as pass / warn / fail rows with a copyable, serial‑masked report. |
 | 🪪 **Live status card** | The root‑manager module card reflects the real integrity state on its own — at boot and after any change, not only after the Action button — and shows `🏅 STRONG-ready` when the keybox is strong‑capable (readiness, not a claim the device already passes STRONG — the ground truth is the PI checker / `diagnostics/integrity_tuner.sh`). |
 | 🎨 **Masonic WebUI** | Overview · Keybox · Engine · Device tabs; dark AMOLED, light and Liquid Glass; RU / EN. The "Освятить устройство" rite plays a masonic consecration animation (igniting wards, a turning compass, a pulsing keystone) with a five‑degree progress track. |
@@ -80,22 +83,43 @@ A report from another phone is welcome in [Issues](https://github.com/krilikd-fa
 
 ## 🚀 Installation
 
-Install the whole stack from the bottom layer up:
+**You need:** a rooted device on **KernelSU** (or a fork), **APatch / FolkPatch** or **Magisk**, with a WebUI‑capable manager. The vendored engine is **arm64‑v8a**.
 
-1. **KRILIKD‑KERNEL** → boot once.
-2. **KriSUSFS** — SUSFS mount/trace hiding.
-3. **KriZygisk** — the single Zygisk engine.
+**Install in three steps:**
+
+1. Download the latest **`KRINTEGRITY-*.zip`** from [Releases](https://github.com/krilikd-factory/KRINTEGRITY/releases/latest).
+2. Flash it in your root manager (*Modules → Install from storage*).
+3. **Reboot.**
+
+That's it — KRINTEGRITY works **on its own** on any rooted device. You do **not** need to remove other Play‑Integrity / keystore / TEE modules first: the installer auto‑purges competing modules and cleans their traces, keeping only the data KRINTEGRITY reuses.
+
+<details>
+<summary><b>Installing the whole KRILIKD stack?</b> (optional)</summary>
+
+Install from the bottom layer up — only the kernel has to come first; the modules find each other at boot, so the rest of the order is not critical:
+
+1. **[KRILIKD‑KERNEL](https://github.com/krilikd-factory/KRILIKD-KERNEL)** → boot once.
+2. **[KriSUSFS](https://github.com/krilikd-factory/KriSUSFS)** — SUSFS mount/trace hiding.
+3. **[KriZygisk](https://github.com/krilikd-factory/KriZygisk)** — the single Zygisk engine.
 4. **KRINTEGRITY** — owns the attestation properties.
-5. **AutoSystemBoost** — perf/power/net policy.
+5. **[AutoSystemBoost](https://github.com/krilikd-factory/AutoSystemBoost)** — perf/power/net policy.
 6. Reboot.
 
-Only the kernel has to come first. The modules find each other at boot, not at install, so their order is not critical.
+</details>
 
-Before installing KRINTEGRITY, **remove** any standalone Play Integrity, keystore‑attestation or software‑TEE modules — KRINTEGRITY vendors and manages its own. The installer also disables known conflicts automatically.
+## 📖 How to use
 
-> Flash the release ZIP from your root manager and reboot. Open the KRINTEGRITY WebUI to see the verdict and manage the keybox / device profile.
+Everything lives in the **KRINTEGRITY WebUI** — open it from your root manager (KernelSU / APatch: the module's **Open / WebUI** action; Magisk: via a WebUI loader).
 
-Your keybox, target lists and device profile are kept in `/data/adb` for the next install.
+1. **Consecrate the device — one tap.** On the **Overview** tab press **«Освятить устройство» / Consecrate device**. KRINTEGRITY runs the full rite — targets → keybox → fingerprint → security patch — starts the keystore engine, and **the first time only** reboots once (after a short toast) to lock the hardware fix in. When it comes back, you're done.
+2. **Read the verdict.** The Overview hero shows the live integrity state with **BASIC · DEVICE · STRONG** chips; the status card lists keybox, engine, fingerprint and patch at a glance. It all fits on one screen, no scrolling, on any screen size.
+3. **Keybox tab** — check keybox health, turn on **auto‑replace** of an unhealthy keybox, pick a fresh hardware keybox from the live **TAKR** list, and set **how often** KRINTEGRITY proactively re‑checks it (presets or your own hours).
+4. **Engine tab** — pick a Pixel **device profile** (or enable the daily fingerprint refresh), edit the **protected‑apps** list, and tune the KriPIF flags.
+5. **Device tab** — one tap **«Проверить всё» / Run self‑test** (read‑only diagnostics), see the **authors' brotherhood** (credits), and copy a serial‑masked report.
+
+> **Verify it works:** run any Play Integrity checker (or a hard native detector). With the engine active you should see **DEVICE / STRONG**; remove KRINTEGRITY and the same checker fails — that's the attestation doing the work.
+
+Your keybox, target lists and device profile live in `/data/adb` and survive the next install.
 
 ## 🔑 Credits & upstreams
 

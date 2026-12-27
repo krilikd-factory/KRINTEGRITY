@@ -1,0 +1,132 @@
+<p align="center">
+  <a href="README.md"><img src="https://img.shields.io/badge/🇬🇧%20English-1f2937?style=flat-square" alt="English"></a>
+  <a href="README.ru.md"><img src="https://img.shields.io/badge/🇷🇺%20Русский-16a34a?style=flat-square" alt="Русский"></a>
+</p>
+
+<p align="center">
+  <img src="docs/assets/readme-cover.svg" alt="KRINTEGRITY — Play Integrity, аттестация TEE и keystore, скрытие рута: один устанавливаемый модуль. Единая система с KRILIKD Kernel, KriSUSFS, KriZygisk и AutoSystemBoost" width="100%" align="top"><br><a href="https://github.com/krilikd-factory/KRILIKD-KERNEL"><img src="docs/assets/readme-stack-1.svg" alt="KRILIKD Kernel" width="20%" align="top"></a><a href="https://github.com/krilikd-factory/KriSUSFS"><img src="docs/assets/readme-stack-2.svg" alt="KriSUSFS" width="20%" align="top"></a><a href="https://github.com/krilikd-factory/KriZygisk"><img src="docs/assets/readme-stack-3.svg" alt="KriZygisk" width="20%" align="top"></a><a href="https://github.com/krilikd-factory/KRINTEGRITY"><img src="docs/assets/readme-stack-4.svg" alt="KRINTEGRITY" width="20%" align="top"></a><a href="https://github.com/krilikd-factory/AutoSystemBoost"><img src="docs/assets/readme-stack-5.svg" alt="AutoSystemBoost" width="20%" align="top"></a>
+</p>
+
+<p align="center"><strong>Play Integrity, аппаратная keystore-аттестация и скрытие рута — одним устанавливаемым модулем.</strong></p>
+<p align="center">🔑 Один прошиваемый модуль: <b>control plane</b> аттестации с единственным автоматическим keystore-движком (<b>KriKey</b>) и компонентом отпечатка устройства (<b>KriPIF</b>) внутри — он строит цепочку аттестации, синхронизирует патч безопасности и сам заново сертифицирует Google Play, всё из одного масонского WebUI. Для KernelSU и форков, APatch и Magisk.</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/PLAY_INTEGRITY-BASIC_·_DEVICE_·_STRONG-16a34a?style=for-the-badge" alt="Уровни Play Integrity">
+  <img src="https://img.shields.io/badge/ДВИЖОК-KriKey_·_KriPIF-0f766e?style=for-the-badge" alt="Движок аттестации">
+  <img src="https://img.shields.io/badge/WEBUI-RU_%2F_EN_·_AMOLED_%2F_GLASS-f59e0b?style=for-the-badge" alt="WebUI">
+  <img src="https://img.shields.io/badge/ЛИЦЕНЗИЯ-GPL--3.0-334155?style=for-the-badge" alt="GPL-3.0">
+</p>
+
+<p align="center">
+  <a href="https://github.com/krilikd-factory/KRINTEGRITY/releases/latest"><img src="https://img.shields.io/github/v/release/krilikd-factory/KRINTEGRITY?style=for-the-badge&logo=github&label=Релиз&color=16a34a" alt="Последний релиз"></a>
+  <a href="https://github.com/krilikd-factory/KRINTEGRITY/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/krilikd-factory/KRINTEGRITY/ci.yml?branch=main&style=for-the-badge&logo=github&label=CI" alt="CI"></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/📝_История_изменений-334155?style=for-the-badge" alt="Changelog"></a>
+  <a href="https://t.me/KRILIKD"><img src="https://img.shields.io/badge/Telegram-229ED9?style=for-the-badge&logo=telegram&logoColor=white" alt="Telegram"></a>
+</p>
+
+---
+
+## 🧩 Один стек, одна экосистема
+
+KRINTEGRITY — слой **аттестации** стека KRILIKD. Пять проектов созданы работать как единая система — один владелец на каждую поверхность, никакие два модуля не дерутся за одно свойство, монтирование или node:
+
+| Проект | Роль в стеке |
+|:---|:---|
+| [⚛️ KRILIKD‑KERNEL](https://github.com/krilikd-factory/KRILIKD-KERNEL) | GKI-ядро: KernelSU‑Next + SUSFS + NoMount, BORE/ADIOS, exec-gate, телеметрия caps. |
+| [👁 KriSUSFS](https://github.com/krilikd-factory/KriSUSFS) | Хирургический SUSFS-компаньон скрытия монтирований/следов. |
+| [🧬 KriZygisk](https://github.com/krilikd-factory/KriZygisk) | Единственный Zygisk-движок; пофайловая изоляция и владелец exec-gate. |
+| **🔑 KRINTEGRITY** *(этот репозиторий)* | **Владеет свойствами ОС, отпечатком, патчем безопасности, keystore/TEE-аттестацией и вердиктом Play Integrity.** |
+| [🛸 AutoSystemBoost](https://github.com/krilikd-factory/AutoSystemBoost) | Слой политики производительности / энергии / температуры / сети. |
+
+> **Один владелец на поверхность.** Когда KRINTEGRITY установлен, он единственный писатель свойств аттестации; KriSUSFS отдаёт их ему автоматически. Как все пять складываются вместе — на [странице организации](https://github.com/krilikd-factory).
+
+## ⚡ Что такое KRINTEGRITY?
+
+KRINTEGRITY — расширенный control plane аттестации. Вместо того чтобы ставить и связывать несколько отдельных модулей, он вендорит один автоматический keystore-движок и компонент отпечатка внутри единственного модуля и управляет всем из одного места:
+
+- **KriKey** — единственный автоматический keystore-движок, вендоренный и запускаемый из самого модуля. Его keystore-демон ГЕНЕРИРУЕТ всю цепочку аттестации из keybox, а инжектор патчит keystore2 (и TEE, и StrongBox), поэтому возвращает **DEVICE/STRONG** на разлоченном загрузчике и на RKP-устройствах Android 13+, где реальный путь аттестации сообщает истинное (разлоченное) состояние загрузки и его нельзя пропатчить «на листе». Активен ровно **один** keystore-движок — выбирать не нужно.
+- **KriPIF** — внутрипроцессный компонент отпечатка / свойств устройства для вердикта BASIC + DEVICE; он держит единственный Zygisk-слот модуля, пока KriKey выдаёт STRONG через свои демоны.
+
+Всё управляется из **масонского WebUI**: вердикт аттестации, управление keybox, профиль устройства и патч безопасности. Открытая атрибуция вендоренных компонентов — в [CREDITS.md](CREDITS.md).
+
+## ✨ Возможности
+
+| Область | Что вы получаете |
+|:---|:---|
+| 🏅 **Play Integrity** | BASIC · DEVICE · STRONG из одного модуля; WebUI оценивает по keybox, движку и профилю, какой уровень достижим. |
+| 🔐 **Автоматический keystore-движок** | **KriKey** строит цепочку аттестации из keybox и инжектит её в keystore2 → DEVICE/STRONG на разлоченных / RKP-устройствах. Ровно один движок, всегда активен — ничего выбирать. `spoofProvider` у KriPIF держится **выключенным**, чтобы движок владел keystore. |
+| 🗝️ **Управление keybox** | Статус, валидность, проверки отзыва Google и RKP-истечения, автозамена нездорового keybox, живой репозиторий **TAKR** и **список свежих keybox** из живого индекса TAKR (пять самых свежих *валидных* keybox, новые сверху; нажми — откроется репозиторий для установки). |
+| 📱 **Профиль устройства KriPIF** | Выбери профиль Pixel или включи ежедневное обновление валидного отпечатка Pixel (по умолчанию выкл). |
+| 🩹 **Патч безопасности** | Подмена уровня патча безопасности Android из устройства (`build.prop`), последнего бюллетеня Pixel или синтетического значения текущего месяца — или задай свою дату — прямо из WebUI (по умолчанию выкл: берётся реальный патч устройства). |
+| 🎯 **Редактор защищаемых приложений** | Пофайловый редактор целей на вкладке Движок: поиск, выбрать всё / снять всё и переключатель по каждому установленному приложению (с названиями), применяется одной записью. Google/GMS-ядро защищено и показано заблокированным. |
+| 🎚️ **Редактор флагов KriPIF** | Переключай семь флагов отпечатка вживую (`spoofBuild`, `spoofProps`, `spoofProvider`, `spoofSignature`, `spoofVendingFinger`, `spoofVendingSdk`, `verboseLogs`); `spoofProvider` защищён и остаётся **выкл**, чтобы движок держал аппаратную цепочку. |
+| ♻️ **Безопасное обновление Play/GMS** | Одно нажатие останавливает GMS/Play и чистит **только** их кэш, чтобы Play Integrity переаттестовался — никогда `pm clear`, поэтому аккаунты Google и сопряжённые часы Wear OS сохраняются. |
+| 🧩 **Один самодостаточный модуль** | KriKey и KriPIF вендорены и управляются централизованно — без обвязки из многих модулей, без конфликтующих писателей. |
+| 🧷 **Автоочистка конфликтов** | При установке удаляет конкурирующие keystore / TEE / Play‑Integrity модули — известные id **и** эвристика по id/имени, ловящая переименованные варианты — и чистит их чужие следы в `/data/adb`, при этом **никогда** не трогая данные, которые KRINTEGRITY переиспользует (твой keybox, отпечаток, движок). Вручную ничего удалять не нужно. |
+| 🔁 **Разовый железный фикс** | После самого первого освящения модуль показывает масонский тост и однократно перезагружается (~5 с), чтобы холодная загрузка закрепила инъекцию keystore2 с самого старта — только при первой установке, больше никогда. |
+| 🌐 **Адаптивная карточка статуса** | Карточка модуля в root-менеджере пишет масонский статус на языке устройства (10 языков, английский как запасной) — ничего настраивать не надо. |
+| ⏱️ **Свой интервал проверки** | Таймер упреждающего обновления keybox задаёшь сам — пресеты (1 / 6 / 12 / 24 / 48 ч) или любое своё значение в часах — на вкладке Keybox. |
+| 🩺 **Самодиагностика** | Одно нажатие («Проверить всё» на вкладке Устройство) запускает read-only самопроверку стека — модуль, данные, keystore-движок, здоровье keybox, патч безопасности, KriPIF, доступность TAKR и rawbin, последний ритуал — строками pass / warn / fail с копируемым отчётом с маскированными серийниками. |
+| 🪪 **Живая карточка статуса** | Карточка модуля в root-менеджере отражает реальное состояние целостности сама — при загрузке и после любого изменения, не только после кнопки Action — и показывает `🏅 STRONG-ready`, когда keybox strong-способен (готовность, а не утверждение, что устройство уже проходит STRONG — истину даёт PI-чекер / `diagnostics/integrity_tuner.sh`). |
+| 🎨 **Масонский WebUI** | Вкладки Обзор · Keybox · Движок · Устройство; тёмный AMOLED, светлый и Liquid Glass; RU / EN. Ритуал «Освятить устройство» играет масонскую анимацию освящения (загорающиеся обереги, вращающийся циркуль, пульсирующий замковый камень) с пятиступенчатым прогрессом. |
+| 📱 **Root-менеджеры** | KernelSU и форки, APatch/FolkPatch, Magisk. Вендоренный движок — **arm64‑v8a**. |
+
+## 📋 Проверено на
+
+Только зафиксированные запуски; не заявляется ничего, что не наблюдалось на устройстве.
+
+| Устройство | Прошивка | Root | Скрытие | Дата | Результат |
+| :--- | :--- | :--- | :--- | :---: | :--- |
+| OnePlus (ColorOS) | Android 17, GKI android16‑6.12 | KernelSU‑Next 3.4.2 | SUSFS v2.4.0 (GKI) + KriSUSFS | 2026‑12‑26 | Play Integrity **MEETS_STRONG_INTEGRITY**; самый жёсткий нативный детектор (`com.scdetector.app`) показывает **PASS** с активным движком KriKey. Удаление KRINTEGRITY переводит этот детектор в Risk 100/100 — работу делает именно аттестация. |
+
+Отчёт с другого телефона приветствуется в [Issues](https://github.com/krilikd-factory/KRINTEGRITY/issues/new/choose).
+
+## 🚀 Установка
+
+**Нужно:** рутованное устройство на **KernelSU** (или форке), **APatch / FolkPatch** или **Magisk** с менеджером, поддерживающим WebUI. Вендоренный движок — **arm64‑v8a**.
+
+**Установка в три шага:**
+
+1. Скачай свежий **`KRINTEGRITY-*.zip`** из [Releases](https://github.com/krilikd-factory/KRINTEGRITY/releases/latest).
+2. Прошей его в root-менеджере (*Модули → Установить из хранилища*).
+3. **Перезагрузись.**
+
+Вот и всё — KRINTEGRITY работает **сам по себе** на любом рутованном устройстве. Удалять другие Play‑Integrity / keystore / TEE модули заранее **не нужно**: установщик сам вычищает конкурентов и их следы, оставляя только данные, которые KRINTEGRITY переиспользует.
+
+<details>
+<summary><b>Ставишь весь стек KRILIKD?</b> (необязательно)</summary>
+
+Ставь снизу вверх — первым обязательно только ядро; модули находят друг друга при загрузке, так что порядок остального не критичен:
+
+1. **[KRILIKD‑KERNEL](https://github.com/krilikd-factory/KRILIKD-KERNEL)** → загрузись один раз.
+2. **[KriSUSFS](https://github.com/krilikd-factory/KriSUSFS)** — скрытие монтирований/следов SUSFS.
+3. **[KriZygisk](https://github.com/krilikd-factory/KriZygisk)** — единственный Zygisk-движок.
+4. **KRINTEGRITY** — владеет свойствами аттестации.
+5. **[AutoSystemBoost](https://github.com/krilikd-factory/AutoSystemBoost)** — политика перф/энергии/сети.
+6. Перезагрузись.
+
+</details>
+
+## 📖 Как пользоваться
+
+Всё живёт в **WebUI KRINTEGRITY** — открой его из root-менеджера (KernelSU / APatch: действие **Открыть / WebUI** у модуля; Magisk: через WebUI-загрузчик).
+
+1. **Освяти устройство — одно нажатие.** На вкладке **Обзор** нажми **«Освятить устройство»**. KRINTEGRITY проводит полный ритуал — таргеты → keybox → отпечаток → патч безопасности — запускает keystore-движок и **только в первый раз** однократно перезагружается (после короткого тоста), чтобы закрепить железный фикс. Как вернётся — готово.
+2. **Прочитай вердикт.** Герой на Обзоре показывает живое состояние целостности с чипами **BASIC · DEVICE · STRONG**; карточка статуса ниже перечисляет keybox, движок, отпечаток и патч одним взглядом. Всё помещается на один экран, без скролла, при любом размере экрана.
+3. **Вкладка Keybox** — проверь здоровье keybox, включи **автозамену** нездорового keybox, выбери свежий аппаратный keybox из живого списка **TAKR** и задай, **как часто** KRINTEGRITY упреждающе его перепроверяет (пресеты или свои часы).
+4. **Вкладка Движок** — выбери **профиль устройства** Pixel (или включи ежедневное обновление отпечатка), отредактируй список **защищаемых приложений** и подстрой флаги KriPIF.
+5. **Вкладка Устройство** — одно нажатие **«Проверить всё»** (read-only диагностика), посмотри **братство авторов** (авторы) и скопируй отчёт с маскированными серийниками.
+
+> **Проверь, что работает:** запусти любой чекер Play Integrity (или жёсткий нативный детектор). С активным движком должно быть **DEVICE / STRONG**; удали KRINTEGRITY — тот же чекер падает. Это и есть работа аттестации.
+
+Твой keybox, списки целей и профиль устройства лежат в `/data/adb` и переживают следующую установку.
+
+## 🔑 Благодарности и апстримы
+
+KRINTEGRITY упакован **krilikd**. Он построен на открытом коде и вендорит его, каждый компонент под своей лицензией. Полная атрибуция — из какого апстрима каждый движок и кто автор — ведётся в [CREDITS.md](CREDITS.md), [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), [NOTICE](NOTICE) и покомпонентных уведомлениях в [`LICENSES/`](LICENSES/).
+
+## 📜 Лицензия
+
+Собственный код KRINTEGRITY — **GPL‑3.0** ([LICENSE](LICENSE)). Встроенные сторонние компоненты сохраняют свои лицензии; при распространении обязательно сохранять [NOTICE](NOTICE) и покомпонентные уведомления. См. [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+<p align="center"><sub>KRILIKD FACTORY · один стек: Kernel · KriSUSFS · KriZygisk · KRINTEGRITY · ASB</sub></p>

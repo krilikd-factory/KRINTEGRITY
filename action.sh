@@ -195,5 +195,23 @@ if [ "$_first_boot" = "0" ]; then
   printf '{"script":"action.sh","output":"Full integrity pipeline completed","time":"%s","code":0}\n' "$(date -u +%Y-%m-%dT%H:%M:%S.000Z)" >> "$SPECTER_DIR/log/history.jsonl"
 fi
 
+# Железный фикс — одна чистая перезагрузка ТОЛЬКО после первого освящения.
+# Холодная загрузка заново прогоняет инъекцию keystore2 с нуля, закрепляя
+# DEVICE/STRONG до первых запросов приложений. Маркер .hw_reboot_done делает
+# это однократным навсегда; .consecrated выставляется в начале пайплайна при
+# первом ритуале (переживает сабшелл пайпа — это запись на ФС, не переменная).
+# RITE_HW_REBOOT=1 печатается в stdout, чтобы WebUI показал тост и подстраховал.
+if [ -f "$SPECTER_DIR/.consecrated" ] && [ ! -f "$SPECTER_DIR/.hw_reboot_done" ]; then
+  : > "$SPECTER_DIR/.hw_reboot_done" 2>/dev/null || true
+  echo "RITE_HW_REBOOT=1"
+  echo "Печать наложена — устройство перезагрузится через 5 секунд для железного фикса"
+  _kri_reb='sleep 5; sync; svc power reboot 2>/dev/null || /system/bin/reboot 2>/dev/null || reboot 2>/dev/null'
+  if command -v setsid >/dev/null 2>&1; then
+    setsid sh -c "$_kri_reb" >/dev/null 2>&1 &
+  else
+    nohup sh -c "$_kri_reb" >/dev/null 2>&1 &
+  fi
+fi
+
 echo "Action has ended, please exit"
 exit 0

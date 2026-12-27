@@ -4,10 +4,11 @@ on:
   push:
     tags:
       - 'v*'
+      - 'V*'
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag, e.g. v1.0.1'
+        description: 'Release tag, e.g. V1'
         required: true
       private_chat:
         description: 'Also deliver the build to this private Telegram chat id (optional)'

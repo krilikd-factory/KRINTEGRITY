@@ -112,17 +112,61 @@ MODULES_DIR=/data/adb/modules
 BK="$MODPATH/krintegrity_backends"
 TRICKY_DIR=/data/adb/tricky_store
 
-# --- Remove backend modules left by older KRINTEGRITY / standalone installs ---
-# These are exactly the extra modules ("каша") the all-in-one gets rid of. Their
-# DATA dirs ($TRICKY_DIR, $TEESIM_DIR, the PIF config) are left intact below.
-for _old in tricky_store teesim TA_utl oh_my_keymint; do
-  for _od in "$MODULES_DIR/$_old" "${MODULES_DIR}_update/$_old"; do
+# --- Purge conflicting modules and clean their foreign traces in /data/adb -----
+# KRINTEGRITY is a true all-in-one. A second keystore/TEE/PIF module fighting over
+# the same props, keybox or zygisk slot breaks attestation ("каши" из модулей их
+# много). On install we remove every known conflicting module — exact ids PLUS a
+# heuristic by id/display-name that catches renamed or unknown variants — and we
+# wipe ONLY traces that are clearly foreign.
+#
+# NEVER touched, because KRINTEGRITY reuses them (wiping would destroy its own
+# keybox/fingerprint/engine): $TRICKY_DIR (keybox.xml/target.txt/patch),
+# /data/adb/pif.json + /data/adb/pif.prop (PIF config it inherits), $OMK_DIR and
+# $OMK_RESTART_DIR (our vendored engine), $SPECTER_DIR (control config), the
+# playintegrityfork stash, and the root managers (ksu/ap/magisk/zygisksu).
+
+# Module ids that must survive whatever any heuristic says.
+_kri_keep=" krintegrity playintegrityfork "
+
+# Exact conflict ids — competing keystore/TEE engines, PIF forks and addons.
+_kri_conflict_ids="tricky_store trickystore oh_my_keymint custommykeymint keymint teesim TA_utl TA_enhanced tsupport tsupport-advance Yurikey yurikey sensitive_props integritybox playintegrityfix safetynet-fix safetynet_fix"
+
+_kri_removed=0
+_kri_purge_mod() {   # $1 = module id
+  case "$_kri_keep" in *" $1 "*) return 0 ;; esac
+  for _od in "$MODULES_DIR/$1" "${MODULES_DIR}_update/$1"; do
     if [ -d "$_od" ]; then
-      rm -rf "$_od" 2>/dev/null && ui_print "- Removed old sibling module: $_old"
+      rm -rf "$_od" 2>/dev/null && { ui_print "  ✕ removed conflicting module: $1"; _kri_removed=$((_kri_removed + 1)); }
     fi
   done
+}
+
+# 1) exact ids
+for _cid in $_kri_conflict_ids; do _kri_purge_mod "$_cid"; done
+
+# 2) heuristic sweep by id/name (the stash carries no module.prop, so it is skipped)
+if [ -d "$MODULES_DIR" ]; then
+  for _mp in "$MODULES_DIR"/*/module.prop; do
+    [ -f "$_mp" ] || continue
+    _mid=$(sed -n 's/^id=//p' "$_mp" 2>/dev/null | head -n1)
+    [ -n "$_mid" ] || continue
+    case "$_kri_keep" in *" $_mid "*) continue ;; esac
+    _mname=$(sed -n 's/^name=//p' "$_mp" 2>/dev/null | head -n1)
+    _probe=$(printf '%s %s' "$_mid" "$_mname" | tr 'A-Z' 'a-z')
+    case "$_probe" in
+      *tricky*store*|*trickystore*|*keymint*|*teesim*|*tee?simulator*|*tsupport*|*yurikey*|*integritybox*|*playintegrityfix*|*safetynet*fix*|*sensitive?props*|*tricky?addon*)
+        _kri_purge_mod "$_mid" ;;
+    esac
+  done
+fi
+
+# 3) clean clearly-foreign DATA traces (never the paths KRINTEGRITY reuses).
+for _ft in "$TEESIM_DIR"; do
+  [ -n "$_ft" ] && [ -d "$_ft" ] && rm -rf "$_ft" 2>/dev/null && ui_print "  ✕ cleaned foreign trace: $_ft"
 done
-unset _old _od
+
+[ "$_kri_removed" -gt 0 ] && ui_print "- Purged $_kri_removed conflicting module(s) — KRINTEGRITY stands alone"
+unset _old _od _cid _mp _mid _mname _probe _ft _kri_conflict_ids _kri_keep _kri_removed
 
 # ---- KriKey (OMK) engine — the SINGLE vendored keystore engine ----------
 # KriKey's Rust KeyMint v300 replacement: it GENERATES the whole

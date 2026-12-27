@@ -67,7 +67,11 @@
       kb_auto_replace: "Автозамена нездорового keybox",
       kb_auto_replace_sub: "Менять AOSP/отозванный/просроченный при ритуале",
       kb_proactive: "Упреждающее обновление",
-      kb_proactive_sub: "Планировщик следит за свежестью каждый час",
+      kb_proactive_sub: "Планировщик проверяет свежесть keybox по таймеру",
+      kb_interval_title: "Интервал проверки", kb_hr: "ч",
+      kb_interval_custom: "Свой интервал (часы)", kb_interval_apply: "Задать",
+      kb_interval_note: "Как часто планировщик проверяет и заменяет отозванный/просроченный keybox.",
+      toast_hw_reboot: "Целостность закреплена Печатью — устройство перезагрузится для железного фикса",
       kb_store_title: "Хранилище keybox", kb_store_search: "Поиск по источнику…",
       kb_store_hint: "Нажмите «обновить», чтобы загрузить каталог.",
       kb_store_empty: "Ничего не найдено", kb_store_offline: "Каталог недоступен (нет сети?)",
@@ -184,7 +188,11 @@
       kb_auto_replace: "Auto-replace unhealthy keybox",
       kb_auto_replace_sub: "Swap AOSP/revoked/expired during the rite",
       kb_proactive: "Proactive refresh",
-      kb_proactive_sub: "Scheduler checks freshness hourly",
+      kb_proactive_sub: "The scheduler checks keybox freshness on a timer",
+      kb_interval_title: "Check interval", kb_hr: "h",
+      kb_interval_custom: "Custom interval (hours)", kb_interval_apply: "Set",
+      kb_interval_note: "How often the scheduler checks and replaces a revoked/expired keybox.",
+      toast_hw_reboot: "Integrity sealed — the device will reboot to lock in the hardware fix",
       kb_store_title: "Keybox storage", kb_store_search: "Search by source…",
       kb_store_hint: "Press refresh to load the catalog.",
       kb_store_empty: "Nothing found", kb_store_offline: "Catalog unavailable (offline?)",
@@ -413,6 +421,40 @@
     return run("sh " + CFG_SH + " set " + key + " " + String(val) + " 2>/dev/null");
   }
 
+  // Proactive keybox refresh interval. The scheduler reads keybox_watch_interval
+  // (seconds, default 3600); the UI presents it in hours with presets + a custom
+  // field, and is shown only while the proactive-refresh switch is on.
+  function kbIntervalHours() {
+    var sec = parseInt(cfg("keybox_watch_interval", "3600"), 10);
+    if (!(sec > 0)) sec = 3600;
+    var h = Math.round(sec / 3600);
+    return h < 1 ? 1 : h;
+  }
+  function renderKbInterval() {
+    var box = $("kb-watch-timer"); if (!box) return;
+    var on = cfgBool("toggle_keybox_info", true);
+    box.hidden = !on;
+    if (!on) return;
+    var h = kbIntervalHours();
+    var cur = $("kb-interval-cur"); if (cur) cur.textContent = h + " " + t("kb_hr");
+    var matched = false;
+    $$("#seg-kb-interval button").forEach(function (b) {
+      var sel = parseInt(b.getAttribute("data-hours"), 10) === h;
+      if (sel) matched = true;
+      b.setAttribute("aria-pressed", String(sel));
+    });
+    var inp = $("kb-interval-input"); if (inp) inp.value = matched ? "" : String(h);
+  }
+  function applyKbInterval(hours) {
+    var h = parseInt(hours, 10);
+    if (!(h >= 1)) { toast(t("toast_err"), "err"); return; }
+    if (h > 720) h = 720;
+    cfgSet("keybox_watch_interval", h * 3600).then(function () {
+      renderKbInterval();
+      toast(t("toast_saved"));
+    });
+  }
+
   /* ------------------------------------------------------------------- UI */
   function toast(msg, kind) {
     var el = $("toast");
@@ -593,6 +635,7 @@
     // keybox switches
     setSwitch("sw-force-keybox", cfgBool("toggle_keybox_auto_replace", true));
     setSwitch("sw-kb-watch", cfgBool("toggle_keybox_info", true));
+    renderKbInterval();
 
     // ---- engine view (single engine, presented as the KRILIKD FACTORY forge)
     var _enOn = ks.id && ks.id !== "none";
@@ -626,7 +669,7 @@
     var mv = info.version || "";
     $("brand-ver").textContent = t("brand_sub");
     $("foot-name").textContent = "KRINTEGRITY";
-    $("foot-ver").textContent = mv || "v1.0.0";
+    $("foot-ver").textContent = mv || "V1";
 
     // ---- credits
     renderCredits();
@@ -679,7 +722,7 @@
     if (s.length <= 8) return s.toUpperCase();
     return (s.slice(0, 4) + "…" + s.slice(-4)).toUpperCase();
   }
-  function readModuleVer() { return S.info && S.info.version ? S.info.version : "v1.0.0"; }
+  function readModuleVer() { return S.info && S.info.version ? S.info.version : "V1"; }
 
   function renderCredits() {
     // Masonic "Brotherhood": krilikd shown as the Grand Master (prominent, lit),
@@ -837,7 +880,20 @@
       finish(function () {
         setBusy(btn, false);
         if (r.code === 124) toast(t("rite_bg"));
-        else if (r.code === 0 || (r.stdout || "").indexOf("pipeline completed") >= 0) toast(t("rite_done"));
+        else if (r.code === 0 || (r.stdout || "").indexOf("pipeline completed") >= 0) {
+          // First-ever consecration asks for ONE clean reboot so the hardware fix
+          // (a fresh keystore2 injection from a cold boot) locks DEVICE/STRONG in.
+          // action.sh already scheduled it server-side; the WebUI reinforces it so
+          // the reboot is reliable from here too. Marker-gated server-side → fires once.
+          if ((r.stdout || "").indexOf("RITE_HW_REBOOT=1") >= 0) {
+            toast(t("toast_hw_reboot"));
+            window.setTimeout(function () {
+              try { run("svc power reboot 2>/dev/null || /system/bin/reboot 2>/dev/null || reboot 2>/dev/null"); } catch (e) {}
+            }, 5000);
+          } else {
+            toast(t("rite_done"));
+          }
+        }
         else toast(t("toast_err"), "err");
         refresh();
       });
@@ -1318,6 +1374,9 @@
 
   function switchTo(view) {
     $$(".view").forEach(function (v) { v.hidden = (v.id !== "v-" + view); });
+    // Tag the root with the active view so CSS can tailor each tab — notably the
+    // overview, which is laid out to fit any screen/DPI with no scroll.
+    document.documentElement.setAttribute("data-view", view);
     $$(".tabbar button").forEach(function (b) {
       var cur = b.getAttribute("data-view") === view;
       b.classList.toggle("is-active", cur);
@@ -1333,7 +1392,12 @@
         loadTakrList();
       }, function () { loadTakrList(); });
     }
-    if (view === "engine" && !S._devSeen) { S._devSeen = 1; loadDevicesCached(); loadPifFlags(); }
+    if (view === "engine" && !S._devSeen) {
+      S._devSeen = 1;
+      // Defer the engine's shell-backed loads to AFTER the tab has painted, so the
+      // switch feels instant instead of blocking on pif_devices / pif_flags execs.
+      window.setTimeout(function () { loadDevicesCached(); loadPifFlags(); }, 0);
+    }
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -1378,7 +1442,7 @@
     var info = S.info || {}, kb = S.keybox || {}, ks = S.keystore || {};
     var ver = computeVerdict();
     var L = [];
-    L.push("KRINTEGRITY " + (info.version || "v1.0.0"));
+    L.push("KRINTEGRITY " + (info.version || "V1"));
     L.push("verdict: " + (ver.strong === "ok" ? "STRONG" : (ver.device === "ok" ? "DEVICE" : "BASIC")));
     L.push("android: " + (info.android || "?") + "  kernel: " + (info.kernel || "?"));
     L.push("root: " + (info.root || "?") + " " + (info.root_sol || ""));
@@ -1543,7 +1607,15 @@
     // separate "Обновить keybox" button that also opened the picker — removed, so
     // the keybox status + fresh catalog now live in one card with no overlap.
     $("sw-force-keybox").addEventListener("click", function () { onSwitch(this, "toggle_keybox_auto_replace"); });
-    $("sw-kb-watch").addEventListener("click", function () { onSwitch(this, "toggle_keybox_info"); });
+    $("sw-kb-watch").addEventListener("click", function () { onSwitch(this, "toggle_keybox_info"); renderKbInterval(); });
+    $$("#seg-kb-interval button").forEach(function (b) {
+      b.addEventListener("click", function () { applyKbInterval(b.getAttribute("data-hours")); });
+    });
+    var _kbIntApply = $("btn-kb-interval-apply"), _kbIntInput = $("kb-interval-input");
+    if (_kbIntApply && _kbIntInput) {
+      _kbIntApply.addEventListener("click", function () { applyKbInterval(_kbIntInput.value); });
+      _kbIntInput.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); applyKbInterval(_kbIntInput.value); } });
+    }
 
     // keybox storage (browse keybox repo, like the keybox addon)
     var kbStoreRefresh = $("btn-kb-store-refresh");

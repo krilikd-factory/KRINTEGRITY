@@ -765,6 +765,35 @@ main{flex:1;padding:4px var(--pad) 120px;display:flex;flex-direction:column;gap:
 .cr-sub{font-size:11.5px;color:var(--text-3);font-family:var(--mono);margin-left:auto}
 .cr-attr{margin-top:14px;font-size:10.5px;color:var(--text-3);opacity:.85;text-align:center}
 
+/* ===================== OVERVIEW: fit any screen/DPI, no scroll =====================
+   On the main tab the view fills the space between the header and the floating
+   tabbar and shrinks its blocks with vh-scaled clamps instead of overflowing, so
+   the whole page is visible without scrolling on any density or screen size. The
+   footer is hidden here (it still shows on the scrolling tabs). */
+html[data-view="overview"] #app{min-height:0;height:100dvh}
+html[data-view="overview"] main{min-height:0;padding-bottom:clamp(78px,11vh,100px);overflow:hidden}
+html[data-view="overview"] .foot{display:none}
+html[data-view="overview"] #v-overview{flex:1;min-height:0;justify-content:center;gap:clamp(7px,1.5vh,14px);animation:none}
+html[data-view="overview"] .hero{padding:clamp(11px,2.1vh,22px) 18px clamp(10px,1.7vh,18px)}
+html[data-view="overview"] .hero-eye{width:clamp(48px,8.2vh,72px);height:clamp(48px,8.2vh,72px);margin-bottom:clamp(5px,1vh,10px)}
+html[data-view="overview"] .hero-eye svg{width:clamp(28px,4.4vh,40px);height:clamp(28px,4.4vh,40px)}
+html[data-view="overview"] .hero-verdict{font-size:clamp(19px,3.2vh,26px)}
+html[data-view="overview"] .hero-desc{margin-top:clamp(3px,.7vh,6px)}
+html[data-view="overview"] .hero-chips{margin-top:clamp(8px,1.5vh,14px)}
+html[data-view="overview"] .rite{padding:clamp(11px,1.9vh,16px) 18px}
+/* On short viewports (small screens / large display-size setting) drop the
+   decorative lines so the essentials — verdict, rite, status — always fit with
+   no scroll. Tall screens (the common case) keep every flourish. */
+@media (max-height:760px){ html[data-view="overview"] .creed{display:none} }
+@media (max-height:680px){ html[data-view="overview"] #v-overview>p.note{display:none} }
+
+/* ===================== Faster tab opens =====================
+   Offscreen cards skip layout/paint until they scroll into view, so a long tab
+   (notably Engine) opens instantly instead of laying out every card at once. The
+   overview is excluded — its no-scroll layout needs real heights. */
+.view:not(#v-overview) .card{content-visibility:auto;contain-intrinsic-size:auto 240px}
+#card-engine-seal{content-visibility:visible}
+
 @media (prefers-reduced-motion:reduce){
   *{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
 }

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru" data-theme="dark">
+<html lang="ru" data-theme="dark" data-view="overview">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
@@ -225,9 +225,28 @@
           <div class="row">
             <div class="row-main">
               <div class="row-title" data-i18n="kb_proactive">Упреждающее обновление</div>
-              <div class="row-sub" data-i18n="kb_proactive_sub">Планировщик следит за свежестью каждый час</div>
+              <div class="row-sub" data-i18n="kb_proactive_sub">Планировщик проверяет свежесть keybox по таймеру</div>
             </div>
             <button class="switch" id="sw-kb-watch" role="switch" aria-checked="false"></button>
+          </div>
+          <div id="kb-watch-timer" hidden>
+            <div class="kv" style="margin:8px 0 6px"><span class="k" data-i18n="kb_interval_title">Интервал проверки</span><span class="tail" id="kb-interval-cur"></span></div>
+            <div class="segmented" id="seg-kb-interval" role="group" aria-label="keybox watch interval">
+              <button data-hours="1" aria-pressed="false"><span>1</span><small data-i18n="kb_hr">ч</small></button>
+              <button data-hours="6" aria-pressed="false"><span>6</span><small data-i18n="kb_hr">ч</small></button>
+              <button data-hours="12" aria-pressed="false"><span>12</span><small data-i18n="kb_hr">ч</small></button>
+              <button data-hours="24" aria-pressed="false"><span>24</span><small data-i18n="kb_hr">ч</small></button>
+              <button data-hours="48" aria-pressed="false"><span>48</span><small data-i18n="kb_hr">ч</small></button>
+            </div>
+            <div class="kv" style="margin:12px 0 6px"><span class="k" data-i18n="kb_interval_custom">Свой интервал (часы)</span></div>
+            <div style="display:flex;gap:8px;align-items:stretch">
+              <input id="kb-interval-input" type="text" inputmode="numeric" maxlength="4" placeholder="8" autocomplete="off" spellcheck="false"
+                style="flex:1;min-width:0;box-sizing:border-box;padding:9px 12px;border-radius:12px;border:1px solid rgba(127,127,127,.28);background:rgba(127,127,127,.08);color:inherit;font:inherit">
+              <button class="btn" id="btn-kb-interval-apply" style="width:auto;flex:0 0 auto;padding-left:18px;padding-right:18px">
+                <span class="spin"></span><span data-i18n="kb_interval_apply">Задать</span>
+              </button>
+            </div>
+            <div class="note hint-eye" id="kb-interval-note" data-i18n="kb_interval_note" style="margin-top:10px">Как часто планировщик проверяет и заменяет отозванный/просроченный keybox.</div>
           </div>
         </div>
       </div>
@@ -471,6 +490,17 @@
         </div>
       </div>
 
+      <div class="card" id="credits-card">
+        <div class="card-head">
+          <svg class="ico" viewBox="0 0 24 24" fill="none"><use href="#i-key"/></svg>
+          <h2 data-i18n="dv_credits">Братство авторов</h2>
+        </div>
+        <div class="card-rule"></div>
+        <div class="card-body">
+          <div class="note" id="credits-body"></div>
+        </div>
+      </div>
+
       <div class="card">
         <div class="card-head">
           <svg class="ico" viewBox="0 0 24 24" fill="none"><use href="#i-doc"/></svg>
@@ -494,17 +524,6 @@
               <span class="spin"></span><span data-i18n="dv_logs">Журнал</span>
             </button>
           </div>
-        </div>
-      </div>
-
-      <div class="card" id="credits-card">
-        <div class="card-head">
-          <svg class="ico" viewBox="0 0 24 24" fill="none"><use href="#i-key"/></svg>
-          <h2 data-i18n="dv_credits">Братство авторов</h2>
-        </div>
-        <div class="card-rule"></div>
-        <div class="card-body">
-          <div class="note" id="credits-body"></div>
         </div>
       </div>
     </section>
