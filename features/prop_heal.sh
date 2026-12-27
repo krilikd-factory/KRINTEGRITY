@@ -29,5 +29,8 @@ sleep 10
 unset _i
 
 # Rebuild the context detectors flag, only if abnormal (no --force).
-resetprop -c u:object_r:system_prop:s0 2>/dev/null || true
-log_i "PROP_HEAL" "system_prop rebuilt if abnormal (resetprop tombstones healed)"
+if resetprop -c u:object_r:system_prop:s0 2>/dev/null; then
+  log_i "PROP_HEAL" "system_prop checked (rebuilt if abnormal; tombstones healed)"
+else
+  log_i "PROP_HEAL" "system_prop heal skipped (resetprop -c unavailable or failed)"
+fi

@@ -20,7 +20,11 @@ _cleaned=0
 # `resetprop` line also matches the VALUE field, so an unrelated prop whose value
 # merely contains a ROM word (a cursor theme "...rising...", a ringtone "Bliss.ogg")
 # would be wrongly blanked. Name-first keeps the sweep to genuine ROM-named props.
-_props=$(resetprop 2>/dev/null | cut -d'[' -f2 | cut -d']' -f1 | grep -iE "$_crom" || true)
+# Anchor each ROM word to a name-component boundary (start, or a `.` `_` `-`): a
+# short word like "arrow" then matches `ro.arrow.*` / `ro.arrowos.*` but NOT an
+# unrelated name that merely contains it (e.g. a `...narrowband...` prop). An
+# unanchored substring grep would still blank unrelated props.
+_props=$(resetprop 2>/dev/null | cut -d'[' -f2 | cut -d']' -f1 | grep -iE "(^|[._-])($_crom)" || true)
 for _prop in $_props; do
   [ -z "$_prop" ] && continue
   [ -z "$(resetprop "$_prop" 2>/dev/null)" ] && continue
