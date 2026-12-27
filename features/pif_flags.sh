@@ -1,6 +1,6 @@
 #!/system/bin/sh
 # shellcheck shell=ksh
-# KRINTEGRITY — PlayIntegrityFork advanced-flags editor feed + apply.
+# KRINTEGRITY — KriPIF advanced-flags editor feed + apply.
 #   pif_flags.sh list            -> webroot/json/pif_flags.json (current values)
 #   pif_flags.sh set <flag> <0|1>  -> write one flag, then refresh GMS to apply
 #

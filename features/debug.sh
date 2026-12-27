@@ -31,7 +31,7 @@ _filter_log() {
 }
 
 echo "========================================"
-echo "  Specter Debug Summary [$_filter_level]"
+echo "  KRINTEGRITY Debug Summary [$_filter_level]"
 echo "========================================"
 echo ""
 
@@ -80,7 +80,7 @@ done
 echo "  Total: $((_total / 1024)) KB ($_total bytes)"
 echo ""
 
-echo "=== logcat (last 20 Specter lines) ==="
+echo "=== logcat (last 20 control-plane lines) ==="
 if command -v logcat >/dev/null 2>&1; then
   logcat -d -s Specter 2>/dev/null | tail -20 || echo "  (logcat unavailable)"
 else

@@ -254,7 +254,7 @@ pif_apply_preferred() {
   if [ -z "$_choice" ]; then
     _bl=$(cfg_get pif_blacklist '')
     if [ -n "$_bl" ]; then
-      log_i "PIF" "Blacklist configured, Specter selecting random Canary device..."
+      log_i "PIF" "Blacklist configured, selecting random Canary device..."
       _choice=$(pif_choose_random_canary "$_bl") || _choice=""
       if [ -z "$_choice" ]; then
         log_w "PIF" "Failed to select device from Canary pool"

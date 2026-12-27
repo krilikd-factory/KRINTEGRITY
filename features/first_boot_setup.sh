@@ -46,20 +46,13 @@ case "$KSM_FORMAT" in
     ;;
 esac
 
-log_i "FIRST_BOOT" "Waiting for network..."
-for _sec in 1 2 3 4 5 6 7 8 9 10; do check_network 2>/dev/null && break; sleep 1; done
-unset _sec
+# Consecration is MANUAL (owner request): the full integrity rite is NOT run
+# automatically on boot. The device comes up with the keystore engine and the
+# boot-state props only; the rite (targets · keybox · fingerprint · patch, and the
+# one-time Play re-cert) runs ONLY when the user taps "Освятить устройство" in the
+# WebUI, or the Action button on the module card — both execute action.sh. So
+# first-boot setup just preserves the existing config above and leaves a hint.
+: > "$SPECTER_DIR/.awaiting_consecration" 2>/dev/null || true
 
-log_i "FIRST_BOOT" "Running full integrity pipeline"
-SPECTER_FIRST_BOOT=1 sh "$MODDIR/../action.sh" || log_e "FIRST_BOOT" "action.sh failed (exit $?)"
-
-# One-time only: after the FIRST fix, fully clear Play services so it drops the
-# stale "not certified" verdict and re-attests on the new chain (makes Wallet
-# show "phone meets security standards"). This signs Google accounts out once;
-# later fixes never do it (the script stamps a marker and the pipeline otherwise
-# uses the safe cache-only refresh). Gated by toggle_firstboot_gms_clear.
-log_i "FIRST_BOOT" "Running one-time GMS first-clear"
-SPECTER_FIRST_BOOT=1 sh "$MODDIR/gms_firstclear.sh" || log_e "FIRST_BOOT" "gms_firstclear.sh failed (exit $?)"
-
-log_i "FIRST_BOOT" "First-boot setup complete"
+log_i "FIRST_BOOT" "First-boot setup complete — consecration is manual (tap \"Освятить устройство\")"
 exit 0

@@ -5,7 +5,7 @@ MODDIR=${0%/*}
 . "$MODDIR/../lib/constants.sh"
 
 detect_keystore_manager
-[ "$KSM" = "omk" ] || die "OhMyKeymint is not active"
+[ "$KSM" = "omk" ] || die "KriKey is not active"
 
 case "${1:-}" in
   --list)

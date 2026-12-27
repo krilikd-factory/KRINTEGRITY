@@ -129,19 +129,19 @@ done
 unset _id _nm _ver _st
 
 sec "ACTIVE KEYSTORE ENGINE (what actually serves attestation)"
-# OhMyKeymint (the engine on the owner's passing device)
+# KriKey (the engine on the owner's passing device)
 OMK_DATA=/data/misc/keystore/omk
 if [ -d "$OMK_DATA" ] || [ -d /data/adb/modules/oh_my_keymint ] || [ -d /data/adb/omk ]; then
-	printf 'OMK (OhMyKeymint): PRESENT\n'
+	printf 'OMK (KriKey): PRESENT\n'
 	printf '  module.prop: '
 	sed -n 's/^version=/  version=/p;s/^versionCode=/  versionCode=/p' \
 		/data/adb/modules/oh_my_keymint/module.prop 2>/dev/null | tr '\n' ' '; printf '\n'
 	printf '  daemon running: %s\n' "$(pgrep -f '/daemon$' >/dev/null 2>&1 && echo yes || pidof daemon >/dev/null 2>&1 && echo yes || echo '?')"
 	[ -d "$OMK_DATA" ] && printf '  data dir: %s\n' "$OMK_DATA" && ls -l "$OMK_DATA" 2>/dev/null | sed 's/^/    /'
 fi
-# TrickyStore
+# KriKey
 if [ -d /data/adb/tricky_store ]; then
-	printf 'TrickyStore: PRESENT (data /data/adb/tricky_store)\n'
+	printf 'KriKey: PRESENT (data /data/adb/tricky_store)\n'
 	printf '  tee_status: %s\n' "$(cat /data/adb/tricky_store/tee_status 2>/dev/null || echo '(none)')"
 fi
 # teesim

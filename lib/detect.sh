@@ -66,7 +66,7 @@ _pif_prop() {
   # stash (its autopif tooling / marker) is present, so the pipeline still runs.
   for _pd in "$MODULES_BASE/playintegrityfork" "${MODULES_BASE}_update/playintegrityfork"; do
     if [ -f "$_pd/.pif_stash" ] || [ -f "$_pd/autopif4.sh" ]; then
-      printf '%s\n' "PlayIntegrityFork"; unset _pp _pd; return 0
+      printf '%s\n' "KriPIF"; unset _pp _pd; return 0
     fi
   done
   unset _pp _pd; return 1

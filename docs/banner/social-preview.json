@@ -10,15 +10,15 @@
   "foot": "packaged by krilikd · the lodge",
   "left": [
     ["Play Integrity", "· STRONG"],
-    ["Software TEE", "· TEESimulator"],
-    ["Keystore", "· TrickyStoreOSS"],
+    ["Software TEE", "· KriKey"],
+    ["Keystore", "· KriKey"],
     ["Keybox", "management"],
-    ["Fingerprint", "· PIF profile"]
+    ["Fingerprint", "· KriPIF profile"]
   ],
   "right": [
-    ["One module", "· four backends"],
+    ["One module", "· auto engine"],
     ["Target", "manager"],
-    ["Widevine L1", "restore"],
+    ["Fresh keybox", "· TAKR"],
     ["Conflict", "resolution"],
     ["WebUI", "· RU / EN"]
   ]

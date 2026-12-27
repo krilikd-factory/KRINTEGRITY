@@ -30,7 +30,7 @@ trap 'rm -f "$_src" 2>/dev/null' EXIT
 log_i "KEYBOX" "Importing keybox from TAKR ($KEYBOX_REPO_URL)"
 
 detect_keystore_manager
-ksm_available || die "No keystore manager (Tricky Store / TEESimulator / OhMyKeymint) data directory found"
+ksm_available || die "No keystore engine (KriKey) data directory found"
 
 # It must be a real keybox: an attestation key block and an identifier. Match the
 # algorithm attribute tolerantly (case, quote style, surrounding spacing) — a

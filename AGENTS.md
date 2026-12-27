@@ -3,7 +3,7 @@
 KRINTEGRITY — слой **аттестации** стека KRILIKD: Play Integrity, keystore/TEE-аттестация и
 скрытие рута одним флешируемым модулем. Это control plane (на основе Specter), который
 **вендорит и ведёт** свои движки внутри ЕДИНСТВЕННОГО модуля (true All-in-One): в менеджере
-виден только `krintegrity`, без отдельных PIF/TEESimulator/TrickyStore. Отвечай владельцу по-русски.
+виден только `krintegrity`, без отдельных модулей движков (KriKey/KriPIF). Отвечай владельцу по-русски.
 
 Релизная ветка — `main`; перед работой сверься с `git log origin/main`. Рабочая ветка для
 правок — та, что указана в задании; PR не создавать, пока владелец не попросит.
@@ -19,7 +19,7 @@ KRINTEGRITY — слой **аттестации** стека KRILIKD: Play Integ
 - `features/` — действия WebUI и пайплайна (keybox, pif, security_patch, gms,
   gms_firstclear, omk_early, play_report…).
 - `krintegrity_backends/` — вендоренные движки, запускаются ИЗ самого модуля
-  (не отдельные модули): `omk/` (CustomMyKeymint — keystore2-демоны `daemon`+`daemon-injector`,
+  (не отдельные модули): `omk/` (KriKey — keystore2-демоны `daemon`+`daemon-injector`,
   данные в `/data/misc/keystore/omk`; SELinux-правила слиты в корневой `sepolicy.rule`),
   `pif/` (его `zygisk/<abi>.so` хостится в корневом `zygisk/` — PIF держит zygisk-слот,
   OMK для STRONG zygisk не нужен).
@@ -45,7 +45,7 @@ KRINTEGRITY — слой **аттестации** стека KRILIKD: Play Integ
 - **Один владелец на поверхность.** KRINTEGRITY — единственный писатель свойств аттестации,
   когда установлен; KriSUSFS отдаёт их через `stack_props_owned()`. Не дублировать проходы
   (PIF не должен повторно ставить boot-state ключи, которые ставит `lib/props.sh`).
-- **Ровно один keystore-движок активен.** Это OMK (CustomMyKeymint); других нет.
+- **Ровно один keystore-движок активен.** Это OMK (KriKey); других нет.
 - При правке функции обновляй её спутников: README (EN/RU), тексты WebUI (RU/EN), CHANGELOG.
 - Никогда не добавляй в репозиторий серийники, IMEI, данные аккаунтов, идентификаторы сети
   или логи устройства.

@@ -45,7 +45,7 @@ pif_module_id() {
 : "${TARGET_TXT:=$TRICKY_DIR/target.txt}"
 : "${TRICKY_CONFIG:=$TRICKY_DIR/config.ini}"
 : "${SECURITY_PATCH_FILE:=$TRICKY_DIR/security_patch.txt}"
-# TrickyStoreOSS generate-mode switch. teeBroken=true makes the engine GENERATE
+# KriKey generate-mode switch. teeBroken=true makes the engine GENERATE
 # the attestation chain from the keybox instead of leaf-patching the real RKP/TEE
 # chain — required on an unlocked bootloader (and on Android 13+ RKP devices the
 # real path reports the true unlocked RootOfTrust, which only full generation
@@ -91,7 +91,7 @@ pif_prop_candidates() {
 }
 
 # KRINTEGRITY owns keystore attestation through the active engine, so
-# PlayIntegrityFork must NOT install its own keystore provider: spoofProvider=1
+# KriPIF must NOT install its own keystore provider: spoofProvider=1
 # makes PIF serve AOSP/software attestation and overrides the engine's hardware
 # (keybox-generated) chain → MEETS_DEVICE / STRONG fail. Force spoofProvider to
 # the configured value (cfg pif_spoof_provider, default 0) in every *.prop PIF
@@ -117,7 +117,7 @@ pif_enforce_provider() {
   unset _pep_val _pep_f _pep_cur
 }
 
-# -- OhMyKeymint (OMK) paths (defaults, overridable by env) --
+# -- KriKey (OMK) paths (defaults, overridable by env) --
 # v3.0.0: OMK is the SINGLE keystore engine and is vendored INSIDE KRINTEGRITY
 # (binaries under $OMK_HOME), not a separate oh_my_keymint module. OMK_MODULE is
 # kept only so a legacy standalone install is still detected and disabled.
@@ -130,7 +130,7 @@ pif_enforce_provider() {
 # Snapshot that gates post-fs-data early patch replay (version=1 marks "synced").
 : "${OMK_PATCH_SNAPSHOT:=$OMK_DIR/data/security_patch_defaults.toml}"
 
-# -- JingMatrix TEESimulator (id=teesim); RS still uses TRICKY_DIR --
+# -- JingMatrix KriKey (id=teesim); RS still uses TRICKY_DIR --
 : "${TEESIM_DIR:=/data/adb/teesim}"
 : "${TEESIM_CONFIG:=$TEESIM_DIR/config.json}"
 : "${TEESIM_KEYBOX:=$TEESIM_DIR/keybox.xml}"

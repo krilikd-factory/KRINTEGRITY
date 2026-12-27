@@ -51,9 +51,7 @@ _prop_value() {
 
 _module_id_for() {
   case "$1" in
-    trickystore) printf '%s' "tricky_store" ;;
-    teesim) printf '%s' "teesim" ;;
-    omk) printf '%s' "${OMK_MODULE##*/}" ;;
+    omk) printf '%s' "krintegrity" ;;
     pif) pif_module_id | tr -d '\n' ;;
     zygisk) printf '%s' "zygisksu" ;;
     *) printf '%s' "$1" ;;
@@ -197,7 +195,7 @@ else
   _emit_module "keystore" "$KSM_NAME" "$(_module_version "$KSM" 2>/dev/null || true)" "$_rows"
 fi
 
-# ── Play Integrity Fix ──────────────────────────────────────
+# ── KriPIF ──────────────────────────────────────
 _pif_present=0
 _pif_dir="$PIF_DIR"
 if [ -f "$_pif_dir/module.prop" ]; then

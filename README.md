@@ -8,11 +8,11 @@
 </p>
 
 <p align="center"><strong>Play Integrity, hardware-keystore attestation and root-hiding — one drop-in module.</strong></p>
-<p align="center">🔑 One flashable module: an attestation <b>control plane</b> that bundles and drives a software TEE (TEESimulator), the TrickyStoreOSS keystore, PlayIntegrityFork and a Tricky Addon target manager — all from one masonic WebUI. For KernelSU and forks, APatch and Magisk.</p>
+<p align="center">🔑 One flashable module: an attestation <b>control plane</b> with a single automatic keystore engine (<b>KriKey</b>) and device‑fingerprint component (<b>KriPIF</b>) vendored inside — it builds the attestation chain, keeps the security patch synchronised and re‑certifies Google Play by itself, all from one masonic WebUI. For KernelSU and forks, APatch and Magisk.</p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/PLAY_INTEGRITY-BASIC_·_DEVICE_·_STRONG-16a34a?style=for-the-badge" alt="Play Integrity levels">
-  <img src="https://img.shields.io/badge/ENGINE-TEESimulator_·_TrickyStoreOSS-0f766e?style=for-the-badge" alt="Attestation engines">
+  <img src="https://img.shields.io/badge/ENGINE-KriKey_·_KriPIF-0f766e?style=for-the-badge" alt="Attestation engine">
   <img src="https://img.shields.io/badge/WEBUI-RU_%2F_EN_·_AMOLED_%2F_GLASS-f59e0b?style=for-the-badge" alt="WebUI">
   <img src="https://img.shields.io/badge/LICENSE-GPL--3.0-334155?style=for-the-badge" alt="GPL-3.0">
 </p>
@@ -42,34 +42,31 @@ KRINTEGRITY is the **attestation** layer of the KRILIKD stack. The five projects
 
 ## ⚡ What is KRINTEGRITY?
 
-KRINTEGRITY is a rebranded, extended **Specter** control plane. Instead of making you install and wire four separate modules, it bundles them as **managed backends** and drives them from one place:
+KRINTEGRITY is an extended attestation control plane. Instead of making you install and wire several separate modules, it vendors one automatic keystore engine and the fingerprint component inside the single module and drives everything from one place:
 
-- **TrickyStoreOSS** (beakthoven) — the **default keystore engine**. In generate mode (`tee_status=teeBroken=true`, on by default) it builds the whole attestation chain from the keybox, so it returns **DEVICE/STRONG** on an unlocked bootloader and on Android 13+ RKP devices, where the real attestation path reports the true (unlocked) boot state and cannot be leaf‑patched.
-- **TEESimulator** (JingMatrix) — an in‑process reference KeyMint TA, selectable as the alternative. Exactly **one** keystore engine is active at a time.
-- **PlayIntegrityFork** (osm0sis & chiteroman) — in‑process fingerprint / props spoofing for the BASIC + DEVICE verdict.
-- **Tricky Addon** (KOWX712) — the target‑list manager and keybox storage.
+- **KriKey** — the single automatic keystore engine, vendored and run from inside the module. Its keystore daemon GENERATES the whole attestation chain from the keybox and its injector patches keystore2 (both TEE and StrongBox), so it returns **DEVICE/STRONG** on an unlocked bootloader and on Android 13+ RKP devices, where the real attestation path reports the true (unlocked) boot state and cannot be leaf‑patched. Exactly **one** keystore engine is active — no choice to make.
+- **KriPIF** — in‑process device‑fingerprint / props component for the BASIC + DEVICE verdict; it keeps the module's single Zygisk slot while KriKey delivers STRONG through its daemons.
 
-Everything is controlled from the **masonic WebUI**: the attestation verdict, keystore engine choice, keybox management, the PIF device profile, the security patch and Widevine L1.
+Everything is controlled from the **masonic WebUI**: the attestation verdict, keybox management, the device profile and the security patch. Open attribution for the vendored components is in [CREDITS.md](CREDITS.md).
 
 ## ✨ Highlights
 
 | Area | What you get |
 |:---|:---|
 | 🏅 **Play Integrity** | BASIC · DEVICE · STRONG from one module; the WebUI estimates from the keybox, the engine and the profile which level is within reach. |
-| 🔐 **Two keystore engines** | Hardware‑path TrickyStoreOSS (default — generate mode `teeBroken` builds the chain from the keybox → DEVICE/STRONG on unlocked / RKP devices) or software‑TEE TEESimulator; switch and reboot, exactly one active. PlayIntegrityFork's `spoofProvider` is kept **off** so the engine owns the keystore. |
+| 🔐 **Automatic keystore engine** | **KriKey** builds the attestation chain from the keybox and injects it into keystore2 → DEVICE/STRONG on unlocked / RKP devices. Exactly one engine, always active — nothing to pick. KriPIF's `spoofProvider` is kept **off** so the engine owns the keystore. |
 | 🗝️ **Keybox management** | Status, validity, Google‑revocation and RKP‑expiry checks, auto‑replace of an unhealthy keybox, the live **TAKR** repository, and a **fresh‑keybox list** drawn from the live TAKR index (the five freshest *valid* keyboxes, newest first; tap one to open the repository and install). |
-| 📱 **PIF device profile** | Pick a Pixel device profile, or switch on the daily refresh of a valid Pixel fingerprint (off by default). |
+| 📱 **KriPIF device profile** | Pick a Pixel device profile, or switch on the daily refresh of a valid Pixel fingerprint (off by default). |
 | 🩹 **Security patch** | Spoof the Android security‑patch level from the device (`build.prop`), the latest Pixel bulletin or a synthetic current‑month value — or pin a custom date — straight from the WebUI (off by default: the device's real patch is used). |
-| 🎯 **Protected‑apps editor** | A TrickyStore‑style editor on the Engine tab: search, select‑all / clear‑all and a per‑app toggle over every installed app (with labels), applied in one write. The Google/GMS core apps stay protected and are shown locked. |
-| 🎚️ **PIF flags editor** | Toggle the seven PlayIntegrityFork flags live (`spoofBuild`, `spoofProps`, `spoofProvider`, `spoofSignature`, `spoofVendingFinger`, `spoofVendingSdk`, `verboseLogs`); `spoofProvider` is guarded to stay **off** so the engine keeps the hardware chain. |
+| 🎯 **Protected‑apps editor** | A per‑app target editor on the Engine tab: search, select‑all / clear‑all and a per‑app toggle over every installed app (with labels), applied in one write. The Google/GMS core apps stay protected and are shown locked. |
+| 🎚️ **KriPIF flags editor** | Toggle the seven device‑fingerprint flags live (`spoofBuild`, `spoofProps`, `spoofProvider`, `spoofSignature`, `spoofVendingFinger`, `spoofVendingSdk`, `verboseLogs`); `spoofProvider` is guarded to stay **off** so the engine keeps the hardware chain. |
 | ♻️ **Safe Play/GMS refresh** | One tap force‑stops GMS/Play and clears **only** their cache so Play Integrity re‑attests — never `pm clear`, so Google accounts and a paired Wear OS watch survive. |
-| 🎬 **Widevine L1** | Optional DRM L1 restore for HD streaming (Qualcomm devices with the vendor `KmInstallKeybox` tool). |
-| 🧩 **One module, four backends** | PIF, TEESimulator, TrickyStore and Tricky Addon are bundled and driven centrally — no four‑module wiring, no conflicting writers. |
-| 🧷 **Conflict resolution** | Detects and neutralises competing attestation/keystore modules on install (see `config/conflicts.txt`); migrates an existing Specter without wiping your settings. |
-| 🩺 **Diagnostics self‑test** | One tap (“Проверить всё” on the Device tab) runs a read‑only stack self‑test — module, data, keystore engine, keybox health, security patch, PIF, TAKR & rawbin reachability, last integrity rite — as pass / warn / fail rows with a copyable, serial‑masked report. |
+| 🧩 **One self‑contained module** | KriKey and KriPIF are vendored and driven centrally — no multi‑module wiring, no conflicting writers. |
+| 🧷 **Conflict resolution** | Detects and neutralises competing attestation/keystore modules on install (see `config/conflicts.txt`); migrates an existing control‑plane install without wiping your settings. |
+| 🩺 **Diagnostics self‑test** | One tap (“Проверить всё” on the Device tab) runs a read‑only stack self‑test — module, data, keystore engine, keybox health, security patch, KriPIF, TAKR & rawbin reachability, last integrity rite — as pass / warn / fail rows with a copyable, serial‑masked report. |
 | 🪪 **Live status card** | The root‑manager module card reflects the real integrity state on its own — at boot and after any change, not only after the Action button — and shows `🏅 STRONG-ready` when the keybox is strong‑capable (readiness, not a claim the device already passes STRONG — the ground truth is the PI checker / `diagnostics/integrity_tuner.sh`). |
 | 🎨 **Masonic WebUI** | Overview · Keybox · Engine · Device tabs; dark AMOLED, light and Liquid Glass; RU / EN. The "Освятить устройство" rite plays a masonic consecration animation (igniting wards, a turning compass, a pulsing keystone) with a five‑degree progress track. |
-| 📱 **Root managers** | KernelSU and forks, APatch/FolkPatch, Magisk. 64‑bit (`arm64‑v8a` / `x86_64`); on 32‑bit the software‑TEE engine is skipped and the stack falls back to TrickyStoreOSS. |
+| 📱 **Root managers** | KernelSU and forks, APatch/FolkPatch, Magisk. The vendored engine is **arm64‑v8a**. |
 
 ## 📋 Checked on
 
@@ -77,7 +74,7 @@ Only runs that were recorded; nothing is claimed that was not observed on a devi
 
 | Device | Firmware | Root | Hiding | Date | Result |
 | :--- | :--- | :--- | :--- | :---: | :--- |
-| OnePlus (ColorOS) | Android 17, GKI android16‑6.12 | KernelSU‑Next 3.4.2 | SUSFS v2.4.0 (GKI) + KriSUSFS | 2026‑12‑26 | Play Integrity **MEETS_STRONG_INTEGRITY**; the hardest native detector (`com.scdetector.app`) reports **PASS** with the software‑TEE engine active. Removing KRINTEGRITY flips that detector to Risk 100/100 — attestation is doing the work. |
+| OnePlus (ColorOS) | Android 17, GKI android16‑6.12 | KernelSU‑Next 3.4.2 | SUSFS v2.4.0 (GKI) + KriSUSFS | 2026‑12‑26 | Play Integrity **MEETS_STRONG_INTEGRITY**; the hardest native detector (`com.scdetector.app`) reports **PASS** with the KriKey engine active. Removing KRINTEGRITY flips that detector to Risk 100/100 — attestation is doing the work. |
 
 A report from another phone is welcome in [Issues](https://github.com/krilikd-factory/KRINTEGRITY/issues/new/choose).
 
@@ -94,21 +91,15 @@ Install the whole stack from the bottom layer up:
 
 Only the kernel has to come first. The modules find each other at boot, not at install, so their order is not critical.
 
-Before installing KRINTEGRITY, **remove** any standalone Play Integrity Fork / Fix, Tricky Store (OSS) + addon, TEESimulator, or other attestation modules — KRINTEGRITY bundles and manages its own. The installer also disables known conflicts automatically.
+Before installing KRINTEGRITY, **remove** any standalone Play Integrity, keystore‑attestation or software‑TEE modules — KRINTEGRITY vendors and manages its own. The installer also disables known conflicts automatically.
 
-> Flash the release ZIP from your root manager and reboot. Open the KRINTEGRITY WebUI to see the verdict and choose the engine / keybox / PIF profile.
+> Flash the release ZIP from your root manager and reboot. Open the KRINTEGRITY WebUI to see the verdict and manage the keybox / device profile.
 
-Removing KRINTEGRITY also removes the backend modules it installed (after a reboot); a copy you installed yourself later stays. Your keybox, target lists and PIF profile are kept in `/data/adb` for the next install.
+Your keybox, target lists and device profile are kept in `/data/adb` for the next install.
 
 ## 🔑 Credits & upstreams
 
-KRINTEGRITY is packaged by **krilikd**. It builds on and bundles the work of others, each under its own license — see [CREDITS.md](CREDITS.md) / [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [NOTICE](NOTICE):
-
-- **Specter** control plane — dpejoh
-- **TrickyStoreOSS** — beakthoven (GPL‑3.0)
-- **TEESimulator** — JingMatrix
-- **PlayIntegrityFork** — osm0sis & chiteroman
-- **Tricky Addon** — KOWX712 (Apache‑2.0)
+KRINTEGRITY is packaged by **krilikd**. It builds on and vendors open‑source work, each component under its own license. The full attribution — which upstream project each engine comes from and who authored it — is kept in [CREDITS.md](CREDITS.md), [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), [NOTICE](NOTICE) and the per‑component notices in [`LICENSES/`](LICENSES/).
 
 ## 📜 License
 

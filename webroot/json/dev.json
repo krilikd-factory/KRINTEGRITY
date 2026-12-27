@@ -1,51 +1,37 @@
 [
   {
-    "name": "krilikd",
-    "username": "krilikd",
-    "role": "Packager & Maintainer — the lodge",
-    "github": "https://github.com/krilikd",
-    "avatar": "https://github.com/krilikd.png"
-  },
-  {
-    "name": "dpejoh",
-    "username": "dpejoh",
-    "role": "Upstream — Specter control plane",
-    "github": "https://github.com/dpejoh",
-    "avatar": "https://github.com/dpejoh.png"
-  },
-  {
-    "name": "beakthoven",
-    "username": "beakthoven",
-    "role": "Upstream — TrickyStoreOSS keystore",
-    "github": "https://github.com/beakthoven",
-    "avatar": "https://github.com/beakthoven.png"
-  },
-  {
-    "name": "JingMatrix",
-    "username": "JingMatrix",
-    "role": "Upstream — TEESimulator engine",
-    "github": "https://github.com/JingMatrix",
-    "avatar": "https://github.com/JingMatrix.png"
-  },
-  {
-    "name": "chiteroman",
-    "username": "chiteroman",
-    "role": "Upstream — PlayIntegrityFork",
-    "github": "https://github.com/chiteroman",
-    "avatar": "https://github.com/chiteroman.png"
-  },
-  {
-    "name": "osm0sis",
-    "username": "osm0sis",
-    "role": "Upstream — PlayIntegrityFork",
-    "github": "https://github.com/osm0sis",
-    "avatar": "https://github.com/osm0sis.png"
+    "name": "KRILIKD",
+    "tier": "master",
+    "role": "Великий Мастер · главный разработчик",
+    "role_en": "Grand Master · lead developer",
+    "github": "https://github.com/krilikd"
   },
   {
     "name": "KOWX712",
-    "username": "KOWX712",
-    "role": "Upstream — Tricky Addon",
-    "github": "https://github.com/KOWX712",
-    "avatar": "https://github.com/KOWX712.png"
+    "tier": "keybox",
+    "note": "каталог keybox (TAKR)",
+    "note_en": "keybox catalog (TAKR)",
+    "github": "https://github.com/KOWX712"
+  },
+  {
+    "name": "5ec1cff",
+    "tier": "inspire",
+    "note": "TrickyStore",
+    "note_en": "TrickyStore",
+    "github": "https://github.com/5ec1cff"
+  },
+  {
+    "name": "osm0sis",
+    "tier": "inspire",
+    "note": "Play Integrity Fork",
+    "note_en": "Play Integrity Fork",
+    "github": "https://github.com/osm0sis"
+  },
+  {
+    "name": "chiteroman",
+    "tier": "inspire",
+    "note": "Play Integrity Fork",
+    "note_en": "Play Integrity Fork",
+    "github": "https://github.com/chiteroman"
   }
 ]

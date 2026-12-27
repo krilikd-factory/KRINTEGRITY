@@ -119,7 +119,7 @@ if [ -f "$KEYBOX_FILE" ]; then
     fi
 
     if [ "$KSM" = "omk" ] && cmp -s "$OMK_MODULE/keybox.xml" "$KEYBOX_FILE"; then
-      _source="OhMyKeymint"
+      _source="KriKey"
       _text="Default keybox"
     elif keybox_catalog_fresh || check_network; then
       _history_json=$(keybox_catalog 2>/dev/null || true)
@@ -159,11 +159,11 @@ if [ -f "$KEYBOX_FILE" ]; then
             _revocation_status="$_cat_rev_status"
             _revocation_reason=$(printf '%s' "$_entry" | sed -n 's/.*"revocation_reason"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' || true)
             _revocation_checked_at=$(printf '%s' "$_entry" | sed -n 's/.*"revocation_checked_at"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' || true)
-            _revocation_source="Specter catalog"
+            _revocation_source="KRINTEGRITY catalog"
             [ "$_cat_rev_status" = "REVOKED" ] && _revoked=true
             [ "$_cat_rev_status" = "SUSPENDED" ] && _softbanned=true
           elif [ "$_revoked" = "true" ] && [ -z "$_revocation_source" ]; then
-            _revocation_source="Specter catalog"
+            _revocation_source="KRINTEGRITY catalog"
           fi
           unset _cat_rev_status
 

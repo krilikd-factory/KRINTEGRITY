@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# features/omk_early.sh — OMK (CustomMyKeymint) post-fs-data stage.
+# features/omk_early.sh — OMK (KriKey) post-fs-data stage.
 #
 # Runs from post-fs-data.sh, BEFORE the Android framework starts, so the two
 # synchronised props a verifier cross-checks are already in place when
@@ -14,7 +14,7 @@
 # daemon itself generates config.toml; this script only REPLAYS the already-synced
 # [trust] values it finds there (gated by the snapshot the patch writer stamps).
 #
-# Ported from CustomMyKeymint's post-fs-data.sh (James Clef / ITxiao6666).
+# Ported from KriKey's post-fs-data.sh (James Clef / ITxiao6666).
 # No `set -e`: every step is best-effort; boot must continue regardless.
 MODDIR=${0%/*}
 . "$MODDIR/../lib/common.sh"

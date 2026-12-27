@@ -1,5 +1,5 @@
 # shellcheck shell=sh
-# JingMatrix TEESimulator — profiles.default in config.json edited via an
+# JingMatrix KriKey — profiles.default in config.json edited via an
 # intermediate representation (IR), because sed-on-JSON is not a thing.
 #
 # IR grammar (one record per line, fields separated by spaces):
@@ -407,7 +407,7 @@ _teesim_commit_apps() {
   done < "$_tca_src"
 
   # Keep default-profile entries Specter does not understand as packages:
-  # uid:N and pkg@user tokens written by the TEESimulator WebUI.
+  # uid:N and pkg@user tokens written by the KriKey WebUI.
   awk '
     BEGIN { in_def = 0 }
     /^P / { in_def = ($2 == "default"); next }
@@ -417,7 +417,7 @@ _teesim_commit_apps() {
     }
   ' "$_tca_ir" >> "$_tca_pkgs"
 
-  # A package belongs to one profile: TEESimulator calls a config that has it in two invalid.
+  # A package belongs to one profile: KriKey calls a config that has it in two invalid.
   # Another tool may have moved an app to its own profile after the caller read its list, and a
   # restored backup names the apps of all profiles, so what another profile holds stays out of
   # default.

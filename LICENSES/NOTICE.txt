@@ -1,18 +1,22 @@
-KRINTEGRITY bundles the following open-source modules. Each is the work of
+KRINTEGRITY bundles the following open-source components. Each is the work of
 its author(s) and is used under that project's license. This NOTICE and the
 per-component module.prop files must be kept with any redistribution.
 
 - Specter — (c) dpejoh — GPL-3.0 — https://github.com/dpejoh/specter
-- TrickyStoreOSS — (c) beakthoven — GPL-3.0 — https://github.com/beakthoven/TrickyStoreOSS
-- TEESimulator — (c) JingMatrix & upstream — GPL-3.0 — https://github.com/JingMatrix/TEESimulator
-    Built from source at commit 83f75fc and MODIFIED by KRINTEGRITY. The
-    corresponding source (the KRINTEGRITY patches + the upstream commit they
-    apply to, with rebuild instructions) is in patches/teesim/ in this project.
+    Base of the KRINTEGRITY control plane (installer, selectors, WebUI, props).
+- CustomMyKeymint — (c) James Clef, ITxiao6666 — General License Agreement v4
+    (full text in krintegrity_backends/omk/LICENSE.md) —
+    https://github.com/ITxiao6666/CustomMyKeymint
+    Vendored keystore engine (keystore2 daemons: attestation chain + injector).
 - PlayIntegrityFork — (c) osm0sis & chiteroman — GPL-3.0 — https://github.com/osm0sis/PlayIntegrityFork
-- Tricky Addon (Update Target List) — (c) KOWX712 — Apache-2.0 — https://github.com/KOWX712/Tricky-Addon-Update-Target-List
+    Vendored Play Integrity fingerprint / props component.
 
-Acknowledged (not bundled): AlwaysStrong — Evokerr, JingMatrix, Enginex0,
-osm0sis, KOWX712 — https://gitlab.com/Evokerr/AlwaysStrong
+Acknowledged (not bundled):
+- The keybox catalog is browsed at runtime from an external source
+  (keybox.kowx712.cc, by KOWX712); keybox payloads are the property of their
+  sources and are not vendored here.
+- AlwaysStrong (the "always-strong" concept) — Evokerr, JingMatrix, Enginex0,
+  osm0sis, KOWX712 — https://gitlab.com/Evokerr/AlwaysStrong
 
-Packaged by krilikd. Packaging (installer, layout, branding) only; no
-claim of authorship over the engines above.
+Packaged by krilikd. Packaging (installer, layout, branding) only; no claim of
+authorship over the components above.

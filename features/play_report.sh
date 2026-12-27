@@ -62,7 +62,7 @@ else
   log_i "PLAY" "Re-attest disabled (toggle_action_play_reattest=0) — reporting state only"
 fi
 
-log_u "PLAY" "Play Store: $_vending_on ${_vending_ver:-?} | GMS: $_gms_on ${_gms_ver:-?} | PIF cfg: $_pif_cfg | re-attest: $_did"
+log_u "PLAY" "Play Store: $_vending_on ${_vending_ver:-?} | GMS: $_gms_on ${_gms_ver:-?} | KriPIF cfg: $_pif_cfg | re-attest: $_did"
 
 ensure_dir "$(dirname "$OUT")" 2>/dev/null
 cat > "$OUT" <<EOF

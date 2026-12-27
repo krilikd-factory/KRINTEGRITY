@@ -30,8 +30,12 @@ refresh_module_description() {
 
   _problems=""
 
-  if [ "$KSM" = "none" ]; then
-    _problems="🚨 No keystore manager"
+  # Consecration-gated engine (owner's choice): before the first rite the card
+  # invites consecration rather than flagging the engine as broken.
+  if [ -n "${SPECTER_DIR:-}" ] && [ ! -f "$SPECTER_DIR/.consecrated" ]; then
+    _problems="🔑 KRINTEGRITY · ожидает освящения — нажми «Освятить устройство»"
+  elif [ "$KSM" = "none" ]; then
+    _problems="🚨 KRINTEGRITY · движок аттестации не активен"
   fi
 
   _cf=""
@@ -41,7 +45,7 @@ refresh_module_description() {
     _conflict_detect "$_id" || continue
     _cf="${_cf}${_cf:+, }$_id"
   done < "$CONFIG_DIR/conflicts.txt"
-  [ -n "$_cf" ] && _problems="${_problems}${_problems:+ | }🚨 Conflict: $_cf"
+  [ -n "$_cf" ] && _problems="${_problems}${_problems:+ · }🚨 Конфликт: $_cf"
 
   if [ -n "$_problems" ]; then
     _new_desc="$_problems"
@@ -71,24 +75,23 @@ refresh_module_description() {
     fi
     [ -z "$_patch" ] && _patch="-"
 
+    # Masonic, minimal, honest. The card is KRINTEGRITY's own (the attestation
+    # lodge), so it speaks as KRINTEGRITY — a clear verdict on the keystore seal plus
+    # the security patch, no engine jargon, no clutter, no second "lodge".
+    _lodge="KRINTEGRITY"
     if [ -f "$KSM_KEYBOX" ]; then
-      if [ -n "$_kb_ver" ] && [ -n "$_kb_src" ] && [ "$_kb_src" != "Private" ]; then
-        _title="$_kb_ver by $_kb_src"
-      else
-        _title="$_kb_src${_kb_ver:+ $_kb_ver}"
-      fi
       if [ -n "$_kb_rev" ]; then
-        _new_desc="🔑 $_title · ❌ | $_apps apps | 🛡️ $_patch"
+        _new_desc="🔑 $_lodge · ❌ печать отозвана · 🛡️ $_patch"
       elif [ -n "$_kb_aosp" ]; then
-        _new_desc="🔑 $_title · ❌ AOSP | $_apps apps | 🛡️ $_patch"
+        _new_desc="🔑 $_lodge · ❌ печать AOSP · 🛡️ $_patch"
       elif [ "$_kb_validity" = "not_yet_valid" ]; then
-        _new_desc="🔑 $_title · ❌ not yet valid | $_apps apps | 🛡️ $_patch"
+        _new_desc="🔑 $_lodge · ❌ печать ещё не действует · 🛡️ $_patch"
       elif [ -n "$_kb_exp" ] || [ "$_kb_validity" = "expired" ]; then
-        _new_desc="🔑 $_title · ❌ expired | $_apps apps | 🛡️ $_patch"
+        _new_desc="🔑 $_lodge · ❌ печать истекла · 🛡️ $_patch"
       elif [ -n "$_kb_soft" ]; then
-        _new_desc="🔑 $_title · ⚠️ | $_apps apps | 🛡️ $_patch"
+        _new_desc="🔑 $_lodge · ⚠️ печать под вопросом · 🛡️ $_patch"
       elif [ "$_kb_validity" != "valid" ]; then
-        _new_desc="🔑 $_title · ⚠️ unknown | $_apps apps | 🛡️ $_patch"
+        _new_desc="🔑 $_lodge · ⚠️ печать не распознана · 🛡️ $_patch"
       else
         # Honesty: strong_ready means the KEYBOX is STRONG-capable (hardware, valid,
         # not revoked/expired) — NOT that the device currently PASSES STRONG. The real
@@ -96,11 +99,12 @@ refresh_module_description() {
         # check (use diagnostics/integrity_tuner.sh for the ground truth). So the card
         # says "STRONG-ready", never a bare "STRONG" that would contradict a BASIC-only
         # verdict in the PI checker.
-        _new_desc="🔑 $_title · ✅${_kb_strong:+ 🏅 STRONG-ready} | $_apps apps | 🛡️ $_patch"
+        _new_desc="🔑 $_lodge · ✅ Печать Великого Архитектора верна${_kb_strong:+ · 🏅 STRONG-ready} · 🛡️ $_patch"
       fi
     else
-      _new_desc="❌ No keybox | $_apps apps | 🛡️ $_patch"
+      _new_desc="🔑 $_lodge · ❌ печать отсутствует — освяти устройство · 🛡️ $_patch"
     fi
+    unset _lodge
   fi
 
   log_d "DESC" "New description: $_new_desc"

@@ -51,7 +51,7 @@ _is_intentional_spoofed_patch() {
       esac
       ;;
     json)
-      # TEESimulator WebUI patch tokens — never clobber them.
+      # KriKey WebUI patch tokens — never clobber them.
       case "$1" in
         today|no|harvested|system_property) return 0 ;;
       esac
@@ -172,14 +172,14 @@ case "${1:-}" in
         ;;
       *) die "security_patch.sh --set requires a YYYY-MM-DD date" ;;
     esac
-    ksm_available || die "No keystore manager (Tricky Store / TEESimulator / OhMyKeymint) data directory found"
+    ksm_available || die "No keystore engine (KriKey) data directory found"
     ksm_set_security_patch "$2" || die "Failed to write $KSM_CONFIG"
     log_i "SECURITY_PATCH" "Security patch manually set to $2"
     exit 0
     ;;
 esac
 
-ksm_available || die "No keystore manager (Tricky Store / TEESimulator / OhMyKeymint) data directory found"
+ksm_available || die "No keystore engine (KriKey) data directory found"
 
 # For OMK (toml) always (re)apply the synchronised patch, even on first boot, so
 # all four [trust] fields match and omk_early.sh's replay snapshot gets written —

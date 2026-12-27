@@ -1,53 +1,41 @@
 # KRINTEGRITY — Credits & Attribution
 
-KRINTEGRITY is a **packaging** of existing open-source modules into one
-flashable stack. It is maintained/packaged by **krilikd**. It contains no
-new core attestation code — the engines below are the work of their
-respective authors, used under their own licenses. Keep this file intact.
+KRINTEGRITY is a **packaging** of existing open-source work into one flashable
+attestation module. It is maintained/packaged by **krilikd**. It contains no new
+core attestation code — the components below are the work of their respective
+authors, used under their own licenses. Keep this file intact.
 
-| Component | Role in the stack | Author(s) | Upstream |
-|-----------|-------------------|-----------|----------|
-| **Specter** | Control plane, WebUI, root/boot/ROM hiding, keybox & target management | **dpejoh** | https://github.com/dpejoh/specter |
-| **TrickyStoreOSS** | Keystore / TEE attestation daemon (leaf patch + cert chain) | **beakthoven** | https://github.com/beakthoven/TrickyStoreOSS |
-| **TEESimulator** | Software TEE attestation engine (STRONG without a working hardware TEE) — bundled as a standalone, selectable keystore engine (`keystore_manager`) | **JingMatrix** & upstream | https://github.com/JingMatrix/TEESimulator |
-| **PlayIntegrityFork** | Play Integrity fingerprint spoof (BASIC/DEVICE verdict, Wallet/RCS) | **osm0sis** & **chiteroman** @ XDA | https://github.com/osm0sis/PlayIntegrityFork |
-| **Tricky Addon – Update Target List** | WebUI to configure Tricky Store `target.txt` | **KOWX712** | https://github.com/KOWX712/Tricky-Addon-Update-Target-List |
+In the module UI the components carry KRILIKD-family names (KriKey, KriPIF). This
+file is the single place where those names are mapped to their upstream origin and
+authors, as the attribution requirement for the project.
 
-### Also acknowledged
-- **AlwaysStrong** — Evokerr, JingMatrix, Enginex0, osm0sis, KOWX712 — https://gitlab.com/Evokerr/AlwaysStrong
-  (The "always-strong" idea — a bundled software TEE plus auto-refreshed keybox/fingerprint — is matched here by the bundled TEESimulator engine and Specter's keybox-watch / autopif features.)
-- **OhMyKeymint** and related keystore backends — their respective authors (detected and driven when installed; not bundled).
+| UI name | Upstream component | Role in the stack | Author(s) | License | Upstream |
+|---------|--------------------|-------------------|-----------|---------|----------|
+| — (base) | **Specter** | Control plane, WebUI, root/boot/ROM hiding, keybox & target management | **dpejoh** | GPL-3.0 | https://github.com/dpejoh/specter |
+| **KriKey** | **CustomMyKeymint** | Vendored keystore engine — generates the attestation chain and injects it into keystore2 (DEVICE/STRONG) | **James Clef**, **ITxiao6666** | General License Agreement v4 (see `krintegrity_backends/omk/LICENSE.md`) | https://github.com/ITxiao6666/CustomMyKeymint |
+| **KriPIF** | **PlayIntegrityFork** | Vendored Play Integrity fingerprint / props component (BASIC/DEVICE verdict, Wallet/RCS) | **osm0sis** & **chiteroman** @ XDA | GPL-3.0 | https://github.com/osm0sis/PlayIntegrityFork |
 
-### TEESimulator — bundling & patch note
-The TEESimulator engine (in-process reference-KeyMint-TA architecture:
-`libteesim_keymint.so`, `libteesim_keystore.so`, `libteesim_logcat.so`,
-`inject`, `teesim-uds`, `classes.dex`) is **built from source** at upstream
-commit `83f75fc` of https://github.com/JingMatrix/TEESimulator and bundled as a
-standalone module (`id=teesim`), selectable via `keystore_manager=teesim`.
-
-KRINTEGRITY carries **two small source patches** on top of upstream, both in
-`keymint/` (see `LICENSES/` and the project changelog):
-- `getHardwareInfo` reports a KeyMint version ≥ 100 to keystore2 so that
-  `Tag::CREATION_DATETIME` is stamped at the KEYSTORE security level, exactly
-  as on a real device (it is otherwise injected into the TA parameters, which
-  some detectors flag);
-- `getHardwareInfo` is added to the intercepted-operation set so the version
-  override actually takes effect.
-
-The native engine is otherwise the work of its upstream authors; KRINTEGRITY
-only applies the above patches and wires it into the control plane
-(`keystore_manager` selector, `/data/adb/teesim/config.json`).
-No attestation logic was authored here.
+### Acknowledged (not bundled)
+- **Keybox catalog** — the "Fresh keybox" browser opens an external catalog at
+  runtime (`keybox.kowx712.cc`, by **KOWX712**). Keybox payloads belong to their
+  sources and are **not** vendored in this repository; KRINTEGRITY only lists
+  catalog entries and applies the one you select.
+- **AlwaysStrong** — Evokerr, JingMatrix, Enginex0, osm0sis, KOWX712 —
+  https://gitlab.com/Evokerr/AlwaysStrong (the "always-strong" idea: a bundled
+  keystore engine plus auto-refreshed keybox/fingerprint).
 
 ### Licenses
-Each bundled component is distributed under the license of its upstream
-project. The TrickyStore family and Tricky Addon are **GPL-3.0**; Specter
-and PlayIntegrityFork carry the terms stated in their repositories. The
-unmodified upstream `module.prop` of each backend is preserved inside
-`krintegrity_backends/<component>/` and in `/data/adb/modules/<id>/` after
-install, so each author's name travels with their code. See `LICENSES/`.
+Each vendored component is distributed under the license of its upstream project.
+PlayIntegrityFork is **GPL-3.0**; Specter carries the terms stated in its
+repository; CustomMyKeymint is distributed under the **General License Agreement
+v4** (© James Clef), whose full text ships at
+`krintegrity_backends/omk/LICENSE.md`. The unmodified upstream `module.prop` of
+each vendored component is preserved in `LICENSES/` and inside
+`krintegrity_backends/<component>/`, so each author's name travels with their
+code.
 
 ### What krilikd contributed
-Packaging only: the unified installer (`customize.sh`), the single-zip
-layout, this attribution, and the KRINTEGRITY branding. Nothing here
-claims authorship over the engines above.
+Packaging and integration only: the unified installer (`customize.sh`), the
+single-module layout, the synchronized security-patch pipeline, the first-boot
+automation, this attribution and the KRINTEGRITY branding. Nothing here claims
+authorship over the components above.

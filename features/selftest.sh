@@ -82,7 +82,7 @@ if [ -n "$_patch" ] && [ "$_patch" != "unknown" ]; then add patch pass "$_patch"
 
 # 6 — PIF model
 _pif=$(_js "$JDIR/info.json" pif_model)
-if [ -n "$_pif" ] && [ "$_pif" != "none" ]; then add pif pass "$_pif"; else add pif warn "no PIF model"; fi
+if [ -n "$_pif" ] && [ "$_pif" != "none" ]; then add pif pass "$_pif"; else add pif warn "no KriPIF model"; fi
 
 # 7 — live TAKR index (fresh keyboxes reachable)
 _takr=""

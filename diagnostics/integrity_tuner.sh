@@ -45,7 +45,7 @@
 #   * STRONG needs a valid HARDWARE keybox. If none of your keyboxes can produce STRONG on this
 #     device, no combination will — the solver then reports the best it reached.
 #   * Device-ID key attestation (CANNOT_ATTEST_IDS, internal Keystore -66) needs hardware keys
-#     genuinely bound to THIS device's IDs. An injected/leaked keybox (TrickyStore/teesim) cannot
+#     genuinely bound to THIS device's IDs. An injected/leaked keybox (KriKey/teesim) cannot
 #     produce those, and ID attestation is often mutually exclusive with "PI STRONG via spoof".
 #     The sweep records it truthfully per combo; it does not promise to make it pass.
 #
@@ -361,7 +361,7 @@ apply_patch() {
     esac
 }
 
-apply_tee() {  # $1: on|off|na — TrickyStore generate-mode (teeBroken). na = leave as-is.
+apply_tee() {  # $1: on|off|na — KriKey generate-mode (teeBroken). na = leave as-is.
     case "$1" in
         off) rm -f "$TS_TEE_STATUS" 2>/dev/null ;;
         on)  printf 'teeBroken=true' > "$TS_TEE_STATUS" 2>/dev/null; chmod 0644 "$TS_TEE_STATUS" 2>/dev/null ;;

@@ -1,6 +1,6 @@
 # shellcheck shell=sh
-# v3.0.0: OMK (CustomMyKeymint) is the SINGLE keystore engine, vendored inside
-# KRINTEGRITY and started from $OMK_HOME. TrickyStore and teesim were removed.
+# v3.0.0: OMK (KriKey) is the SINGLE keystore engine, vendored inside
+# KRINTEGRITY and started from $OMK_HOME. KriKey and teesim were removed.
 #
 # Keystore manager contract (set by detect_keystore_manager):
 #   KSM              backend id: teesim | trickystore | omk | none
@@ -25,7 +25,7 @@ _ksm_auto_pick() {
   printf '%s\n' omk
 }
 
-# Write the TrickyStoreOSS generate-mode switch so the engine generates the
+# Write the KriKey generate-mode switch so the engine generates the
 # attestation chain from the keybox (teeBroken) rather than leaf-patching the
 # real RKP/TEE chain. This is what yields MEETS_DEVICE / STRONG on an unlocked
 # bootloader (see TEE_STATUS_FILE in constants.sh). Honours cfg tee_broken
@@ -75,13 +75,13 @@ detect_keystore_manager() {
   case "$KSM" in
     trickystore)
       KSM_NAME=$(_ts_prop 2>/dev/null) || KSM_NAME=""
-      [ -n "$KSM_NAME" ] || KSM_NAME="Tricky Store"
+      [ -n "$KSM_NAME" ] || KSM_NAME="KriKey"
       KSM_DIR="$TRICKY_DIR"
       KSM_KEYBOX="$TARGET_FILE"
       KSM_TARGETS="$TARGET_TXT"
       KSM_CONFIG="$SECURITY_PATCH_FILE"
       KSM_FORMAT="txt"
-      # Some Tricky Store versions migrate legacy configuration to INI.
+      # Some KriKey versions migrate legacy configuration to INI.
       # Select the backend from the configuration file present on disk.
       if [ -f "$TRICKY_CONFIG" ]; then
         KSM_TARGETS="$TRICKY_CONFIG"
@@ -92,7 +92,7 @@ detect_keystore_manager() {
       ;;
     teesim)
       KSM_NAME=$(_teesim_prop 2>/dev/null) || KSM_NAME=""
-      [ -n "$KSM_NAME" ] || KSM_NAME="TEESimulator"
+      [ -n "$KSM_NAME" ] || KSM_NAME="KriKey"
       KSM_DIR="$TEESIM_DIR"
       KSM_KEYBOX="$TEESIM_KEYBOX"
       KSM_TARGETS="$TEESIM_CONFIG"
@@ -101,7 +101,7 @@ detect_keystore_manager() {
       KSM_PER_APP_MODES=0
       ;;
     omk)
-      KSM_NAME="OhMyKeymint"
+      KSM_NAME="KriKey"
       KSM_DIR="$OMK_DIR"
       KSM_KEYBOX="$OMK_KEYBOX"
       KSM_TARGETS="$OMK_INJECTOR"
@@ -197,7 +197,7 @@ ksm_read_targets_raw() {
   case "$KSM_FORMAT" in
     ini) _ini_read_targets "$KSM_TARGETS" ;;
     # UI-facing list: package names only — uid:/pkg@user tokens are the
-    # TEESimulator WebUI's concern and are preserved on commit regardless.
+    # KriKey WebUI's concern and are preserved on commit regardless.
     json) _teesim_read_apps "$KSM_TARGETS" default | _ksm_filter_pkgs ;;
     toml) ksm_read_targets ;;
     *)
@@ -294,7 +294,7 @@ ksm_commit_targets() {
 # Commit a desired flat package list (one per line, optional !/? suffix) while
 # preserving configuration the flat list cannot express:
 #  - txt: [name.xml] keybox scoping sections and their member packages
-#  - json: non-default TEESimulator profiles (only the default profile's apps
+#  - json: non-default KriKey profiles (only the default profile's apps
 #    are managed; ksm_read_targets_raw already returns default-only)
 #  - toml: no sections, same as ksm_commit_targets
 ksm_commit_targets_merge() {
@@ -382,7 +382,7 @@ ksm_set_security_patch() {
       ;;
     toml)
       _ksm_wait_file "$KSM_CONFIG" 10 || {
-        log_w "KSM" "OMK config.toml not available yet, skip security patch"
+        log_w "KSM" "KriKey config not available yet, skip security patch"
         unset _ksp_date
         return 1
       }
@@ -466,7 +466,7 @@ ksm_set_trust_field() {
   case "$KSM_FORMAT" in
     toml)
       _ksm_wait_file "$KSM_CONFIG" 10 || {
-        log_w "KSM" "OMK config.toml not available yet, skip trust field"
+        log_w "KSM" "KriKey config not available yet, skip trust field"
         unset _kst_key _kst_val
         return 1
       }

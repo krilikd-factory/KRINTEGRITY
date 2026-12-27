@@ -1,5 +1,5 @@
 # shellcheck shell=sh
-# Minimal TOML helpers for the OhMyKeymint backend.
+# Minimal TOML helpers for the KriKey backend.
 
 # -- TOML helpers (private) --
 # Deliberately minimal: only understands the two shapes Specter needs to

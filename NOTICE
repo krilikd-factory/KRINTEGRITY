@@ -9,21 +9,25 @@ the work it is based on is kept in the source files.
 Based on
   Specter        https://github.com/dpejoh/specter        dpejoh       (control plane)
 
-KRINTEGRITY bundles the following open-source modules as managed backends. Each is the
-work of its author(s) and is used under that project's own license. This NOTICE, the
-per-component notices in LICENSES/ and the component module.prop files must be kept with
-any redistribution. See THIRD_PARTY_NOTICES.md and CREDITS.md for details.
+KRINTEGRITY vendors the following open-source components and runs them from inside the
+single module (they are not shown as separate modules). Each is the work of its author(s)
+and is used under that project's own license. This NOTICE, the per-component notices in
+LICENSES/ and the component module.prop files must be kept with any redistribution. See
+THIRD_PARTY_NOTICES.md and CREDITS.md for details.
 
-  TrickyStoreOSS https://github.com/beakthoven/TrickyStoreOSS beakthoven  GPL-3.0
-  TEESimulator   https://github.com/JingMatrix/TEESimulator  JingMatrix  GPL-3.0
-  PlayIntegrityFork https://github.com/osm0sis/PlayIntegrityFork  osm0sis & chiteroman  GPL-3.0
-  Tricky Addon   https://github.com/KOWX712/Tricky-Addon-Update-Target-List  KOWX712  Apache-2.0
+  CustomMyKeymint   https://github.com/ITxiao6666/CustomMyKeymint   James Clef, ITxiao6666   General License Agreement v4
+  PlayIntegrityFork https://github.com/osm0sis/PlayIntegrityFork    osm0sis & chiteroman     GPL-3.0
 
-Modified by krilikd since 2025: the KRINTEGRITY control plane and installer (singleton
+Acknowledged, not bundled:
+  The keybox catalog is browsed at runtime from an external source (keybox.kowx712.cc, by
+  KOWX712); keybox payloads belong to their sources and are not vendored here.
+  AlwaysStrong (the "always-strong" concept) — Evokerr, JingMatrix, Enginex0, osm0sis,
+  KOWX712 — https://gitlab.com/Evokerr/AlwaysStrong
+
+Modified by krilikd since 2025: the KRINTEGRITY control plane and installer (single
 keystore-engine enforcement, conflict resolution, config preservation across reinstall),
-the unified keystore contract (teesim | trickystore | auto), the keybox catalog browser,
-the PIF device picker, the masonic WebUI, the software-TEE CREATION_DATETIME patch
-(patches/teesim/, GPL-3.0) and the other changes listed in CHANGELOG.md.
+the synchronized security-patch pipeline, the keybox catalog browser, the device-profile
+picker, the masonic WebUI and the other changes listed in CHANGELOG.md.
 
 Names and logos. As an additional term under section 7(e) of the GPL-3.0 for the material
 added in this repository, the license grants no right to use the names KRINTEGRITY,

@@ -156,7 +156,7 @@
         <div class="card-body">
           <div class="kv"><span class="k" data-i18n="ov_keybox">Keybox</span><span class="v sk" id="ov-keybox">—</span></div>
           <div class="kv"><span class="k" data-i18n="ov_engine">Движок аттестации</span><span class="v sk" id="ov-engine">—</span></div>
-          <div class="kv"><span class="k" data-i18n="ov_pif">Отпечаток (PIF)</span><span class="v sk" id="ov-pif">—</span></div>
+          <div class="kv"><span class="k" data-i18n="ov_pif">Отпечаток (KriPIF)</span><span class="v sk" id="ov-pif">—</span></div>
           <div class="kv"><span class="k" data-i18n="ov_patch">Патч безопасности</span><span class="v sk" id="ov-patch">—</span></div>
         </div>
       </div>
@@ -184,46 +184,27 @@
               <svg class="btn-ico" viewBox="0 0 24 24" fill="none"><use href="#i-search"/></svg>
               <span class="spin"></span><span data-i18n="kb_check">Проверить</span>
             </button>
-            <button class="btn primary" id="btn-kb-update">
+            <button class="btn primary" id="btn-kb-takr">
               <svg class="btn-ico" viewBox="0 0 24 24" fill="none"><use href="#i-download"/></svg>
-              <span class="spin"></span><span data-i18n="kb_update">Обновить keybox</span>
+              <span class="spin"></span><span data-i18n="takr_open">Репозиторий</span>
             </button>
           </div>
-        </div>
-      </div>
 
-      <div class="card">
-        <div class="card-head">
-          <svg class="ico" viewBox="0 0 24 24" fill="none"><use href="#i-key"/></svg>
-          <h2 data-i18n="kb_fresh_title">Свежие keybox</h2>
-        </div>
-        <div class="card-rule"></div>
-        <div class="card-body">
-          <div class="note" data-i18n="kb_fresh_sub" style="margin-bottom:10px">До 5 самых свежих — нажмите, чтобы применить.</div>
-          <div id="kb-store-list" class="store-list" style="display:flex;flex-direction:column;gap:8px;max-height:46vh;overflow:auto">
+          <!-- Fresh keybox catalog, folded into the same card: tap an entry to apply,
+               or open the full repository with the button above. -->
+          <div class="card-rule" style="margin:16px 0 12px"></div>
+          <div class="kb-sub-head">
+            <span data-i18n="kb_fresh_title">Свежие keybox</span>
+            <span class="tail" data-i18n="takr_tag">TAKR</span>
+          </div>
+          <div class="note" data-i18n="kb_fresh_sub" style="margin-bottom:10px">До 5 самых свежих hardware-кейбоксов — нажмите, чтобы применить.</div>
+          <div id="kb-store-list" class="store-list" style="display:flex;flex-direction:column;gap:8px;max-height:42vh;overflow:auto">
             <div class="note" data-i18n="kb_store_hint">Нажмите «обновить», чтобы загрузить каталог.</div>
           </div>
           <button class="btn ghost" id="btn-kb-store-refresh" style="margin-top:10px">
             <svg class="btn-ico" viewBox="0 0 24 24" fill="none"><use href="#i-refresh"/></svg>
             <span class="spin"></span><span data-i18n="en_pif_device_reload">Обновить список</span>
           </button>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-head">
-          <svg class="ico" viewBox="0 0 24 24" fill="none"><use href="#i-download"/></svg>
-          <h2 data-i18n="takr_title">Свежий keybox (TAKR)</h2>
-        </div>
-        <div class="card-rule"></div>
-        <div class="card-body">
-          <div class="note" data-i18n="takr_sub">Репозиторий KOWX712 (Tricky Addon Keybox Repository) — самые свежие hardware-кейбоксы. Проверку Cloudflare пройдёт встроенная страница; выбранный keybox скачается и установится автоматически.</div>
-          <div class="btn-row">
-            <button class="btn primary" id="btn-kb-takr">
-              <svg class="btn-ico" viewBox="0 0 24 24" fill="none"><use href="#i-key"/></svg>
-              <span class="spin"></span><span data-i18n="takr_open">Открыть репозиторий TAKR</span>
-            </button>
-          </div>
         </div>
       </div>
 
@@ -254,58 +235,72 @@
 
     <!-- ===================== ENGINE / PROTECTION ===================== -->
     <section class="view" id="v-engine" hidden>
-      <div class="card">
+      <div class="card eng-card" id="card-engine-seal">
         <div class="card-head">
           <svg class="ico" viewBox="0 0 24 24" fill="none"><use href="#i-chip"/></svg>
           <h2 data-i18n="en_title">Движок аттестации</h2>
-          <span class="tail" id="en-active"></span>
+          <span class="tail good" id="en-active"></span>
         </div>
         <div class="card-rule"></div>
-        <div class="card-body">
-          <div class="segmented" id="seg-engine" role="group" aria-label="engine">
-            <button data-engine="auto" aria-pressed="false"><span data-i18n="en_auto">Авто</span><small data-i18n="en_auto_sub">рекоменд.</small></button>
-            <button data-engine="teesim" aria-pressed="false"><span>TEE-Sim</span><small data-i18n="en_teesim_sub">программный TEE</small></button>
-            <button data-engine="trickystore" aria-pressed="false"><span>TrickyStore</span><small data-i18n="en_ts_sub">аппаратный</small></button>
+        <div class="card-body eng-body">
+          <div class="eng-seal" aria-hidden="true">
+            <svg viewBox="0 0 160 160" focusable="false">
+              <g class="es-ring"><circle cx="80" cy="80" r="73"/></g>
+              <g class="es-dash"><circle cx="80" cy="80" r="63"/></g>
+              <g class="es-dash2"><circle cx="80" cy="80" r="51"/></g>
+              <g class="es-ticks">
+                <line x1="80" y1="7" x2="80" y2="17"/><line x1="80" y1="143" x2="80" y2="153"/>
+                <line x1="7" y1="80" x2="17" y2="80"/><line x1="143" y1="80" x2="153" y2="80"/>
+              </g>
+              <path class="es-compass" d="M80 42 L104 116 L80 103 L56 116 Z"/>
+              <path class="es-square" d="M50 110 L80 58 L110 110"/>
+              <circle class="es-core" cx="80" cy="80" r="6.5"/>
+            </svg>
           </div>
-          <div class="note hint-eye" id="en-note" data-i18n="en_note">TEE-Simulator выдаёт STRONG даже при сломанном аппаратном TEE (teeBroken). Применяется после перезагрузки.</div>
+          <div class="eng-name">KRILIKD&nbsp;FACTORY</div>
+          <div class="eng-caption" data-i18n="en_lodge_caption">Аттестация KRILIKD FACTORY</div>
+          <div class="eng-sub note hint-eye" id="en-note" data-i18n="en_note">Горнило аттестации: здесь куётся цепочка доверия и выдаётся вердикт DEVICE / STRONG. Движок несменяем — он всегда на страже.</div>
         </div>
       </div>
 
       <div class="card">
         <div class="card-head">
           <svg class="ico" viewBox="0 0 24 24" fill="none"><use href="#i-fingerprint"/></svg>
-          <h2 data-i18n="en_pif_title">Play Integrity Fix</h2>
+          <h2 data-i18n="en_pif_title">Отпечаток устройства</h2>
+          <span class="tail" data-i18n="en_pif_tag">KriPIF</span>
         </div>
         <div class="card-rule"></div>
         <div class="card-body">
           <div class="kv"><span class="k" data-i18n="en_pif_model">Профиль устройства</span><span class="v sk" id="pif-model">—</span></div>
           <div class="kv"><span class="k" data-i18n="en_pif_device">Устройство Pixel</span>
             <span class="v"><button class="picker" id="pif-device-btn" type="button"><span id="pif-device-cur" data-i18n="pif_device_auto">Авто (случайный Pixel)</span></button></span></div>
-          <button class="btn ghost" id="btn-pif-device-refresh" style="margin-bottom:8px">
-            <svg class="btn-ico" viewBox="0 0 24 24" fill="none"><use href="#i-refresh"/></svg>
-            <span class="spin"></span><span data-i18n="en_pif_device_reload">Обновить список Pixel</span>
-          </button>
           <button class="btn" id="btn-pif-update">
             <svg class="btn-ico" viewBox="0 0 24 24" fill="none"><use href="#i-refresh"/></svg>
             <span class="spin"></span><span data-i18n="en_pif_update">Обновить отпечаток</span>
           </button>
-          <button class="btn ghost" id="btn-gms-refresh" style="margin-top:8px">
-            <svg class="btn-ico" viewBox="0 0 24 24" fill="none"><use href="#i-refresh"/></svg>
-            <span class="spin"></span><span data-i18n="en_gms_refresh">Обновить Play/GMS</span>
-          </button>
-          <div class="note hint-eye" id="gms-refresh-note" data-i18n="en_gms_refresh_sub" style="margin-top:8px">Перезапуск Play Integrity: останавливает GMS/Play и чистит только их кэш. Аккаунты и пара с Galaxy Watch сохраняются.</div>
+          <div class="btn-row" style="margin-top:8px">
+            <button class="btn ghost" id="btn-pif-device-refresh">
+              <svg class="btn-ico" viewBox="0 0 24 24" fill="none"><use href="#i-refresh"/></svg>
+              <span class="spin"></span><span data-i18n="en_pif_list">Список Pixel</span>
+            </button>
+            <button class="btn ghost" id="btn-gms-refresh">
+              <svg class="btn-ico" viewBox="0 0 24 24" fill="none"><use href="#i-refresh"/></svg>
+              <span class="spin"></span><span data-i18n="en_gms_refresh">Play/GMS</span>
+            </button>
+          </div>
+          <div class="note hint-eye" id="gms-refresh-note" data-i18n="en_gms_refresh_sub" style="margin-top:8px">Перезапуск Play Integrity останавливает GMS/Play и чистит только их кэш. Аккаунты и пары сохраняются.</div>
         </div>
       </div>
 
       <div class="card" id="card-pif-flags">
         <div class="card-head">
           <svg class="ico" viewBox="0 0 24 24" fill="none"><use href="#i-sliders"/></svg>
-          <h2 data-i18n="en_flags_title">Флаги PIF</h2>
+          <h2 data-i18n="en_flags_title">Флаги KriPIF</h2>
           <span class="tail" id="flags-state"></span>
         </div>
         <div class="card-rule"></div>
         <div class="card-body">
-          <p class="note" data-i18n="en_flags_sub">Тонкая настройка Play Integrity Fix. Изменения применяются сразу (перезапуск GMS). Трогай осознанно.</p>
+          <p class="note" data-i18n="en_flags_sub">Тонкая настройка KriPIF. Изменения применяются сразу (перезапуск GMS). Трогай осознанно.</p>
           <div class="row">
             <div class="row-main">
               <div class="row-title" data-i18n="flag_spoofBuild">Подмена build-полей</div>
@@ -351,7 +346,7 @@
           <div class="row">
             <div class="row-main">
               <div class="row-title" data-i18n="flag_verboseLogs">Подробные логи</div>
-              <div class="row-sub" data-i18n="flag_verboseLogs_sub">Диагностика PIF в logcat</div>
+              <div class="row-sub" data-i18n="flag_verboseLogs_sub">Диагностика KriPIF в logcat</div>
             </div>
             <button class="switch" id="sw-pif-verboseLogs" role="switch" aria-checked="false"></button>
           </div>
@@ -387,32 +382,10 @@
               <span class="spin"></span><span data-i18n="patch_apply">Задать</span>
             </button>
           </div>
-          <div class="note hint-eye" id="patch-note" data-i18n="patch_note" style="margin-top:10px">При ритуале патч ставится из выбранного источника. «Своя дата» задаёт фиксированное значение сразу (нужен TrickyStore).</div>
+          <div class="note hint-eye" id="patch-note" data-i18n="patch_note" style="margin-top:10px">При ритуале патч ставится из выбранного источника. «Своя дата» задаёт фиксированное значение сразу (нужен KriKey).</div>
         </div>
       </div>
 
-      <div class="card">
-        <div class="card-head">
-          <svg class="ico" viewBox="0 0 24 24" fill="none"><use href="#i-film"/></svg>
-          <h2 data-i18n="en_wv_title">Widevine L1</h2>
-          <span class="tail" id="wv-state"></span>
-        </div>
-        <div class="card-rule"></div>
-        <div class="card-body">
-          <div class="note" data-i18n="en_wv_note">Восстановление уровня защиты DRM L1 для HD-стриминга. Делайте это осознанно.</div>
-          <div class="row">
-            <div class="row-main">
-              <div class="row-title" data-i18n="en_wv_boot">Восстанавливать при ритуале</div>
-              <div class="row-sub" data-i18n="en_wv_boot_sub">Впрыск L1 в составе «Освятить» (кроме первой загрузки)</div>
-            </div>
-            <button class="switch" id="sw-wv-boot" role="switch" aria-checked="false"></button>
-          </div>
-          <button class="btn gold" id="btn-wv">
-            <svg class="btn-ico" viewBox="0 0 24 24" fill="none"><use href="#i-film"/></svg>
-            <span class="spin"></span><span data-i18n="en_wv_run">Восстановить L1</span>
-          </button>
-        </div>
-      </div>
 
       <div class="card">
         <div class="card-head">
@@ -492,7 +465,7 @@
           <div class="kv"><span class="k" data-i18n="dv_kernel">Ядро</span><span class="v mono sk" id="dv-kernel">—</span></div>
           <div class="kv"><span class="k" data-i18n="dv_root">Root</span><span class="v sk" id="dv-root">—</span></div>
           <div class="kv"><span class="k" data-i18n="dv_patch">Патч безопасности</span><span class="v sk" id="dv-patch">—</span></div>
-          <div class="kv"><span class="k" data-i18n="dv_profile">Профиль PIF</span><span class="v sk" id="dv-profile">—</span></div>
+          <div class="kv"><span class="k" data-i18n="dv_profile">Профиль KriPIF</span><span class="v sk" id="dv-profile">—</span></div>
           <div class="kv"><span class="k" data-i18n="dv_engine">Движок</span><span class="v sk" id="dv-engine">—</span></div>
           <div class="kv"><span class="k" data-i18n="dv_module">KRINTEGRITY</span><span class="v mono sk" id="dv-module">—</span></div>
         </div>
@@ -536,10 +509,21 @@
       </div>
     </section>
 
-    <p class="foot">
-      <span id="foot-name">KRINTEGRITY</span><span class="sep">·</span><span id="foot-ver">—</span>
-      <span class="sep">·</span><span data-i18n="foot_by">ложа krilikd</span>
-    </p>
+    <footer class="foot">
+      <svg class="foot-sigil" viewBox="0 0 132 40" aria-hidden="true" focusable="false">
+        <line class="fs-rule" x1="4" y1="20" x2="48" y2="20"/>
+        <line class="fs-rule" x1="84" y1="20" x2="128" y2="20"/>
+        <circle class="fs-dot" cx="54" cy="20" r="1.4"/><circle class="fs-dot" cx="78" cy="20" r="1.4"/>
+        <g class="fs-mark">
+          <path class="fs-tri" d="M66 6 L79 32 L53 32 Z"/>
+          <path class="fs-sq" d="M55 30 L66 12 L77 30"/>
+          <circle class="fs-core" cx="66" cy="22" r="2.6"/>
+        </g>
+      </svg>
+      <div class="foot-brand"><span id="foot-name">KRINTEGRITY</span></div>
+      <div class="foot-line"><span data-i18n="brand_sub">Ложа аттестации</span><span class="sep">·</span><span id="foot-ver">—</span></div>
+      <div class="foot-sig" data-i18n="foot_by">Скреплено Печатью Великого Архитектора · KRILIKD FACTORY</div>
+    </footer>
   </main>
 
   <nav class="tabbar" role="tablist">
@@ -631,7 +615,7 @@
 
 <dialog class="sheet" id="pif-device-sheet">
   <h3 data-i18n="pif_sheet_title">Устройство Pixel</h3>
-  <p data-i18n="pif_sheet_sub">PIF подставит профиль выбранного Pixel. «Авто» берёт случайный свежий Pixel при каждом ритуале.</p>
+  <p data-i18n="pif_sheet_sub">KriPIF подставит профиль выбранного Pixel. «Авто» берёт случайный свежий Pixel при каждом ритуале.</p>
   <div class="picker-list" id="pif-device-sheet-list"></div>
   <div class="btn-row"><button class="btn ghost" id="pif-device-sheet-close" data-i18n="close">Закрыть</button></div>
 </dialog>

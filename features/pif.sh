@@ -4,7 +4,7 @@ MODDIR=${0%/*}
 . "$MODDIR/../lib/common.sh"
 . "$MODDIR/../lib/pif_preferred.sh"
 
-log_i "PIF" "Starting PIF fingerprint update"
+log_i "PIF" "Starting KriPIF fingerprint update"
 
 : "${PIF_DIR:=$MODULES_BASE/$(pif_module_id)}"
 
@@ -12,12 +12,12 @@ log_i "PIF" "Starting PIF fingerprint update"
 # it) that still carries the autopif tooling. Gate on that tooling, and when no
 # module.prop is present, assume the Fork variant we vendor.
 if [ ! -d "$PIF_DIR" ] || { [ ! -f "$PIF_DIR/autopif4.sh" ] && [ ! -f "$PIF_DIR/autopif.sh" ]; }; then
-  log_e "PIF" "PlayIntegrityFork tooling not found at $PIF_DIR"
+  log_e "PIF" "KriPIF tooling not found at $PIF_DIR"
   exit 1
 fi
 
 _NAME=$(grep "^name=" "$PIF_DIR/module.prop" 2>/dev/null | cut -d= -f2-)
-[ -n "$_NAME" ] || _NAME="PlayIntegrityFork"
+[ -n "$_NAME" ] || _NAME="KriPIF"
 log_i "PIF" "Detected: $_NAME"
 
 # WebUI device picker: a pinned Pixel product id (set by pif_devices.sh).
@@ -80,7 +80,7 @@ case "$_NAME" in
     ;;
   *)
     log_e "PIF" "Unknown module '$_NAME', can't update"
-    log_w "PIF" "Use Play Integrity Fix [INJECT] or Play Integrity Fork"
+    log_w "PIF" "Unsupported fingerprint module"
     exit 1
     ;;
 esac
@@ -91,5 +91,5 @@ unset _NAME
 # provider path so a re-applied fingerprint never reintroduces spoofProvider=1.
 pif_enforce_provider || true
 
-log_i "PIF" "PIF fingerprint updating complete"
+log_i "PIF" "KriPIF fingerprint updating complete"
 exit 0

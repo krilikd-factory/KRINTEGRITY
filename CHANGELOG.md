@@ -2,26 +2,36 @@
 
 ## v3.0.0
 
-**One automatic keystore engine. KRINTEGRITY now works like CustomMyKeymint out of the box: it builds the whole attestation chain itself, keeps the security patch synchronised across every layer, and — once, after the first install — re-certifies Google Play so Wallet accepts the device.**
+**One keystore engine, consecrated by you. KRINTEGRITY builds the whole attestation chain itself and keeps the security patch synchronised across every layer; you consecrate the device once with the rite ("Освятить устройство" / the module-card Action), which brings the engine up — after which it restores DEVICE/STRONG on every boot by itself, and — once, after that first rite — re-certifies Google Play so Wallet accepts the device.**
 
 ### Changed
-- **Single keystore engine: OhMyKeymint (OMK / CustomMyKeymint), vendored inside the module.**
-  TrickyStore and teesim are gone. On an unlocked / Android 13+ RKP device only OMK can rebuild a
-  correct RootOfTrust: its `keymint` daemon GENERATES the full attestation chain from the keybox and its
-  `inject` daemon patches keystore2 (both TEE and StrongBox) with `device_boot_locked` /
+- **Single keystore engine: KriKey, vendored inside the module.**
+  The two legacy alternative engines are gone. On an unlocked / Android 13+ RKP device only KriKey can rebuild a
+  correct RootOfTrust: its keystore daemon GENERATES the full attestation chain from the keybox and its
+  injector daemon patches keystore2 (both TEE and StrongBox) with `device_boot_locked` /
   `verified_boot_state=Verified`. This is what yields MEETS_DEVICE / STRONG. The engine runs from its two
-  daemons (keystore2 ptrace injection) — no zygisk needed — so PlayIntegrityFork keeps the module's
+  daemons (keystore2 ptrace injection) — no zygisk needed — so KriPIF keeps the module's
   single zygisk slot for the device fingerprint.
+- **KRILIKD-family names throughout.** The UI, installer and rite log now name the engines KriKey (keystore) and KriPIF (fingerprint); upstream origins are credited in CREDITS.md / LICENSES. The module-manager **Action** button and the WebUI **"Освятить устройство"** rite run the same pipeline (`action.sh`) and produce the same clean output.
 - **The attestation config is generated on-device, not hardcoded.** `config.toml` is written by the
   keymint daemon from the live device, so no device value is ever invented (honours "ничего не выдумывать").
-- **Fully automatic pipeline.** Boot applies the forged boot-state props, starts the OMK daemons, then
-  patches the security level, installs the keybox, runs PIF, fixes Widevine L1 and re-attests — no taps
-  needed. Manual keybox selection and the TAKR catalogue are kept.
+- **Consecration-gated pipeline (manual, by the owner's choice).** Boot applies the forged boot-state
+  props but leaves the keystore engine idle — the device stays at base attestation until you run the rite
+  ("Освятить устройство" in the WebUI, or the module-card Action button). The rite consecrates the device:
+  it brings the KriKey daemons up, patches the security level, installs the keybox and runs KriPIF — and
+  from then on every later boot restores DEVICE/STRONG by itself (a persistent `.consecrated` flag), so
+  banking / Wallet keep working across reboots. Manual keybox selection and the TAKR catalogue are kept.
+- **Masonic WebUI finalised.** The attestation engine is presented as the house **KRILIKD FACTORY** (a
+  masonic emblem with a light, always-lit animation on the Engine tab; "KRILIKD FACTORY" on Overview /
+  Device), the fingerprint card is **"Отпечаток устройства" (KriPIF)**, the keybox status and the fresh
+  TAKR catalogue are folded into one card (no duplicate action), the footer is a masonic sigil, the rite
+  plays a synthesised masonic consecration tone, and the **Братство авторов** card shows **KRILIKD** as the
+  Grand Master with the keybox keeper and the inspirations credited beneath.
 
 ### Added
 - **Synchronised, pinnable security patch.** The patch now goes into the attestation
   (`os`/`vendor`/`boot` patchLevel) and the system properties *together*, and is applied EARLY
-  (`post-fs-data`, via `features/omk_early.sh`) so the framework caches the spoofed value before anything
+  (`post-fs-data`, via the early-boot patch step) so the framework caches the spoofed value before anything
   reads it — no cross-layer mismatch for a detector to flag. Default tracks the real device patch; a
   fixed date (e.g. `2026-12-05`) can be pinned so every layer reports it.
 - **One-time Google Play re-certification.** After the FIRST fix only, Play services' data is cleared
@@ -32,7 +42,9 @@
   re-run on demand from the WebUI.
 
 ### Removed
-- TrickyStore and teesim engine payloads, their patch set and dev tests (~17 MB out of the zip).
+- The two legacy alternative keystore-engine payloads, their patch set and dev tests (~17 MB out of the zip).
+- **Widevine L1 restore** — the card, its rite step and `features/widevine.sh` are gone. It depended on a
+  Qualcomm vendor `KmInstallKeybox` tool that is not present on this device, so the button only ever failed.
 
 ## v2.2.16
 
@@ -624,7 +636,7 @@ True all-in-one: safe to remove the four standalone modules.
   existing PIF config (`custom.pif.json` / `custom.pif.prop` / app-replace
   and skip lists), reinstalls, then restores it — and keeps a copy in a
   module-independent store (`/data/adb/specter/pif`). So you can delete the
-  old **Specter + Tricky Store OSS + Tricky Addon + Play Integrity Fork**
+  old **separate control-plane, keystore and Play Integrity modules**
   and lose nothing: keybox / target / security-patch already live in
   `/data/adb/tricky_store`, the control config in `/data/adb/specter`, and
   the fingerprint is now carried across too.
@@ -672,7 +684,4 @@ First public build of the KRINTEGRITY attestation stack.
   two divergent stores.
 
 ### Credits
-Built on open source — Specter (dpejoh), TrickyStoreOSS (beakthoven),
-TEESimulator-RS (JingMatrix & upstream), PlayIntegrityFork (osm0sis &
-chiteroman), Tricky Addon (KOWX712); AlwaysStrong idea (Evokerr & al.).
-Packaged by krilikd. Full attribution in CREDITS.md.
+Packaged by krilikd. Full open-source attribution in CREDITS.md / LICENSES.

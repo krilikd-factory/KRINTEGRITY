@@ -174,8 +174,8 @@ keybox_leaf_expiry() {
 }
 
 # True when FILE is the standard AOSP software-attestation keybox shipped as
-# the default template by keystore backends (Tricky Store, TEESimulator,
-# OhMyKeymint). Its certificates are valid and unrevoked, but it is not a
+# the default template by keystore backends (KriKey, KriKey,
+# KriKey). Its certificates are valid and unrevoked, but it is not a
 # usable hardware keybox. Match the fixed AOSP key material after stripping
 # whitespace so reformatted copies are still detected.
 keybox_is_aosp() {

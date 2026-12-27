@@ -64,7 +64,7 @@ _resolve_aggressive() {
 
 _resolve_moderate() {
   _apply_scripts "$3" "priority_specter"
-  log_i "CONFLICT" "$2: overlap, disabled, Specter covers all"
+  log_i "CONFLICT" "$2: overlap, disabled, KRINTEGRITY covers all"
   cfg_set "conflict_$1" "priority_specter"
 }
 

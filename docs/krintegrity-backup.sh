@@ -25,7 +25,7 @@ copy() {
 copy /data/adb/tricky_store
 # 2. пульт Specter/KRINTEGRITY (конфиг, тумблеры)
 copy /data/adb/krintegrity
-# 3. Play Integrity Fork — твой кастомный отпечаток и исключения
+# 3. KriPIF — твой кастомный отпечаток и исключения
 mkdir -p "$STAGE/pif"
 for f in custom.pif.json custom.pif.prop custom.app_replace_list.txt \
          skipaddprop skipdelprop skipmatchdevice skippersistprop uninstall.sh; do

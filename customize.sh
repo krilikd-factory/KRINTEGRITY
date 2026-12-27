@@ -18,10 +18,8 @@ print_banner() {
 
 print_credits() {
   ui_print "  ── built on open source ──"
-  ui_print "   · Specter            — dpejoh"
-  ui_print "   · CustomMyKeymint    — James Clef & ITxiao6666"
-  ui_print "   · PlayIntegrityFork  — osm0sis & chiteroman"
-  ui_print "   full licenses: CREDITS.md / LICENSES/"
+  ui_print "   engines: KriKey · KriPIF"
+  ui_print "   full attribution & licenses: CREDITS.md / LICENSES/"
   ui_print ""
 }
 
@@ -73,7 +71,7 @@ for _legacy in specter; do
       printf '#!/system/bin/sh\nexit 0\n' > "$_lp/uninstall.sh" 2>/dev/null || true
       chmod 0755 "$_lp/uninstall.sh" 2>/dev/null || true
     fi
-    ui_print "- Legacy Specter module disabled — KRINTEGRITY takes over"
+    ui_print "- Legacy control-plane module disabled — KRINTEGRITY takes over"
     ui_print "  (your settings are kept; remove the old module later if you like)"
   fi
 done
@@ -96,16 +94,16 @@ install_inotifyd "$MODPATH"
 # ======================================================================
 # Monolith layout (v3.0.0) — the whole stack runs from INSIDE this one module.
 # Nothing is installed as a separate module in the manager anymore:
-#   · OhMyKeymint (OMK) -> the single keystore engine, vendored under
+#   · KriKey (OMK) -> the single keystore engine, vendored under
 #       krintegrity_backends/omk, started by service.sh (daemon + daemon-injector,
 #       keystore2 ptrace injection). Its data lives in $OMK_DIR; config.toml is
 #       generated on-device. SELinux rules merged into this module's sepolicy.rule.
-#   · PlayIntegrityFork -> our own zygisk/<abi>.so (shipped at the module root) +
+#   · KriPIF -> our own zygisk/<abi>.so (shipped at the module root) +
 #       a config stash at modules/playintegrityfork that carries NO module.prop,
 #       so the manager never lists it. The prebuilt PIF library hardcodes that
 #       path for pif.json/custom.pif.*/classes.dex. PIF keeps the zygisk slot
 #       (fingerprint); OMK needs no zygisk for STRONG.
-#   · TrickyStore / TEESimulator / Tricky Addon -> dropped.
+#   · KriKey / KriKey / Tricky Addon -> dropped.
 # Attestation props are owned by lib/props.sh, so PIF's prop/boot scripts are
 # not shipped. keybox / injector / config live in $OMK_DIR, independent of the
 # module dir, and survive a rollback.
@@ -126,14 +124,14 @@ for _old in tricky_store teesim TA_utl oh_my_keymint; do
 done
 unset _old _od
 
-# ---- OhMyKeymint (OMK) engine — the SINGLE vendored keystore engine ----------
-# CustomMyKeymint's Rust KeyMint v300 replacement: it GENERATES the whole
+# ---- KriKey (OMK) engine — the SINGLE vendored keystore engine ----------
+# KriKey's Rust KeyMint v300 replacement: it GENERATES the whole
 # attestation chain from the keybox and injects a forged RootOfTrust
 # (device_boot_locked=true, verified_boot_state=Verified) for both TEE and
 # StrongBox — the only path that yields MEETS_DEVICE / STRONG on an unlocked /
 # Android 13+ RKP device. STRONG comes from the keystore2 ptrace injection done by
 # the two daemons (daemon + daemon-injector), NOT from a zygisk companion, so the
-# single module zygisk/ slot stays with PlayIntegrityFork (fingerprint). The OMK
+# single module zygisk/ slot stays with KriPIF (fingerprint). The OMK
 # config.toml is generated on-device by the keymint daemon; the keybox + injector
 # are seeded into $OMK_DIR (keystore uid 1017) by post-fs-data.sh.
 OMK_SRC="$BK/omk"
@@ -156,12 +154,12 @@ if [ -d "$OMK_SRC" ]; then
   # keystore uid 1017) by post-fs-data.sh on every boot without clobbering a
   # keybox the user later imports.
   mkdir -p "$OMK_DIR" "$OMK_DIR/data" "$OMK_DIR/logs" 2>/dev/null || true
-  ui_print "- OhMyKeymint engine vendored ($ABI_DIR); data in $OMK_DIR"
+  ui_print "- KriKey engine vendored ($ABI_DIR); data in $OMK_DIR"
 else
   abort "! OMK engine payload missing from package"
 fi
 
-# ---- PlayIntegrityFork (zygisk .so hosted by THIS module) --------------------
+# ---- KriPIF (zygisk .so hosted by THIS module) --------------------
 # Our own zygisk/<abi>.so (shipped at the module root) is what loads. The stash
 # below only holds the config + the autopif tooling features/pif.sh drives, and
 # carries NO module.prop so the manager never shows it as a module. The user's
@@ -189,7 +187,7 @@ if [ -n "$_pif_src" ]; then
   for _f in $PIF_CFG_FILES; do
     [ -f "$_pif_src/$_f" ] && cp -af "$_pif_src/$_f" "$PIF_HOLD/$_f" 2>/dev/null
   done
-  ui_print "- PIF config found — will be preserved"
+  ui_print "- KriPIF config found — will be preserved"
 fi
 
 # 2) (re)build the invisible stash from the vendored PIF payload, minus the
@@ -213,7 +211,7 @@ if [ -d "$PIF_HOLD" ]; then
       cp -af "$PIF_HOLD/$_f" "$PIF_DST/$_f" 2>/dev/null && _pif_restored=1
     fi
   done
-  [ "$_pif_restored" = 1 ] && ui_print "  PIF custom fingerprint restored"
+  [ "$_pif_restored" = 1 ] && ui_print "  KriPIF custom fingerprint restored"
 fi
 
 # 4) force spoofProvider=0 — KRINTEGRITY's engine owns keystore attestation, so

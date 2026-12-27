@@ -28,11 +28,9 @@ _gfc_force=0
 [ "${1:-}" = "--force" ] && _gfc_force=1
 
 if [ "$_gfc_force" = "0" ]; then
-  # Automatic path: only on first boot, only when enabled, only once ever.
-  if [ "$SPECTER_FIRST_BOOT" != "1" ]; then
-    log_d "GMS_FIRSTCLEAR" "Not first boot; skipping one-time GMS clear"
-    exit 0
-  fi
+  # First-rite path: run once ever (marker-gated), only when enabled. Consecration
+  # is manual now, so "first rite" = the first time the user runs action.sh with the
+  # marker still absent — no SPECTER_FIRST_BOOT requirement.
   if [ "$(cfg_get toggle_firstboot_gms_clear 1)" = "0" ]; then
     log_i "GMS_FIRSTCLEAR" "Disabled by toggle_firstboot_gms_clear; skipping"
     exit 0

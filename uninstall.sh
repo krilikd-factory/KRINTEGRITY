@@ -103,7 +103,7 @@ if [ -d "$_pif_stash" ]; then
     skipaddprop skipdelprop skipmatchdevice skippersistprop; do
     [ -f "$_pif_stash/$_f" ] && cp -af "$_pif_stash/$_f" "$SPECTER_DIR/pif/$_f" 2>/dev/null || true
   done
-  log_i "UNINSTALL" "Current PIF profile kept for the next install"
+  log_i "UNINSTALL" "Current KriPIF profile kept for the next install"
 fi
 unset _pif_stash _f
 rm -rf "$MODULES_BASE/playintegrityfork" "${MODULES_BASE}_update/playintegrityfork" 2>/dev/null || true
@@ -113,6 +113,6 @@ for _old in tricky_store teesim TA_utl; do
   rm -rf "$MODULES_BASE/$_old" "${MODULES_BASE}_update/$_old" 2>/dev/null || true
 done
 unset _old
-log_i "UNINSTALL" "Monolith engines + PIF stash removed"
+log_i "UNINSTALL" "Monolith engine + KriPIF stash removed"
 
 exit 0

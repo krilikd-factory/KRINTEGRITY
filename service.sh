@@ -21,7 +21,7 @@ mkdir -p "$SPECTER_DIR/log" 2>/dev/null || true
 log_rotate "$BOOT_LOG"
 exec >>"$BOOT_LOG" 2>&1
 
-log_i "SERVICE" "Running Specter boot tasks"
+log_i "SERVICE" "Running KRINTEGRITY boot tasks"
 
 # Migrate legacy .val files to val/ subdirectory
 if [ -d "$CONFIG_DIR" ] && [ ! -d "$CONFIG_DIR/val" ] && ls "$CONFIG_DIR"/*.val >/dev/null 2>&1; then
@@ -65,7 +65,7 @@ unset _bf _bf_default
 
 [ "$(cfg_get toggle_prop_handler 1)" != "0" ] && sh "$MODDIR/features/boot_state_props.sh" >"$SPECTER_DIR/log/boot_state_props.log" 2>&1 || true
 
-# PlayIntegrityFork must not serve its own keystore provider — the active engine
+# KriPIF must not serve its own keystore provider — the active engine
 # owns attestation. Force spoofProvider to the configured value (default 0) so a
 # migrated/old config with spoofProvider=1 cannot override the engine's chain.
 pif_enforce_provider >/dev/null 2>&1 || true
@@ -74,46 +74,24 @@ pif_enforce_provider >/dev/null 2>&1 || true
 ksm_enforce_singleton >/dev/null || true
 
 # --- Monolith: start the single vendored keystore engine (OMK) ----------------
-# OMK (CustomMyKeymint) is vendored INSIDE this module under krintegrity_backends/omk
+# OMK (KriKey) is vendored INSIDE this module under krintegrity_backends/omk
 # and is the only engine. STRONG comes from its two daemons patching keystore2 via
 # ptrace (daemon = keymint supervisor, daemon-injector = keystore2 injector); no
 # zygisk companion is needed (PIF keeps the zygisk slot). Each daemon is
 # single-instance (self-locking); we also guard with a pidfile so a userspace
 # (KernelSU soft) reboot does not spawn duplicates. Their SELinux rules are merged
 # into this module's sepolicy.rule; data lives in $OMK_DIR.
-_omk_pid_alive() {
-  # $1 = pidfile, $2 = script path the cmdline must contain
-  [ -f "$1" ] || return 1
-  _op=$(cat "$1" 2>/dev/null) || _op=""
-  [ -n "$_op" ] && kill -0 "$_op" 2>/dev/null &&
-    tr '\0' ' ' < "/proc/$_op/cmdline" 2>/dev/null | grep -F "$2" >/dev/null 2>&1
-}
-_omk_start_daemon() {
-  # $1 = daemon script, $2 = pidfile the daemon writes after taking its lock
-  _omk_pid_alive "$2" "$1" && { log_d "SERVICE" "OMK daemon already running: $1"; return 0; }
-  rm -f "$2" 2>/dev/null || true
-  sh "$1" >/dev/null 2>&1 &
-}
-start_keystore_engine() {
-  detect_keystore_manager
-  [ "$KSM" = "omk" ] || { log_i "SERVICE" "No keystore engine active (KSM=$KSM)"; return 0; }
-  _omk_home="$MODDIR/krintegrity_backends/omk"
-  if [ ! -f "$_omk_home/daemon" ] || [ ! -f "$_omk_home/daemon-injector" ]; then
-    log_w "SERVICE" "OMK payload missing; keystore engine not started"
-    return 0
-  fi
-  chmod 0755 "$_omk_home/daemon" "$_omk_home/daemon-injector" 2>/dev/null || true
-  for _ob in "$_omk_home"/libs/*/keymint "$_omk_home"/libs/*/inject; do
-    [ -f "$_ob" ] && chmod 0755 "$_ob" 2>/dev/null || true
-  done
-  unset _ob
-  mkdir -p "$OMK_RESTART_DIR" 2>/dev/null || true
-  log_i "SERVICE" "Starting keystore engine: OhMyKeymint (keymint + injector daemons)"
-  _omk_start_daemon "$_omk_home/daemon"          "$OMK_RESTART_DIR/keymint-daemon.pid"
-  _omk_start_daemon "$_omk_home/daemon-injector" "$OMK_RESTART_DIR/injector-daemon.pid"
-  unset _omk_home
-}
-start_keystore_engine
+# Consecration gate (owner's choice): on a fresh install the keystore daemons do
+# NOT auto-start — the device stays at base attestation until the user runs the
+# rite ("Освятить" / Action card), which writes $SPECTER_DIR/.consecrated and
+# brings the engine up. Once consecrated, every later boot restores DEVICE/STRONG
+# by itself (features/engine_start.sh is the single pid-guarded starter), so
+# banking / Wallet keep working across reboots.
+if [ -f "$SPECTER_DIR/.consecrated" ]; then
+  sh "$MODDIR/features/engine_start.sh" >/dev/null 2>&1 || log_w "SERVICE" "keystore engine start failed"
+else
+  log_i "SERVICE" "Not consecrated yet — keystore engine idle until the rite (tap «Освятить»)"
+fi
 
 # Produce device info (android/kernel/root/patch/version) on EVERY boot so the
 # WebUI shows live data immediately — not only after a ritual. Without this,
@@ -146,4 +124,4 @@ refresh_module_description
   log_i "SERVICE" "Scheduler launched (PID $!)"
 }
 
-log_i "SERVICE" "Specter boot tasks complete"
+log_i "SERVICE" "KRINTEGRITY boot tasks complete"

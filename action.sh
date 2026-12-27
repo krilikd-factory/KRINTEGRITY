@@ -40,6 +40,16 @@ _force_keybox=$(cfg_get toggle_action_force_keybox 0)
 {
   log_i "ACTION" "Running full integrity pipeline"
 
+  # Consecration: running this rite is how the owner consecrates the device. Mark
+  # it consecrated and bring the keystore engine (KriKey daemons) up NOW, so the
+  # keybox step below can reload it and so service.sh auto-restores DEVICE/STRONG
+  # on every later boot. On a fresh install the engine stays idle until this runs.
+  : > "$SPECTER_DIR/.consecrated" 2>/dev/null || true
+  rm -f "$SPECTER_DIR/.awaiting_consecration" 2>/dev/null || true
+  log_u "ACTION" ""
+  log_u "ACTION" "-> Keystore engine (KriKey):"
+  sh "$MODDIR/features/engine_start.sh" || log_w "ACTION" "keystore engine start skipped/failed"
+
   if _feature_should_run "target"; then
     log_u "ACTION" ""
     log_u "ACTION" "-> App Targeting:"
@@ -69,18 +79,18 @@ _force_keybox=$(cfg_get toggle_action_force_keybox 0)
 
   if _feature_should_run "pif"; then
     log_u "ACTION" ""
-    log_u "ACTION" "-> Play Integrity Fix:"
+    log_u "ACTION" "-> KriPIF:"
     _pif_name=$(_pif_prop) || _pif_name=""
     if [ -z "$_pif_name" ]; then
       if [ "$_first_boot" = "1" ]; then
-        log_i "ACTION" "PIF not found, first boot suppress"
+        log_i "ACTION" "KriPIF not found, first boot suppress"
       else
-        log_w "ACTION" "PIF not installed, skipping fingerprint update"
+        log_w "ACTION" "KriPIF not installed, skipping fingerprint update"
       fi
       _pif_skip=1
     elif [ "$_first_boot" = "1" ]; then
       log_u "ACTION" ""
-      log_u "ACTION" "PIF found, first boot - checking existing fingerprint validity"
+      log_u "ACTION" "KriPIF found, first boot - checking existing fingerprint validity"
       if _pif_validate_fingerprint; then
         log_i "ACTION" "Existing fingerprint valid, skipping fetch"
       else
@@ -92,15 +102,6 @@ _force_keybox=$(cfg_get toggle_action_force_keybox 0)
     unset _pif_name
     if [ -z "$_pif_skip" ] && [ -f "$MODDIR/features/pif.sh" ]; then
       sh "$MODDIR/features/pif.sh" || true
-    fi
-  fi
-  if _feature_should_run "widevine" 0; then
-    if [ "$_first_boot" = "1" ]; then
-      log_i "ACTION" "First boot, skipping Widevine L1 injection"
-    else
-      log_u "ACTION" ""
-      log_u "ACTION" "-> Widevine L1:"
-      sh "$MODDIR/features/widevine.sh" || log_w "ACTION" "Widevine L1 injection skipped/failed (needs Qualcomm + network)"
     fi
   fi
   _feature_should_run "gms" && {
@@ -162,6 +163,15 @@ _force_keybox=$(cfg_get toggle_action_force_keybox 0)
     log_u "ACTION" ""
     log_u "ACTION" "-> Google Play:"
     SPECTER_FIRST_BOOT=$_first_boot sh "$MODDIR/features/play_report.sh" || log_w "ACTION" "Play report failed"
+  fi
+
+  # One-time only, on the FIRST consecration rite: fully clear Play services so it
+  # drops the stale "not certified" verdict and re-attests on the new chain (makes
+  # Wallet show "phone meets security standards"). Marker-gated inside the script —
+  # it fires exactly once, ever; every later rite skips it and the cache-only
+  # refresh above is all that runs. Signs Google accounts out that one time.
+  if _feature_should_run "firstboot_gms_clear" 1; then
+    sh "$MODDIR/features/gms_firstclear.sh" || log_w "ACTION" "one-time Play re-cert skipped"
   fi
 
   write_webui_state

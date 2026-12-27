@@ -1,5 +1,5 @@
 # shellcheck shell=sh
-# Tricky Store INI helpers. Tricky Store owns configuration migration.
+# KriKey INI helpers. KriKey owns configuration migration.
 
 _ini_read_targets() {
   [ -f "$1" ] || return 0
