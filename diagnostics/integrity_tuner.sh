@@ -616,18 +616,51 @@ pi_read() {  # read B D S from the current dump; pixel-fallback any Unknown. pri
 # ---------------------------------------------------------------------------------------------
 # checkers
 # ---------------------------------------------------------------------------------------------
+# current foreground package (best-effort) — so a "checker lost focus" message can name the culprit.
+fg_pkg() {
+    dumpsys activity activities 2>/dev/null \
+        | grep -iE 'ResumedActivity' | grep -oE '[A-Za-z0-9_.]+/[A-Za-z0-9_.]+' | head -n1 | cut -d/ -f1
+}
+
 # check_pi -> "OK <basic> <device> <strong>" | "ERR <reason>"
 check_pi() {
-    ensure_foreground "$PI_PKG" "$PI_ACT" 20 || { echo "ERR pi_fg"; return 1; }
-    dump_ui "$PI_PKG" && dialog_present && dismiss_dialog
-    dump_ui "$PI_PKG" || { save_dump pi_nowin; echo "ERR ui_dump"; return 1; }
+    # The checker must OWN the foreground when we dump it. Some launch contexts — notably running the
+    # tuner from the KernelSU/Magisk MANAGER's own terminal — pull the manager back on top the instant
+    # the checker appears, so a single ensure_foreground can "succeed" and then lose focus before the
+    # dump, leaving every verdict as '?'. Re-foreground and re-dump a few times, and if it never sticks,
+    # say WHY and how to fix it (run from Termux, don't touch the screen) instead of silently logging ?.
+    _fg=0
+    for _try in 1 2 3; do
+        ensure_foreground "$PI_PKG" "$PI_ACT" 20 || continue
+        dump_ui "$PI_PKG" && { _fg=1; break; }
+    done
+    if [ "$_fg" != 1 ]; then
+        save_dump pi_nowin
+        _top="$(fg_pkg)"
+        case "$_top" in
+            ""|"$PI_PKG") : ;;
+            *) if [ "${_PI_FG_WARNED:-0}" != 1 ]; then
+                   _PI_FG_WARNED=1
+                   log "    [!] чекер не удержался на переднем плане (поверх него '$_top')."
+                   log "    [!] запусти тюнер ИЗ Termux: su -c 'sh <абс.путь>/integrity_tuner.sh …',"
+                   log "    [!] НЕ из терминала менеджера; держи экран разблокированным и не трогай его."
+               fi ;;
+        esac
+        echo "ERR pi_nowin"; return 1
+    fi
+    dialog_present && dismiss_dialog
     c="$(find_check)"
     [ -z "$c" ] && { sleep 2; dump_ui "$PI_PKG"; c="$(find_check)"; }
     [ -n "$c" ] || { save_dump pi_nocheck; echo "ERR no_check_btn"; return 1; }
     as_shell "input tap $c" >/dev/null 2>&1    # tapping resets icons to content-desc="Unknown"
-    t=0
+    t=0; _miss=0
     while [ "$t" -lt "$POLL_MAX" ]; do
-        sleep 3; t=$((t+3)); dump_ui "$PI_PKG" || continue
+        sleep 3; t=$((t+3))
+        if ! dump_ui "$PI_PKG"; then
+            # focus drifted mid-poll: nudge the checker back, then keep waiting for the verdict
+            _miss=$((_miss+1)); [ "$_miss" -ge 2 ] && { ensure_foreground "$PI_PKG" "$PI_ACT" 10 >/dev/null 2>&1; _miss=0; }
+            continue
+        fi
         if dialog_present; then code="$(dialog_code)"; dismiss_dialog; echo "ERR ${code:-api_error}"; return 2; fi
         sraw="$(icon_desc 'strong_integrity_icon')"
         if [ -n "$sraw" ] && [ "$(norm_desc "$sraw")" != Unknown ]; then
