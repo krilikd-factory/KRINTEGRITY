@@ -71,6 +71,9 @@ apply_boot_props() {
     vendor.boot.verifiedbootstate:green vendor.boot.vbmeta.device_state:locked \
     ro.boot.realmebootstate:green ro.boot.realme.lockstate:1 \
     ro.kernel.qemu: ro.boot.qemu:0 \
+    ro.adb.secure:1 ro.debuggable:0 ro.force.debuggable:0 \
+    sys.oem_unlock_allowed:0 \
+    ro.boot.vbmeta.invalidate_on_error:yes \
     ro.bootimage.build.tags:release-keys \
     ro.system.build.tags:release-keys ro.vendor.build.tags:release-keys; do
     sp_try "${_abp_prop%%:*}" "${_abp_prop#*:}"
