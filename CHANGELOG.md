@@ -36,6 +36,11 @@ Google Play once. You consecrate the device once — DEVICE/STRONG is then resto
   1→0), Duck «Custom ROM» → CLEAR, «System Properties» → чисто. Живые свойства сохраняются,
   ребут не нужен; настоящий Play Integrity дырки не проверяет. *(Per-boot heal of resetprop
   tombstones in the system_prop area; verified clean on Honeypot D3 and Duck.)*
+- **Иконки верхнего бара — как в KriZygisk (одна семья).** Глифы кнопок темы (месяц/солнце/**капля**)
+  и кнопки обновления приведены к точным формам KriZygisk; свой изумрудно-золотой акцент, обводка и
+  геометрия бара сохранены. Раньше «стекло» рисовалось прямоугольником-окном — теперь это капля, как
+  в KriZygisk. *(Top-bar icon glyphs matched to KriZygisk — moon/sun/droplet/refresh — keeping
+  KRINTEGRITY's own emerald accent; the glass theme is now a droplet, not a window.)*
 
 ### Движок / Engine
 - **Единственный keystore-движок: KriKey, вендорен внутри модуля.** На разлоченном / Android 13+ RKP
