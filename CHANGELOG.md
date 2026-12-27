@@ -1,5 +1,40 @@
 # KRINTEGRITY — Changelog
 
+## v2.2.11
+
+**On-device sweep-solver + a keybox safety net.** Ships the attestation sweep-solver
+(`diagnostics/integrity_tuner.sh`) as part of the module, with the ColorOS fixes that make it
+actually drive the Play Integrity checker, and a new guard so a sweep can never cost you a working
+keybox.
+
+### Added
+- **Attestation sweep-solver** (`diagnostics/integrity_tuner.sh`). Reboot-persistent state machine
+  that sweeps keybox × PIF profile × security-patch across engines and reads the *real* checker
+  verdict (not a self-reported guess). `--solve` for the full cross-engine run, a plain run for the
+  current engine only, `--diag` for a single verbose "why won't it tap Check" pass, `--abort` to
+  stop and roll back.
+
+### Fixed
+- **Solver now foregrounds the checker on ColorOS/OxygenOS.** Launched from Termux, the checker
+  landed in the back stack (Android 10+ background-activity-launch suppression). The solver now
+  presses HOME first, resolves the real launcher activity, and starts it — so Check is actually on
+  screen before it taps.
+- **UI dump now sees the checker's window.** `uiautomator dump` run as root from the terminal
+  context returned only system/overlay windows on ColorOS, so the Check button was never found (a
+  smart-sidebar edge handle was tapped instead). The dump now runs under the shell uid (the adb
+  identity whose UiAutomation sees every window), with root as a fallback, and overlay nodes
+  (`com.coloros.smartsidebar`, `com.android.systemui`) are excluded from the button search.
+- **No fabricated green.** The Play Integrity Checker's `MEETS_*_INTEGRITY` rows are permanent
+  static labels, not results — reading them as a Pass is now suppressed for that app; its verdict
+  comes only from the result icons.
+
+### Safety
+- **A sweep can no longer cost you a working keybox.** Every combo imports a keybox before the
+  verdict is read, so a failed or aborted run used to leave the last-tried keybox live, silently
+  replacing a keybox that may have been passing DEVICE/STRONG. The solver now snapshots the live
+  keybox at the start and restores it on `--abort`, on time-out, and when no combo reaches 3 greens
+  (backup kept at `$STATE/keybox_baseline.xml`); a successful run keeps its winning keybox instead.
+
 ## v2.2.10
 
 **Honest hero + three keybox-tab fixes.** No new engine — a focused fix release for the main-page

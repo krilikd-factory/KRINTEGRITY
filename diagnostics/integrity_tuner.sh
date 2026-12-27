@@ -78,6 +78,7 @@ CFG="$MOD/webroot/common/cfg.sh"
 SPECTER="/data/adb/specter"
 KM_VAL="$SPECTER/config/val/keystore_manager.val"
 TS_SECPAT="/data/adb/tricky_store/security_patch.txt"
+TS_KEYBOX="/data/adb/tricky_store/keybox.xml"
 
 PI_PKG="gr.nikolasspyr.integritycheck"
 PI_ACT="$PI_PKG/.MainActivity"
@@ -339,6 +340,37 @@ refresh_gms() { sh "$MOD/features/gms.sh" >/dev/null 2>&1; }
 local_strong() {
     sh "$MOD/features/keybox_info.sh" --fresh >/dev/null 2>&1
     grep -o '"strong_ready":[a-z]*' "$MOD/webroot/json/keybox_info.json" 2>/dev/null | head -n1 | sed 's/.*://'
+}
+
+# --- keybox safety net -------------------------------------------------------------------------
+# A sweep calls apply_keybox for EVERY combo, overwriting the live keybox each time (the import
+# happens before the verdict is read, so even a run that never reaches the checker still clobbers
+# it). If the run does NOT reach 3 greens, we must put the user's original keybox back — otherwise
+# a failed/aborted sweep silently costs them a working, possibly attestation-valid keybox. Snapshot
+# at start; restore on abort / time-out / all-engines-exhausted. A successful run keeps its winner.
+KB_BASELINE="$STATE/keybox_baseline.xml"
+snapshot_keybox() {
+    if [ -f "$TS_KEYBOX" ]; then
+        mkdir -p "$STATE" 2>/dev/null
+        if cp "$TS_KEYBOX" "$KB_BASELINE" 2>/dev/null; then
+            log "[i] Текущий keybox сохранён: $KB_BASELINE (верну его, если 3 зелёных не выйдет)."
+        else
+            log "[!] Не удалось сохранить текущий keybox — продолжаю без страховки."
+        fi
+    else
+        log "[i] Активного keybox нет ($TS_KEYBOX отсутствует) — страховка не нужна."
+    fi
+}
+restore_keybox() {
+    [ -f "$KB_BASELINE" ] || return 1
+    log "[i] 3 зелёных не достигнуто — возвращаю исходный keybox из $KB_BASELINE ..."
+    if apply_keybox "$KB_BASELINE"; then
+        refresh_gms
+        log "[i] Исходный keybox восстановлен (копия цела: $KB_BASELINE)."
+        return 0
+    fi
+    log "[!] Не удалось восстановить исходный keybox — файл цел: $KB_BASELINE (поставь вручную через WebUI)."
+    return 1
 }
 
 # ---------------------------------------------------------------------------------------------
@@ -798,6 +830,7 @@ if [ "$MODE" = "abort" ]; then
     base="$(st_get baseline_engine)"
     remove_hooks
     if [ -n "$base" ]; then set_engine "$base"; log "[i] Движок возвращён на '$base' (применится после перезагрузки)."; fi
+    restore_keybox
     st_set status aborted
     log "[i] Решатель прерван. Состояние: $STATE/state. Для полной очистки: rm -rf $STATE"
     exit 0
@@ -917,6 +950,7 @@ if [ "$MODE" = "solve" ]; then
     st_set deadline_epoch "$DEADLINE"
     st_set idx "$IDX"
 
+    snapshot_keybox
     install_hooks
     anim_off
     build_dims
@@ -992,6 +1026,11 @@ if [ "$MODE" = "solve" ] || [ "$MODE" = "resume" ]; then
         fi
     done
     remove_hooks
+    if [ "$SOLVE_GREEN" = 1 ]; then
+        log "[i] Рабочая комбинация найдена — оставляю её keybox активным."
+    else
+        restore_keybox
+    fi
     summary
     log ""; log "Готово."
     exit 0
@@ -1023,7 +1062,9 @@ if [ "$DRYRUN" != 1 ]; then anim_off; [ "$ANIM_SAVED" = 1 ] && log "[i] Аним
 
 START="$(date +%s 2>/dev/null || echo 0)"; DEADLINE=$(( START + MAX_MIN * 60 )); [ "$MAX_MIN" -le 0 ] 2>/dev/null && DEADLINE=0
 IDX=0; SOLVE_GREEN=0
+snapshot_keybox
 inner_sweep "$CURENG"
+[ "$SOLVE_GREEN" = 1 ] || restore_keybox
 summary
 rm -f "$UIXML" "$UILINES" "$PXRAW" "$KBFILE" 2>/dev/null
 log ""; log "Готово."
