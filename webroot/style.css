@@ -201,7 +201,7 @@ a{color:var(--accent)}
 /* Control cluster — one tight group (no scattering): a segmented theme switch plus
    three equal 40px icon buttons (language code, reload, Telegram). Shared geometry
    across KriZygisk / KRINTEGRITY / KriSUSFS so the three bars look identical. */
-.header-actions{display:flex;align-items:center;gap:8px;flex:0 0 auto}
+.header-actions{display:flex;align-items:center;gap:5px;flex:0 0 auto}
 .hdr-btn{
   width:37px;height:37px;flex:0 0 auto;padding:0;
   border:1px solid var(--line);border-radius:10px;
@@ -258,7 +258,7 @@ html[data-theme="glass"] .theme-toggle::before{transform:translateX(54px)}
 /* Very narrow phones (≤360px): shave the toggle cells / icon buttons a little more. */
 @media (max-width:360px){
   .app-header{gap:8px}
-  .header-actions{gap:6px}
+  .header-actions{gap:4px}
   .theme-toggle{grid-template-columns:repeat(3,25px)}
   .theme-choice{width:25px}
   .theme-toggle::before{width:25px}

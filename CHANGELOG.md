@@ -41,10 +41,6 @@ Google Play once. You consecrate the device once — DEVICE/STRONG is then resto
   геометрия бара сохранены. Раньше «стекло» рисовалось прямоугольником-окном — теперь это капля, как
   в KriZygisk. *(Top-bar icon glyphs matched to KriZygisk — moon/sun/droplet/refresh — keeping
   KRINTEGRITY's own emerald accent; the glass theme is now a droplet, not a window.)*
-- **Больше воздуха между кнопками бара.** Зазор в кластере справа 5→8px (на узких экранах 4→6px),
-  чтобы скруглённые грани тумблера темы и кнопок (RU/обновить/Telegram) не соприкасались. Проверено:
-  переполнения/горизонтального скролла нет при 390–440px. *(Roomier gaps between top-bar controls so
-  the rounded edges no longer touch; no overflow.)*
 
 ### Движок / Engine
 - **Единственный keystore-движок: KriKey, вендорен внутри модуля.** На разлоченном / Android 13+ RKP
