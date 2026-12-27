@@ -1,5 +1,39 @@
 # KRINTEGRITY — Changelog
 
+## v3.0.0
+
+**One automatic keystore engine. KRINTEGRITY now works like CustomMyKeymint out of the box: it builds the whole attestation chain itself, keeps the security patch synchronised across every layer, and — once, after the first install — re-certifies Google Play so Wallet accepts the device.**
+
+### Changed
+- **Single keystore engine: OhMyKeymint (OMK / CustomMyKeymint), vendored inside the module.**
+  TrickyStore and teesim are gone. On an unlocked / Android 13+ RKP device only OMK can rebuild a
+  correct RootOfTrust: its `keymint` daemon GENERATES the full attestation chain from the keybox and its
+  `inject` daemon patches keystore2 (both TEE and StrongBox) with `device_boot_locked` /
+  `verified_boot_state=Verified`. This is what yields MEETS_DEVICE / STRONG. The engine runs from its two
+  daemons (keystore2 ptrace injection) — no zygisk needed — so PlayIntegrityFork keeps the module's
+  single zygisk slot for the device fingerprint.
+- **The attestation config is generated on-device, not hardcoded.** `config.toml` is written by the
+  keymint daemon from the live device, so no device value is ever invented (honours "ничего не выдумывать").
+- **Fully automatic pipeline.** Boot applies the forged boot-state props, starts the OMK daemons, then
+  patches the security level, installs the keybox, runs PIF, fixes Widevine L1 and re-attests — no taps
+  needed. Manual keybox selection and the TAKR catalogue are kept.
+
+### Added
+- **Synchronised, pinnable security patch.** The patch now goes into the attestation
+  (`os`/`vendor`/`boot` patchLevel) and the system properties *together*, and is applied EARLY
+  (`post-fs-data`, via `features/omk_early.sh`) so the framework caches the spoofed value before anything
+  reads it — no cross-layer mismatch for a detector to flag. Default tracks the real device patch; a
+  fixed date (e.g. `2026-12-05`) can be pinned so every layer reports it.
+- **One-time Google Play re-certification.** After the FIRST fix only, Play services' data is cleared
+  (`features/gms_firstclear.sh`) so it drops the stale "device not certified" verdict and re-evaluates on
+  the new attestation — this is what makes Google Wallet show "phone meets security standards" and allow
+  card setup. It signs Google accounts out that one time (re-add cards, re-pair a Bluetooth/Wear watch);
+  every later fix uses the safe cache-only refresh and never signs you out. Can be toggled off, and
+  re-run on demand from the WebUI.
+
+### Removed
+- TrickyStore and teesim engine payloads, their patch set and dev tests (~17 MB out of the zip).
+
 ## v2.2.16
 
 **No more Specter folder, a consecration that actually animates, an honest card, and a Google Play re-attestation that proves the fix.**

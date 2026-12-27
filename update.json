@@ -1,6 +1,6 @@
 {
-  "version": "v2.2.16",
-  "versionCode": 20216,
-  "zipUrl": "https://github.com/krilikd-factory/KRINTEGRITY/releases/download/v2.2.16/KRINTEGRITY-v2.2.16.zip",
+  "version": "v3.0.0",
+  "versionCode": 30000,
+  "zipUrl": "https://github.com/krilikd-factory/KRINTEGRITY/releases/download/v3.0.0/KRINTEGRITY-v3.0.0.zip",
   "changelog": "https://raw.githubusercontent.com/krilikd-factory/KRINTEGRITY/main/CHANGELOG.md"
 }
