@@ -181,7 +181,11 @@ esac
 
 ksm_available || die "No keystore manager (Tricky Store / TEESimulator / OhMyKeymint) data directory found"
 
-if [ "$SPECTER_FIRST_BOOT" = "1" ]; then
+# For OMK (toml) always (re)apply the synchronised patch, even on first boot, so
+# all four [trust] fields match and omk_early.sh's replay snapshot gets written —
+# that sync is the whole point of v3.0.0. The legacy "keep an already-imported
+# spoof untouched on first boot" guard only applies to the other formats.
+if [ "$SPECTER_FIRST_BOOT" = "1" ] && [ "$KSM_FORMAT" != "toml" ]; then
   _existing=$(ksm_get_security_patch 2>/dev/null) || _existing=""
   if [ -n "$_existing" ] && _is_intentional_spoofed_patch "$_existing"; then
     log_i "SECURITY_PATCH" "First install: existing spoofed patch left unchanged ($_existing)"
@@ -190,6 +194,24 @@ if [ "$SPECTER_FIRST_BOOT" = "1" ]; then
   fi
   unset _existing
 fi
+
+# Pin mode: patch_pin_mode=fixed uses an explicit patch_pin_date (e.g. to show a
+# specific level everywhere); default "device" resolves the real device patch via
+# the source chain below. Either way ksm_set_security_patch writes all four
+# [trust] fields to that one date, so attestation and props stay in sync.
+_pin_mode=$(cfg_get patch_pin_mode device 2>/dev/null) || _pin_mode=device
+if [ "$_pin_mode" = "fixed" ]; then
+  _pin_date=$(cfg_get patch_pin_date "" 2>/dev/null) || _pin_date=""
+  if _validate_patch_date "$_pin_date" >/dev/null 2>&1; then
+    ksm_set_security_patch "$_pin_date" || die "Failed to write $KSM_CONFIG"
+    log_i "SECURITY_PATCH" "Applied pinned security patch: $_pin_date"
+    unset _pin_mode _pin_date
+    exit 0
+  fi
+  log_w "SECURITY_PATCH" "patch_pin_mode=fixed but patch_pin_date invalid ('$_pin_date') — using device sources"
+  unset _pin_date
+fi
+unset _pin_mode
 
 if ! _resolve_action_patch; then
   log_i "SECURITY_PATCH" "No Action patch source produced a value, leaving existing value unchanged"

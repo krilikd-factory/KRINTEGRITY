@@ -344,6 +344,27 @@ ksm_get_security_patch() {
   esac
 }
 
+# Stamp the snapshot that gates omk_early.sh's pre-framework patch replay. Only
+# its presence + `version = 1` matter to the early stage (it re-reads the live
+# values from config.toml); the [trust] block is written for readability.
+_ksm_write_patch_snapshot() {
+  [ "$KSM" = "omk" ] || return 0
+  _wps_date="$1"
+  _wps_dir=$(dirname "$OMK_PATCH_SNAPSHOT")
+  mkdir -p "$_wps_dir" 2>/dev/null || true
+  {
+    printf 'version = 1\n\n[trust]\n'
+    printf 'security_patch = "%s"\n' "$_wps_date"
+    printf 'os_patchlevel = "%s"\n' "$_wps_date"
+    printf 'vendor_patchlevel = "%s"\n' "$_wps_date"
+    printf 'boot_patchlevel = "%s"\n' "$_wps_date"
+  } > "$OMK_PATCH_SNAPSHOT" 2>/dev/null || true
+  chmod 0660 "$OMK_PATCH_SNAPSHOT" 2>/dev/null || true
+  chown 1017:1017 "$OMK_PATCH_SNAPSHOT" 2>/dev/null || true
+  chown 1017:1017 "$_wps_dir" 2>/dev/null || true
+  unset _wps_date _wps_dir
+}
+
 ksm_set_security_patch() {
   _ksp_date="$1"
   case "$KSM_FORMAT" in
@@ -365,10 +386,21 @@ ksm_set_security_patch() {
         unset _ksp_date
         return 1
       }
-      _toml_set_trust_key "$KSM_CONFIG" "security_patch" "\"$_ksp_date\"" || {
-        unset _ksp_date
-        return 1
-      }
+      # Write ALL FOUR [trust] patch fields to the SAME date. The keymint engine
+      # derives the attestation os/vendor/boot patchLevel from these, and
+      # omk_early.sh replays the same value into the system props before the
+      # framework caches them — so attestation == props (no layer drift that a
+      # detector would flag). Four-equal is also the condition omk_early requires
+      # before it fires the early replay.
+      for _ksp_k in security_patch os_patchlevel vendor_patchlevel boot_patchlevel; do
+        _toml_set_trust_key "$KSM_CONFIG" "$_ksp_k" "\"$_ksp_date\"" || {
+          unset _ksp_date _ksp_k
+          return 1
+        }
+      done
+      unset _ksp_k
+      _ksm_write_patch_snapshot "$_ksp_date"
+      ksm_reload
       ;;
     *)
       _ksp_vendor=$(getprop ro.vendor.build.security_patch 2>/dev/null || echo "")
