@@ -94,6 +94,15 @@ Google Play once. You consecrate the device once — DEVICE/STRONG is then resto
   ритуала и перезагрузки. Теперь — нейтрализация значения на месте и только если свойство реально есть (чистое
   устройство не получает лишней пустой записи). *(Root cause: the every-boot boot-error prop cleanup used
   `--delete` and re-opened the same tombstones each boot; now neutralised in place, guarded by existence.)*
+- **🎯 Истинный источник 2 дыр найден и закрыт (`features/omk_early.sh`).** Ранняя (post-fs-data) функция
+  `_oe_resetprop_set` при неудаче `resetprop -n` откатывалась на `resetprop <имя> <значение>` **без `-n`** —
+  а это дефолтный режим resetprop = **удаление и пересоздание узла** = дыра. Replay security-patch зовёт её
+  **безусловно для двух** `ro.*`-свойств каждую загрузку, и на этом устройстве откат срабатывал для обоих →
+  ровно те же `@0x560`, `@0xeec` (Duck «Custom ROM»/«System Properties», Honeypot `prop_area_integrity`
+  `del_leaf=2 / empty=2`). Теперь строго in-place `-n`, без отката, плюс пропуск записи если значение уже
+  верное. *(Real root cause of the two stable holes: omk_early's `_oe_resetprop_set` fell back from `-n` to the
+  default `resetprop NAME VALUE` mode, which deletes+recreates the node (a hole); the security-patch replay hit
+  it unconditionally for two ro.* props every boot. Now `-n`-only, no fallback, with a skip-if-equal guard.)*
 
 ### WebUI (масонский / masonic)
 - Вкладки **Обзор · Keybox · Движок · Устройство**; тёмный AMOLED, светлый и Liquid Glass; **RU / EN**.

@@ -66,12 +66,23 @@ _oe_find_resetprop() {
 }
 
 _oe_resetprop_set() {
+  # ALWAYS in-place (-n). NEVER fall back to the default `resetprop NAME VALUE`
+  # mode: default mode deletes and re-creates the prop node, leaving an empty-leaf
+  # hole in the system_prop area that integrity detectors flag as a hard resetprop
+  # signature (Duck "Custom ROM" / "System Properties", Honeypot prop_area_integrity).
+  # The unconditional security-patch replay here set two ro.* props every boot, and
+  # on this device the old `-n || bare` fallback fired for both → exactly the two
+  # stable holes (@0x560, @0xeec). An in-place update overwrites the value in the
+  # existing node (no hole); if it cannot apply, this is a best-effort no-op and a
+  # later boot pass (boot_hash / apply_boot_props, both -n) sets the same value.
+  # Skip entirely when the prop already holds the target, so nothing is written.
+  [ "$(_oe_getprop "$1")" = "$2" ] && return 0
   if [ "$OE_RESETPROP_MODE" = ksud ] || [ "$OE_RESETPROP_MODE" = apd ]; then
-    "$OE_RESETPROP_BIN" resetprop -n "$1" "$2" >/dev/null 2>&1
-    return                    # yield resetprop's real exit status, like the branch below
+    "$OE_RESETPROP_BIN" resetprop -n "$1" "$2" >/dev/null 2>&1 || true
+    return 0
   fi
-  "$OE_RESETPROP_BIN" -n "$1" "$2" >/dev/null 2>&1 ||
-    "$OE_RESETPROP_BIN" "$1" "$2" >/dev/null 2>&1
+  "$OE_RESETPROP_BIN" -n "$1" "$2" >/dev/null 2>&1 || true
+  return 0
 }
 
 _oe_getprop() { getprop "$1" 2>/dev/null; }
