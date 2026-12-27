@@ -53,5 +53,13 @@ unset _sec
 log_i "FIRST_BOOT" "Running full integrity pipeline"
 SPECTER_FIRST_BOOT=1 sh "$MODDIR/../action.sh" || log_e "FIRST_BOOT" "action.sh failed (exit $?)"
 
+# One-time only: after the FIRST fix, fully clear Play services so it drops the
+# stale "not certified" verdict and re-attests on the new chain (makes Wallet
+# show "phone meets security standards"). This signs Google accounts out once;
+# later fixes never do it (the script stamps a marker and the pipeline otherwise
+# uses the safe cache-only refresh). Gated by toggle_firstboot_gms_clear.
+log_i "FIRST_BOOT" "Running one-time GMS first-clear"
+SPECTER_FIRST_BOOT=1 sh "$MODDIR/gms_firstclear.sh" || log_e "FIRST_BOOT" "gms_firstclear.sh failed (exit $?)"
+
 log_i "FIRST_BOOT" "First-boot setup complete"
 exit 0

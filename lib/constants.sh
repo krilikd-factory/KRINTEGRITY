@@ -53,6 +53,8 @@ pif_module_id() {
 : "${TEE_STATUS_FILE:=$TRICKY_DIR/tee_status}"
 : "${GMS_PROPS_FILE:=/data/system/gms_certified_props.json}"
 : "${BACKUP_DIR:=$SPECTER_DIR/backup}"
+# Stamped once the first-boot GMS data clear has run, so later fixes skip it.
+: "${GMS_FIRSTCLEAR_MARKER:=$SPECTER_DIR/.gms_firstclear_done}"
 
 pif_prop_for_module() {
   case "$1" in
