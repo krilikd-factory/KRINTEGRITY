@@ -21,7 +21,7 @@
 # The DEFAULT combo (teeBroken on + spoofProvider 0 + current keybox/pif/patch) is tried FIRST —
 # it is the proven-good setup, so a healthy device usually goes green on combo #1.
 #
-# TWO MODES
+# MODES
 #   plain  (default)  : sweeps tee x provider x keybox x pif x patch on the CURRENT engine. No reboots.
 #   --solve           : ALSO sweeps engines. Reboot-persistent: it applies a combo, and when it
 #                       must change engine it reboots, you type the decryption password, and it
@@ -29,6 +29,12 @@
 #                       until Play Integrity shows 3 green checks (BASIC+DEVICE+STRONG = Pass),
 #                       or every combination is exhausted. A boot-watchdog auto-reverts the engine
 #                       if an engine switch ever fails to boot, so you are never stuck in a loop.
+#   --check-keyboxes  : tests EACH keybox for a Google SERVER-SIDE block on the current engine, no
+#                       reboots. Per keybox: import -> fresh re-attestation -> ONE live PI check ->
+#                       verdict. Flags a keybox that is LOCALLY good ("STRONG-ready", not on the
+#                       public revocation list) yet Google returns DEVICE=Fail: that is a server-side
+#                       block (Google rejects it live though it is absent from the published CRL).
+#                       Answers "which of my keyboxes does Google actually accept right now".
 #
 # IMPORTANT: KRINTEGRITY's own "verdict: STRONG" / strong_ready is only a LOCAL pre-check
 # (keybox valid, not revoked, not expired). The ground truth is the checker app's verdict,
@@ -163,6 +169,9 @@ integrity_tuner.sh — KRINTEGRITY attestation sweep-solver (on-device, root)
                      перезагрузки (ты вводишь пароль), пока не будет 3 зелёных в Play Integrity
   --abort            прервать --solve: снять boot-хуки, вернуть исходный движок, очистить статус
   --diag             однократная диагностика нажатия Check (что видит скрипт + тап) и выход
+  --check-keyboxes   проверить КАЖДЫЙ keybox на СЕРВЕРНЫЙ блок Google (текущий движок, без ребутов):
+                     импорт → свежая переаттестация → одна живая проверка Play Integrity → вердикт.
+                     Ловит keybox, которые локально «годны/STRONG-ready», но Google отклоняет DEVICE.
 
 Опции:
   --engines "a b"    порядок движков для --solve (напр. "trickystore teesim"); иначе — доступные
@@ -192,6 +201,7 @@ Pixel 6a (bluejay_beta) исключён всегда.
   su -c 'sh /sdcard/integrity_tuner.sh'
   su -c 'sh /sdcard/integrity_tuner.sh --solve --keybox-dir /sdcard/keyboxes'
   su -c 'sh /sdcard/integrity_tuner.sh --solve --engines "trickystore teesim" --want-id-attest'
+  su -c 'sh /sdcard/integrity_tuner.sh --check-keyboxes --keybox-dir /sdcard/keyboxes'
   su -c 'sh /sdcard/integrity_tuner.sh --abort'
 EOF
 }
@@ -202,6 +212,7 @@ while [ $# -gt 0 ]; do
         --resume) MODE="resume"; shift ;;
         --abort) MODE="abort"; shift ;;
         --diag) MODE="diag"; shift ;;
+        --check-keyboxes|--check-kb) MODE="checkkb"; shift ;;
         --engines) ENGINES="$2"; shift 2 ;;
         --minutes) MAX_MIN="$2"; shift 2 ;;
         --interval) INTERVAL="$2"; shift 2 ;;
@@ -400,11 +411,49 @@ apply_keybox() {
     esac
 }
 
-refresh_gms() { sh "$MOD/features/gms.sh" >/dev/null 2>&1; }
+# Force a GUARANTEED fresh Play Integrity re-attestation: gms.sh --refresh force-kills DroidGuard,
+# force-stops GMS/Play and clears ONLY their caches (never `pm clear`, so the Google account / Wear
+# pairing survive) and runs regardless of the module's automation toggles. Without --refresh the
+# verdict is CACHED and every keybox would read the previous result — the whole point of the sweep.
+refresh_gms() { sh "$MOD/features/gms.sh" --refresh >/dev/null 2>&1; }
 
 local_strong() {
     sh "$MOD/features/keybox_info.sh" --fresh >/dev/null 2>&1
     grep -o '"strong_ready":[a-z]*' "$MOD/webroot/json/keybox_info.json" 2>/dev/null | head -n1 | sed 's/.*://'
+}
+
+# Compact LOCAL keybox status from the freshly written keybox_info.json (keybox_info.sh --fresh ran
+# via local_strong): the module's own pre-check against Google's PUBLIC revocation list + cert
+# validity + AOSP detection. One of: revoked | aosp | expired | softbanned | strong (hardware,
+# valid, not on the public CRL) | valid | unknown.
+kb_local_flags() {
+    _klf_j="$MOD/webroot/json/keybox_info.json"
+    [ -f "$_klf_j" ] || { echo unknown; return; }
+    grep -Eq '"revoked"[[:space:]]*:[[:space:]]*true'      "$_klf_j" 2>/dev/null && { echo revoked;    return; }
+    grep -Eq '"aosp"[[:space:]]*:[[:space:]]*true'         "$_klf_j" 2>/dev/null && { echo aosp;       return; }
+    grep -Eq '"expired"[[:space:]]*:[[:space:]]*true'      "$_klf_j" 2>/dev/null && { echo expired;    return; }
+    grep -Eq '"softbanned"[[:space:]]*:[[:space:]]*true'   "$_klf_j" 2>/dev/null && { echo softbanned; return; }
+    grep -Eq '"strong_ready"[[:space:]]*:[[:space:]]*true' "$_klf_j" 2>/dev/null && { echo strong;     return; }
+    echo valid
+}
+
+# classify_kb FLAGS BASIC DEVICE STRONG -> a one-word verdict for a keybox.
+# The honest SERVER-BLOCK signal: a keybox that is LOCALLY good (hardware, valid, NOT on the public
+# revocation list = "strong") yet Google returns DEVICE=Fail on a healthy environment (BASIC=Pass)
+# is blocked SERVER-SIDE — Google's live check rejects it although it is absent from the published
+# CRL. We only ever conclude this from a REAL live DEVICE=Fail (never from a missing "?" verdict).
+classify_kb() {
+    [ "$3" = Pass ] && { [ "$4" = Pass ] && echo "works-STRONG" || echo "works-DEVICE"; return; }
+    [ "$3" != Fail ] && { echo "no-verdict"; return; }   # no live DEVICE result -> cannot judge
+    case "$1" in
+        revoked)    echo "dead:revoked-CRL" ;;
+        aosp)       echo "dead:aosp-software" ;;
+        expired)    echo "dead:expired" ;;
+        softbanned) echo "soft-banned" ;;
+        strong)     [ "$2" = Pass ] && echo "SERVER-BLOCKED" || echo "rejected-noBASIC" ;;
+        valid)      echo "rejected" ;;
+        *)          echo "unknown" ;;
+    esac
 }
 
 # --- keybox safety net -------------------------------------------------------------------------
@@ -829,8 +878,8 @@ inner_sweep() {
                     # PIF prop) so this combo's values are the ones in effect.
                     apply_tee "$tee"; apply_provider "$prov"
                     if [ "$USE_RITUAL" = 1 ]; then sh "$MOD/action.sh" >/dev/null 2>&1; apply_tee "$tee"; apply_provider "$prov"; else refresh_gms; fi
-                    lsr="$(local_strong)"
-                    log "    локальный strong_ready=${lsr:-?} ; жду ${SETTLE}с переаттестации…"
+                    lsr="$(local_strong)"; kbf="$(kb_local_flags)"
+                    log "    локальный strong_ready=${lsr:-?} (keybox: $kbf) ; жду ${SETTLE}с переаттестации…"
                     sleep "$SETTLE"
 
                     res="$(check_pi)"
@@ -843,6 +892,8 @@ inner_sweep() {
                             ;;
                         *) note="$(echo "$res" | cut -d' ' -f2-)"; log "    PI ошибка: ${note:-?}" ;;
                     esac
+                    kbcls="$(classify_kb "$kbf" "$verb" "$verd" "$vers")"
+                    case "$kbcls" in SERVER-BLOCKED) log "    keybox $kbshort: СЕРВЕРНЫЙ БЛОК (локально годен, Google отклонил DEVICE)" ;; *) log "    keybox $kbshort: $kbcls" ;; esac
 
                     ka="$(check_ka)"
                     ka_boot="$(echo "$ka" | cut -d' ' -f2)"; ka_root="$(echo "$ka" | cut -d' ' -f3)"
@@ -851,7 +902,7 @@ inner_sweep() {
 
                     printf '%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s\n' \
                         "$(date +%H:%M:%S)" "$IDX" "$eng" "$dev" "$(model_of "$dev")" "$patch" "$kbshort" \
-                        "$verb" "$verd" "$vers" "$ka_boot" "$ka_root" "$ka_lvl" "$ka_id" "$ka_err" "${lsr:-}" "$cmeta${note:+ | $note}" >> "$CSV"
+                        "$verb" "$verd" "$vers" "$ka_boot" "$ka_root" "$ka_lvl" "$ka_id" "$ka_err" "${lsr:-}" "$cmeta | kb:$kbcls${note:+ | $note}" >> "$CSV"
 
                     # stop conditions
                     if is_green "$verb" "$verd" "$vers"; then
@@ -951,6 +1002,104 @@ summary() {
     done
     log "   (пусто = строгая привязка device-ID (serial/IMEI) не прошла ни на одной комбинации — это"
     log "    самый трудный под-случай спуфа, см. задачу RKP-привязки; на bootloader/root он не влияет)"
+    log ""; log "--- Keybox: серверный блок (локально STRONG-ready, но Google даёт DEVICE=Fail) ---"
+    tail -n +2 "$CSV" 2>/dev/null | while IFS=, read -r ts idx eng dv md pt kb vb vd vs kab kar kal kai kae lsr nt; do
+        [ "$lsr" = true ] && [ "$vd" = Fail ] && [ "$vb" = Pass ] && echo "   kb=$kb  |  движок=$eng  |  локально годен, Google отклонил DEVICE → СЕРВЕРНЫЙ БЛОК"
+    done | sort -u | while IFS= read -r _l; do log "$_l"; done
+    log "   (если здесь есть строки — эти keybox Google блокирует на своей стороне, хотя в публичном"
+    log "    списке отзыва их нет; это упор в ИСТОЧНИК keybox, а не в настройки — нужен приватный)"
+}
+
+# Per-keybox roll-up for --check-keyboxes. $1 = roll file with lines "kbshort|class".
+kb_summary() {
+    _ks_f="$1"
+    log ""; log "========================================================"
+    log " ИТОГ: keybox и серверный блок"
+    log "========================================================"
+    [ -s "$_ks_f" ] || { log "   (не было .xml-кейбоксов для проверки — добавь --keybox-dir DIR)"; return 0; }
+    _ks_work=0; _ks_block=0; _ks_dead=0; _ks_nov=0; _ks_basic_any=0
+    while IFS='|' read -r _kb _cls; do
+        [ -n "$_kb" ] || continue
+        case "$_cls" in
+            works-*)            _ks_work=$((_ks_work+1));  _ks_basic_any=1; log "   ✅ $_kb — $_cls (Google принимает)" ;;
+            SERVER-BLOCKED)     _ks_block=$((_ks_block+1)); _ks_basic_any=1; log "   ⛔ $_kb — локально годен, Google отклонил DEVICE → СЕРВЕРНЫЙ БЛОК" ;;
+            rejected)           _ks_block=$((_ks_block+1)); _ks_basic_any=1; log "   ⛔ $_kb — Google отклонил (локально не STRONG-ready)" ;;
+            rejected-noBASIC)   _ks_nov=$((_ks_nov+1)); log "   ❓ $_kb — DEVICE=Fail, но и BASIC не прошёл (среда/кэш, не сам keybox)" ;;
+            dead:*|soft-banned) _ks_dead=$((_ks_dead+1)); log "   ❌ $_kb — $_cls (мёртв локально ещё до Google)" ;;
+            import-failed)      _ks_dead=$((_ks_dead+1)); log "   ❌ $_kb — импорт отклонён (битый или не keybox)" ;;
+            no-verdict)         _ks_nov=$((_ks_nov+1)); log "   ❓ $_kb — вердикт не прочитан (чекер/движок/кэш)" ;;
+            *)                  log "   ? $_kb — $_cls" ;;
+        esac
+    done < "$_ks_f"
+    log ""
+    if [ "$_ks_work" -gt 0 ]; then
+        log "[=>] Есть рабочий keybox ($_ks_work шт.) — выбери его в WebUI (Keybox)."
+    elif [ "$_ks_basic_any" = 0 ]; then
+        log "[=>] Ни одного живого вердикта. Сначала: перезагрузи телефон, открой чекер вручную,"
+        log "     проверь интернет и запускай из Termux (не из терминала менеджера). Затем повтори."
+    elif [ "$_ks_block" -gt 0 ]; then
+        log "[=>] Рабочих нет: keybox либо мертвы, либо заблокированы Google на стороне сервера."
+        log "     Это упор в ИСТОЧНИК keybox — публичные (TAKR и т.п.) Google блокирует серверно,"
+        log "     даже когда их нет в публичном списке отзыва. Нужен приватный аппаратный keybox."
+    else
+        log "[=>] Рабочего keybox нет — смотри статусы выше и CSV."
+    fi
+    unset _ks_f _ks_work _ks_block _ks_dead _ks_nov _ks_basic_any _kb _cls
+}
+
+# --check-keyboxes: test EACH keybox for a Google server-side block on the CURRENT engine, no
+# reboots. Per keybox: import -> fresh re-attestation -> ONE live PI check -> classify. Restores the
+# original keybox at the end. Answers "which of my keyboxes does Google actually accept right now".
+check_keyboxes_mode() {
+    [ -n "$CURENG" ] || CURENG="$(current_active_engine)"
+    build_dims
+    CSV="$OUTDIR/keybox-check-$STAMP.csv"
+    echo "ts,keybox,local,basic,device_v,strong,verdict" > "$CSV"
+    _ckroll="$OUTDIR/.kbroll-$STAMP"; : > "$_ckroll"
+    log "========================================================"
+    log " KRINTEGRITY — проверка keybox на СЕРВЕРНЫЙ блок"
+    log " движок: $CURENG (текущий, без ребутов)   csv: $CSV"
+    log "========================================================"
+    log "[i] Для каждого keybox: импорт → свежая переаттестация (gms --refresh) → одна живая"
+    log "    проверка Play Integrity → вердикт. Исходный keybox вернётся в конце."
+    log "[i] Телефон РАЗБЛОКИРОВАН, с интернетом; чекер $PI_PKG установлен; лучше запускать из Termux."
+    log "Кейбоксы:"; while IFS= read -r k; do [ -n "$k" ] && { [ "$k" = keep ] && log "   - текущий (установленный)" || log "   - $k"; }; done < "$KBFILE"
+    [ "$LIST_ONLY" = 1 ] && exit 0
+    [ -n "$SH_PFX" ] || log "[!] shell-uid недоступен — UI-проверка может не прочитать чекер."
+    [ "$DRYRUN" != 1 ] && anim_off
+    snapshot_keybox
+    while IFS= read -r kb; do
+        [ -n "$kb" ] || continue
+        if [ "$kb" = "keep" ]; then kbshort="текущий"; else kbshort="$(basename "$kb")"; fi
+        log ""; log ">>> keybox: $kbshort"
+        [ "$DRYRUN" = 1 ] && continue
+        if ! apply_keybox "$kb"; then
+            printf '%s,%s,import-failed,,,,import-failed\n' "$(date +%H:%M:%S)" "$kbshort" >> "$CSV"
+            printf '%s|import-failed\n' "$kbshort" >> "$_ckroll"
+            continue
+        fi
+        lsr="$(local_strong)"; kbf="$(kb_local_flags)"
+        log "    локально: $kbf (strong_ready=${lsr:-?})"
+        refresh_gms; sleep "$SETTLE"
+        res="$(check_pi)"
+        case "$res" in *TOO_MANY_REQUESTS*) log "    [!] TOO_MANY_REQUESTS — пауза 90с и повтор"; sleep 90; res="$(check_pi)" ;; esac
+        verb="?"; verd="?"; vers="?"
+        case "$res" in
+            OK\ *) verb="$(echo "$res"|cut -d' ' -f2)"; verd="$(echo "$res"|cut -d' ' -f3)"; vers="$(echo "$res"|cut -d' ' -f4)"
+                   log "    PI  basic=$verb device=$verd STRONG=$vers" ;;
+            *)     log "    PI ошибка: $(echo "$res"|cut -d' ' -f2-)" ;;
+        esac
+        cls="$(classify_kb "$kbf" "$verb" "$verd" "$vers")"
+        log "    ВЕРДИКТ: $cls"
+        printf '%s,%s,%s,%s,%s,%s,%s\n' "$(date +%H:%M:%S)" "$kbshort" "$kbf" "$verb" "$verd" "$vers" "$cls" >> "$CSV"
+        printf '%s|%s\n' "$kbshort" "$cls" >> "$_ckroll"
+        sleep "$INTERVAL"
+    done < "$KBFILE"
+    restore_keybox
+    kb_summary "$_ckroll"
+    rm -f "$_ckroll" 2>/dev/null
+    log ""; log "Готово."
+    exit 0
 }
 
 # ---------------------------------------------------------------------------------------------
@@ -1029,6 +1178,11 @@ fi
 
 AVAIL="$(available_engines | tr '\n' ' ')"
 CURENG="$(current_active_engine)"
+
+# ---------------------------------------------------------------------------------------------
+# --check-keyboxes  (test each keybox for a Google SERVER-SIDE block; current engine, no reboots)
+# ---------------------------------------------------------------------------------------------
+[ "$MODE" = "checkkb" ] && check_keyboxes_mode
 
 # ---------------------------------------------------------------------------------------------
 # RESUME (called by the boot hook after a reboot)
