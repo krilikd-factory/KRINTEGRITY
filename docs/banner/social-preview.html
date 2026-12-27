@@ -1,0 +1,114 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { width:1280px; height:640px; overflow:hidden; }
+  body {
+    position:relative; font-family:"Inter Display","Inter",sans-serif;
+    background:
+      radial-gradient(120% 90% at 50% 0%, #0a2d20 0%, #061c14 45%, #03100b 100%);
+    color:#dfffef;
+  }
+  /* subtle dotted grid */
+  .grid { position:absolute; inset:0;
+    background-image:radial-gradient(rgba(31,230,171,.07) 1.1px, transparent 1.2px);
+    background-size:26px 26px; mask:radial-gradient(130% 100% at 50% 40%, #000 55%, transparent 100%);
+  }
+  .topline { position:absolute; top:0; left:0; right:0; height:4px;
+    background:linear-gradient(90deg,#0a7f60,#4af0bf 35%,#ffe9a8 50%,#4af0bf 65%,#0a7f60); }
+  /* title */
+  .title { position:absolute; top:28px; left:0; right:0; text-align:center;
+    font-weight:900; font-size:118px; line-height:1; letter-spacing:-2px;
+    background:linear-gradient(90deg,#3EE6B0 0%,#C9FBE8 52%,#ffe9a8 100%);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    filter:drop-shadow(0 6px 26px rgba(26,230,168,.25)); }
+  .subtitle { position:absolute; top:156px; left:0; right:0; text-align:center;
+    font-weight:800; font-size:29px; letter-spacing:6px; color:#eafff6; }
+  /* center emblem + ring */
+  .center { position:absolute; left:50%; top:392px; transform:translate(-50%,-50%);
+    width:300px; height:300px; }
+  .center .emb { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+    width:188px; height:188px; filter:drop-shadow(0 8px 24px rgba(3,24,16,.6)); border-radius:28px; }
+  .center svg { position:absolute; inset:0; }
+  .ring text { fill:#7fe9c6; fill-opacity:.55; font-weight:700; font-size:16.5px; letter-spacing:6px;
+    font-family:"Inter Display"; }
+  .halo { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+    width:300px; height:300px; border-radius:50%;
+    background:radial-gradient(circle, rgba(25,230,168,.22) 0%, transparent 62%); }
+  /* pills */
+  .col { position:absolute; top:216px; width:430px; display:flex; flex-direction:column; gap:14px; }
+  .col.left { left:40px; }
+  .col.right { right:40px; }
+  .pill { height:56px; display:flex; align-items:center; gap:13px; padding:0 20px;
+    background:linear-gradient(180deg,#0e2b20,#0a2016);
+    border:1px solid rgba(31,230,171,.22); border-radius:16px;
+    box-shadow:0 2px 10px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.04); }
+  .hex { width:22px; height:24px; flex:0 0 auto; }
+  .pill .tx { font-size:23px; font-weight:800; color:#eafff6; white-space:nowrap; }
+  .pill .tx b { color:#49f0bd; font-weight:900; }
+  .pill .tx span { color:#bfe9d8; font-weight:600; }
+  /* connectors */
+  .wire { position:absolute; inset:0; z-index:-1; }
+  /* foot */
+  .foot { position:absolute; bottom:26px; left:0; right:0; text-align:center;
+    font-family:"DejaVu Sans Mono",monospace; font-size:21px; letter-spacing:1px; color:#e7c877;
+    display:flex; align-items:center; justify-content:center; gap:10px; }
+  .foot svg { width:20px; height:22px; }
+</style></head>
+<body>
+  <div class="grid"></div>
+  <div class="topline"></div>
+
+  <div class="title">KRINTEGRITY</div>
+  <div class="subtitle">PLAY INTEGRITY · TEE · ROOT-HIDE</div>
+
+  <!-- connector wires behind everything -->
+  <svg class="wire" width="1280" height="640" viewBox="0 0 1280 640" fill="none">
+    <g stroke="#1fe6ab" stroke-opacity=".30" stroke-width="2">
+      <!-- left wires: from pill right edge (~470) curving to emblem left (~556) -->
+      <path d="M470 244 H520 L558 332"/><path d="M470 314 H524 L560 364"/>
+      <path d="M470 384 H544 L562 392"/><path d="M470 454 H524 L560 420"/>
+      <path d="M470 524 H520 L558 452"/>
+      <!-- right wires -->
+      <path d="M810 244 H760 L722 332"/><path d="M810 314 H756 L720 364"/>
+      <path d="M810 384 H736 L718 392"/><path d="M810 454 H756 L720 420"/>
+      <path d="M810 524 H760 L722 452"/>
+    </g>
+    <g fill="#2ff5c0">
+      <circle cx="470" cy="244" r="3.5"/><circle cx="470" cy="314" r="3.5"/><circle cx="470" cy="384" r="3.5"/><circle cx="470" cy="454" r="3.5"/><circle cx="470" cy="524" r="3.5"/>
+      <circle cx="810" cy="244" r="3.5"/><circle cx="810" cy="314" r="3.5"/><circle cx="810" cy="384" r="3.5"/><circle cx="810" cy="454" r="3.5"/><circle cx="810" cy="524" r="3.5"/>
+    </g>
+  </svg>
+
+  <!-- center -->
+  <div class="center">
+    <div class="halo"></div>
+    <svg class="ring" width="300" height="300" viewBox="0 0 300 300">
+      <defs><path id="rp" d="M150,150 m-116,0 a116,116 0 1,1 232,0 a116,116 0 1,1 -232,0"/></defs>
+      <circle cx="150" cy="150" r="116" fill="none" stroke="#2ff5c0" stroke-opacity=".28" stroke-width="1.5" stroke-dasharray="2 9" stroke-linecap="round"/>
+      <text><textPath href="#rp" startOffset="2%">VOUCHED · INTEGRITY · ATTEST · STRONG · </textPath></text>
+    </svg>
+    <img class="emb" src="../../webroot/icon.svg">
+  </div>
+
+  <!-- left pills -->
+  <div class="col left">
+    <div class="pill"><svg class="hex" viewBox="0 0 22 24"><path d="M11 1 L20 6 L20 18 L11 23 L2 18 L2 6 Z" fill="none" stroke="#e7bf6a" stroke-width="2"/></svg><div class="tx"><b>Play Integrity</b> <span>· STRONG</span></div></div>
+    <div class="pill"><svg class="hex" viewBox="0 0 22 24"><path d="M11 1 L20 6 L20 18 L11 23 L2 18 L2 6 Z" fill="none" stroke="#e7bf6a" stroke-width="2"/></svg><div class="tx"><b>Keystore / TEE</b> <span>· KriKey</span></div></div>
+    <div class="pill"><svg class="hex" viewBox="0 0 22 24"><path d="M11 1 L20 6 L20 18 L11 23 L2 18 L2 6 Z" fill="none" stroke="#e7bf6a" stroke-width="2"/></svg><div class="tx"><b>Fingerprint</b> <span>· KriPIF</span></div></div>
+    <div class="pill"><svg class="hex" viewBox="0 0 22 24"><path d="M11 1 L20 6 L20 18 L11 23 L2 18 L2 6 Z" fill="none" stroke="#e7bf6a" stroke-width="2"/></svg><div class="tx"><b>Keybox</b> <span>· TAKR fresh</span></div></div>
+    <div class="pill"><svg class="hex" viewBox="0 0 22 24"><path d="M11 1 L20 6 L20 18 L11 23 L2 18 L2 6 Z" fill="none" stroke="#e7bf6a" stroke-width="2"/></svg><div class="tx"><b>Security patch</b> <span>· sync</span></div></div>
+  </div>
+
+  <!-- right pills -->
+  <div class="col right">
+    <div class="pill"><svg class="hex" viewBox="0 0 22 24"><path d="M11 1 L20 6 L20 18 L11 23 L2 18 L2 6 Z" fill="none" stroke="#e7bf6a" stroke-width="2"/></svg><div class="tx"><b>One module</b> <span>· auto engine</span></div></div>
+    <div class="pill"><svg class="hex" viewBox="0 0 22 24"><path d="M11 1 L20 6 L20 18 L11 23 L2 18 L2 6 Z" fill="none" stroke="#e7bf6a" stroke-width="2"/></svg><div class="tx"><b>Protected apps</b> <span>· editor</span></div></div>
+    <div class="pill"><svg class="hex" viewBox="0 0 22 24"><path d="M11 1 L20 6 L20 18 L11 23 L2 18 L2 6 Z" fill="none" stroke="#e7bf6a" stroke-width="2"/></svg><div class="tx"><b>Conflict</b> <span>· auto-purge</span></div></div>
+    <div class="pill"><svg class="hex" viewBox="0 0 22 24"><path d="M11 1 L20 6 L20 18 L11 23 L2 18 L2 6 Z" fill="none" stroke="#e7bf6a" stroke-width="2"/></svg><div class="tx"><b>Hardware fix</b> <span>· 1 reboot</span></div></div>
+    <div class="pill"><svg class="hex" viewBox="0 0 22 24"><path d="M11 1 L20 6 L20 18 L11 23 L2 18 L2 6 Z" fill="none" stroke="#e7bf6a" stroke-width="2"/></svg><div class="tx"><b>WebUI</b> <span>· RU / EN</span></div></div>
+  </div>
+
+  <div class="foot">
+    <svg viewBox="0 0 22 24"><path d="M11 1 L20 6 L20 18 L11 23 L2 18 L2 6 Z" fill="none" stroke="#e7bf6a" stroke-width="2"/></svg>
+    packaged by krilikd · the lodge
+  </div>
+</body></html>

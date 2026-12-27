@@ -41,5 +41,15 @@ AutoSystemBoost; the words and the emblem of this one are in `social-preview.jso
     python3 build_github_social.py --spec <KRINTEGRITY>/docs/banner/social-preview.json \
         <KRINTEGRITY>/docs/assets/social-preview.png
 
-GitHub does not read this file from the repository. After every change upload it by hand:
-**Settings → General → Social preview → Edit → Upload an image**.
+A self-contained renderer also lives next to the spec, so the card can be rebuilt without the
+shared kit — it needs only Node with Playwright (Chromium) and the Inter Display font:
+
+    node -e "const{chromium}=require('playwright');(async()=>{const b=await chromium.launch();\
+    const p=await b.newPage({viewport:{width:1280,height:640},deviceScaleFactor:1});\
+    await p.goto('file://'+process.cwd()+'/docs/banner/social-preview.html');\
+    await p.waitForTimeout(400);\
+    await p.screenshot({path:'docs/assets/social-preview.png'});await b.close()})()"
+
+`social-preview.html` carries the V1 words inline; keep it and `social-preview.json` in step when
+a pill changes. GitHub does not read the PNG from the repository. After every change upload it by
+hand: **Settings → General → Social preview → Edit → Upload an image**.

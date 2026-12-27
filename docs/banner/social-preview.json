@@ -1,25 +1,25 @@
 {
   "name": "KRINTEGRITY",
-  "name_size": 108,
+  "name_size": 118,
   "name_fill": "linear-gradient(90deg,#3EE6B0 0%,#C9FBE8 52%,#ffe9a8 100%)",
   "subtitle": "PLAY INTEGRITY · TEE · ROOT-HIDE",
   "emblem": "../../webroot/icon.svg",
-  "ring": "INTEGRITY · ATTEST · STRONG · VOUCHED ·\u00a0",
+  "ring": "VOUCHED · INTEGRITY · ATTEST · STRONG · ",
   "accent": "#2ff5c0",
   "hairline": "#ffe9a8",
   "foot": "packaged by krilikd · the lodge",
   "left": [
     ["Play Integrity", "· STRONG"],
-    ["Software TEE", "· KriKey"],
-    ["Keystore", "· KriKey"],
-    ["Keybox", "management"],
-    ["Fingerprint", "· KriPIF profile"]
+    ["Keystore / TEE", "· KriKey"],
+    ["Fingerprint", "· KriPIF"],
+    ["Keybox", "· TAKR fresh"],
+    ["Security patch", "· sync"]
   ],
   "right": [
     ["One module", "· auto engine"],
-    ["Target", "manager"],
-    ["Fresh keybox", "· TAKR"],
-    ["Conflict", "resolution"],
+    ["Protected apps", "· editor"],
+    ["Conflict", "· auto-purge"],
+    ["Hardware fix", "· 1 reboot"],
     ["WebUI", "· RU / EN"]
   ]
 }
