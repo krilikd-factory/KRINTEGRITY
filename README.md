@@ -42,12 +42,13 @@ KRINTEGRITY is the **attestation** layer of the KRILIKD stack. The five projects
 
 ## ⚡ What is KRINTEGRITY?
 
-KRINTEGRITY is an extended attestation control plane. Instead of making you install and wire several separate modules, it vendors one automatic keystore engine and the fingerprint component inside the single module and drives everything from one place:
+KRINTEGRITY is not another bundle of attestation modules — it is a single, self‑contained **attestation control plane**, and there is nothing quite like it. One flashable module builds its own hardware attestation chain, keeps every layer in step, applies the device fingerprint and re‑certifies Google Play by itself — and you drive all of it from one masonic WebUI. Nothing else to install, nothing to wire together, no two modules fighting over the same keystore.
 
-- **KriKey** — the single automatic keystore engine, vendored and run from inside the module. Its keystore daemon GENERATES the whole attestation chain from the keybox and its injector patches keystore2 (both TEE and StrongBox), so it returns **DEVICE/STRONG** on an unlocked bootloader and on Android 13+ RKP devices, where the real attestation path reports the true (unlocked) boot state and cannot be leaf‑patched. Exactly **one** keystore engine is active — no choice to make.
-- **KriPIF** — in‑process device‑fingerprint / props component for the BASIC + DEVICE verdict; it keeps the module's single Zygisk slot while KriKey delivers STRONG through its daemons.
+- **KriKey** — the single automatic keystore engine, vendored and run from inside the module. Its daemon GENERATES the whole attestation chain from the keybox and its injector patches keystore2 (both TEE and StrongBox), returning **DEVICE / STRONG** on an unlocked bootloader and on Android 13+ RKP devices, where the real attestation path reports the true (unlocked) boot state and cannot be leaf‑patched. Exactly **one** engine is active — nothing to choose.
+- **KriPIF** — the in‑process device‑fingerprint / props component for the BASIC + DEVICE verdict; it holds the module's single Zygisk slot while KriKey delivers STRONG through its daemons.
+- **The rite** — you *consecrate* the device once (the «Освятить устройство» rite): the engine comes up, the keybox and security patch are set, the fingerprint applies — and every boot afterward restores DEVICE / STRONG on its own.
 
-Everything is controlled from the **masonic WebUI**: the attestation verdict, keybox management, the device profile and the security patch. Open attribution for the vendored components is in [CREDITS.md](CREDITS.md).
+It all lives in one honest **masonic WebUI** — the attestation verdict, keybox management, the device profile and the security patch — and the Overview shows where the device truly stands, never a level it has not reached. Open attribution for the vendored components is in [CREDITS.md](CREDITS.md).
 
 ## ✨ Highlights
 
