@@ -24,13 +24,8 @@ jobs:
           done < <(find . -name '*.sh' -not -path './.git/*')
           exit $rc
 
-      - name: Backend install and removal
-        run: sh tests/install_backends.sh
-
-      - name: TEESimulator target list
-        run: |
-          command -v busybox >/dev/null || { sudo apt-get update -qq; sudo apt-get install -y busybox; }
-          sh tests/teesim_targets.sh
+      - name: Monolith smoke test
+        run: sh tests/monolith_smoke.sh
 
       - name: shellcheck (non-blocking)
         continue-on-error: true
