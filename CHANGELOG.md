@@ -28,6 +28,14 @@ Google Play once. You consecrate the device once — DEVICE/STRONG is then resto
   pin-маркер только после валидации итогового `custom.pif.prop` (непустые FINGERPRINT и MODEL) — как и
   основной путь; иначе честно падает, не выдавая пустой профиль за успех. *(Random PIF fallback validates
   the written profile before claiming success.)*
+- **Авто-лечение resetprop-дырок в `system_prop` на каждой загрузке.** Новый boot-шаг
+  `features/prop_heal.sh` после `boot_completed` перестраивает область `system_prop`
+  (`resetprop -c`, только если область «abnormal» — без `--force`, т.е. на чистой no-op).
+  Это убирает «empty leaf»/tombstone-дырки от раннего boot-churn (ROM/движок). Подтверждено
+  на устройстве: Honeypot D3 `prop_area_integrity` → CLEAN (paEmptyLeaves 2→0, paTombstoneAreas
+  1→0), Duck «Custom ROM» → CLEAR, «System Properties» → чисто. Живые свойства сохраняются,
+  ребут не нужен; настоящий Play Integrity дырки не проверяет. *(Per-boot heal of resetprop
+  tombstones in the system_prop area; verified clean on Honeypot D3 and Duck.)*
 
 ### Движок / Engine
 - **Единственный keystore-движок: KriKey, вендорен внутри модуля.** На разлоченном / Android 13+ RKP

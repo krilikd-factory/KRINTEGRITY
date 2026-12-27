@@ -93,6 +93,12 @@ else
   log_i "SERVICE" "Not consecrated yet — keystore engine idle until the rite (tap «Освятить»)"
 fi
 
+# Heal resetprop tombstones ("empty leaves") in the system_prop area left by
+# early-boot property churn (ROM / engine), so Duck "Custom ROM"/"System
+# Properties" and Honeypot D3 prop_area_integrity see no resetprop signature.
+# Backgrounded: it waits for boot_completed, then rebuilds ONLY if abnormal.
+sh "$MODDIR/features/prop_heal.sh" >/dev/null 2>&1 &
+
 # Produce device info (android/kernel/root/patch/version) on EVERY boot so the
 # WebUI shows live data immediately — not only after a ritual. Without this,
 # info.json never exists on a normal boot and the UI falls back to "?"/v1.0.0.
