@@ -52,11 +52,13 @@
       hero_nobridge: "Откройте WebUI через менеджер root (KernelSU/Magisk/APatch)",
       v_strong: "ПОЛНАЯ ЦЕЛОСТНОСТЬ", v_device: "ЦЕЛОСТНОСТЬ УСТРОЙСТВА",
       v_basic: "БАЗОВАЯ ЦЕЛОСТНОСТЬ", v_none: "ЦЕЛОСТНОСТЬ НЕ ГОТОВА",
+      v_await: "ОЖИДАЕТ ОСВЯЩЕНИЯ",
       d_strong: "STRONG достижим — keybox здоров, движок активен",
       d_device: "DEVICE готов — для STRONG нужен здоровый keybox",
       d_basic: "Базовый уровень; настройте keybox и отпечаток",
       d_need_pif: "BASIC — keybox здоров, но нет отпечатка. Примени профиль устройства для DEVICE/STRONG",
       d_none: "Проведите ритуал, чтобы настроить защиту",
+      d_await: "Движок аттестации ещё не активен. Нажмите «Освятить устройство», чтобы запустить защиту",
       motto: "Печать Великого Архитектора верна — KRINTEGRITY свидетельствует",
       ov_status: "Состояние защиты", ov_keybox: "Keybox", ov_engine: "Движок аттестации",
       ov_pif: "Отпечаток (KriPIF)", ov_patch: "Патч безопасности", ov_updated: "обновлено",
@@ -173,11 +175,13 @@
       hero_nobridge: "Open this WebUI from a root manager (KernelSU/Magisk/APatch)",
       v_strong: "FULL INTEGRITY", v_device: "DEVICE INTEGRITY",
       v_basic: "BASIC INTEGRITY", v_none: "INTEGRITY NOT READY",
+      v_await: "AWAITING CONSECRATION",
       d_strong: "STRONG reachable — keybox healthy, engine active",
       d_device: "DEVICE ready — a healthy keybox unlocks STRONG",
       d_basic: "Basic level; set up keybox and fingerprint",
       d_need_pif: "BASIC — keybox healthy, but no fingerprint. Apply a device profile for DEVICE/STRONG",
       d_none: "Run the rite to configure protection",
+      d_await: "The attestation engine is not active yet. Tap “Consecrate device” to start protection",
       motto: "The Seal of the Great Architect holds true — KRINTEGRITY bears witness",
       ov_status: "Protection status", ov_keybox: "Keybox", ov_engine: "Attestation engine",
       ov_pif: "Fingerprint (KriPIF)", ov_patch: "Security patch", ov_updated: "updated",
@@ -519,6 +523,14 @@
     var ks = S.keystore || {};
     var info = S.info || {};
     var keystoreActive = ks.id && ks.id !== "none";
+    // The engine only ATTESTS once the device is consecrated — the rite writes
+    // $SPECTER_DIR/.consecrated and starts the KriKey daemons (service.sh restores
+    // them every later boot). A seeded keybox + fingerprint + engine id are NOT
+    // integrity until then, so the honest snapshot flags gate the verdict. Older
+    // snapshots that predate these fields (undefined) are treated as ready so an
+    // upgrade never regresses to "awaiting" before the producer re-runs.
+    var consecrated = ks.consecrated !== false;
+    var engineActive = !!keystoreActive && consecrated && ks.running !== false;
     var pif = !!(info.pif_model && String(info.pif_model).trim());
     var kbInstalled = kb.installed === true;
     var kbHealthy = kbInstalled && kb.aosp !== true && kb.revoked !== true &&
@@ -542,7 +554,7 @@
     else if (kbInstalled && pif) strong = "warn";
     else if (kbHealthy || kbInstalled) strong = "warn";
     else strong = "off";
-    return { basic: basic, device: device, strong: strong, kbHealthy: kbHealthy, kbInstalled: kbInstalled, pif: pif };
+    return { basic: basic, device: device, strong: strong, kbHealthy: kbHealthy, kbInstalled: kbInstalled, pif: pif, consecrated: consecrated, engineActive: engineActive };
   }
 
   /* --------------------------------------------------------------- render */
@@ -572,6 +584,11 @@
     var verdictKey, descKey, tone;
     if (!BRIDGE_OK) {
       verdictKey = "v_none"; descKey = "hero_nobridge"; tone = "tone-warn";
+    } else if (!ver.consecrated) {
+      // Fresh install (or never consecrated): the keystore daemons are not up, so
+      // the engine is NOT attesting yet. Never claim an integrity tier before the
+      // rite — show "awaiting consecration" and keep the three pills neutral.
+      verdictKey = "v_await"; descKey = "d_await"; tone = "tone-neutral";
     } else if (ver.strong === "ok") {
       verdictKey = "v_strong"; descKey = "d_strong"; tone = "tone-ok";
     } else if (ver.device === "ok" && ver.strong === "warn") {
@@ -588,9 +605,17 @@
     hero.classList.add(tone);
     var hv = $("hero-verdict"); hv.classList.remove("sk"); hv.textContent = t(verdictKey);
     $("hero-desc").textContent = t(descKey);
-    setChip("chip-basic", ver.basic);
-    setChip("chip-device", ver.device);
-    setChip("chip-strong", ver.strong);
+    // Before consecration nothing is attesting yet — keep all three pills neutral
+    // rather than lighting them green off a merely-seeded keybox/fingerprint.
+    setChip("chip-basic", ver.consecrated ? ver.basic : "off");
+    setChip("chip-device", ver.consecrated ? ver.device : "off");
+    setChip("chip-strong", ver.consecrated ? ver.strong : "off");
+
+    // The masonic creed asserts "the Seal holds true — KRINTEGRITY bears witness".
+    // That is a claim of active attestation, so hide it until the device is
+    // consecrated; a fresh install shows the awaiting hero and the Rite button.
+    var creedEl = document.querySelector(".creed");
+    if (creedEl) creedEl.style.display = ver.consecrated ? "" : "none";
 
     // ---- keybox health warning on the main page (revoked / expired / AOSP / expiring soon)
     var hwEl = $("hero-warn");
@@ -609,7 +634,7 @@
     // ---- overview card
     setText("ov-keybox", keyboxSummary(kb), kb.installed ? (ver.kbHealthy ? "good" : "warn") : "bad");
     var eng = String(cfg("keystore_manager", "auto"));
-    setText("ov-engine", lodgeName(), ks.id && ks.id !== "none" ? "good" : "warn");
+    setText("ov-engine", lodgeName(), ver.engineActive ? "good" : "warn");
     setText("ov-pif", info.pif_model || t("st_none"), ver.pif ? "good" : "warn");
     setText("ov-patch", info.security_patch || "—");
     if (S.config_ts) $("ov-updated").textContent = t("ov_updated") + " " + relTime(S.config_ts);

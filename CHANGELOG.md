@@ -68,6 +68,10 @@ Google Play once. You consecrate the device once — DEVICE/STRONG is then resto
   первого кадра). *(Engine tab opens faster.)*
 - На вкладке «Устройство» порядок: Устройство → **Братство авторов** → Диагностика.
 - Ритуал «Освятить устройство» играет масонскую анимацию освящения с пятиступенчатым прогрессом.
+- **🔎 Честный вердикт «Обзора».** Пока устройство не освящено, баннер показывает «ОЖИДАЕТ ОСВЯЩЕНИЯ», три
+  плитки BASIC/DEVICE/STRONG остаются нейтральными, а девиз скрыт — никакой «полной целостности» до запуска
+  движка. После освящения вердикт отражает реальное состояние. *(Overview verdict honours the consecration
+  gate: "awaiting consecration" with neutral pills until the rite actually brings the engine up.)*
 - **🩺 Самодиагностика** в один тап — read-only проверка всего стека с копируемым отчётом (серийники маскируются).
 
 ### Карточка модуля / Module card
