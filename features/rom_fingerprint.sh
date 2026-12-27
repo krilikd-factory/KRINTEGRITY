@@ -91,7 +91,10 @@ if [ "$_rf_pif" != "0" ]; then
   _rf_pif_props=$(resetprop 2>/dev/null | grep -iE "pihook|pixelprops|spoof" | cut -d'[' -f2 | cut -d']' -f1 || true)
   for _rf_prop in $_rf_pif_props; do
     [ -z "$_rf_prop" ] && continue
-    resetprop --delete "$_rf_prop" 2>/dev/null || true
+    # Neutralise in place, not --delete: a deleted prop leaves an empty-leaf
+    # tombstone in the system_prop area that detectors flag as a resetprop signature.
+    [ -z "$(resetprop "$_rf_prop" 2>/dev/null)" ] && continue
+    resetprop -n "$_rf_prop" "" 2>/dev/null || true
     _cleaned=$((_cleaned + 1))
   done
   unset _rf_pif_props _rf_prop
