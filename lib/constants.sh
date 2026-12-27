@@ -220,7 +220,6 @@ toggle_firstboot_gms_clear:1
 patch_pin_mode:device patch_pin_date:
 toggle_auto_hma:0
 toggle_auto_target:1 toggle_keybox_info:1 toggle_keybox_auto_replace:1 toggle_autopif:0
-toggle_action_widevine:0
 keystore_manager:auto
 tee_broken:1
 pif_spoof_provider:0
