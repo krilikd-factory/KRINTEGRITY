@@ -33,8 +33,12 @@ refresh_module_description() {
   # the device locale itself and writes the card in that tongue. English defaults
   # below are the honest fallback for any language not listed (owner's rule), then
   # a per-language case overrides them. Emojis and the lodge name stay universal.
-  _kri_lang=$(getprop persist.sys.locale 2>/dev/null)
-  [ -z "$_kri_lang" ] && _kri_lang=$(getprop ro.product.locale 2>/dev/null)
+  # Call getprop by absolute path too: some contexts lack /system/bin in PATH and a
+  # bare getprop silently fails (→ English) even on a non-English device.
+  _kri_gp() { getprop "$1" 2>/dev/null || /system/bin/getprop "$1" 2>/dev/null || true; }
+  _kri_lang=$(_kri_gp persist.sys.locale)
+  [ -z "$_kri_lang" ] && _kri_lang=$(_kri_gp ro.product.locale)
+  [ -z "$_kri_lang" ] && _kri_lang=$(_kri_gp persist.sys.language)
   [ -z "$_kri_lang" ] && _kri_lang="en"
   _kri_lang=$(echo "$_kri_lang" | cut -d- -f1 | cut -d_ -f1 | tr 'A-Z' 'a-z')
 

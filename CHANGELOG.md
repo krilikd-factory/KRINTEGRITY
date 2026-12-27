@@ -45,10 +45,15 @@ Google Play once. You consecrate the device once — DEVICE/STRONG is then resto
   KRINTEGRITY reuses.)*
 - Переустановка поверх существующего control-plane сохраняет keybox, списки целей и профиль устройства в
   `/data/adb`. *(In-place reinstall preserves your settings.)*
-- **🔑 Презентабельный установщик.** ASCII-ключ-печать (масонский глаз в бородке) и подпись KRILIKD FACTORY в
-  шапке, а в конце — свиток «дальнейших шагов» с emoji (перезагрузка → WebUI → «Освятить устройство») и
-  масонским девизом, на языке устройства (10 языков, английский как запасной). *(Presentable installer: an
-  ASCII key-seal banner and a localized, emoji next-steps scroll — 10 languages, English fallback.)*
+- **🔑 Презентабельный установщик.** Крупная ASCII-ключ-печать (бородка + ушко с замочной скважиной) и подпись
+  KRILIKD FACTORY в шапке, а в конце — свиток «дальнейших шагов» с emoji (перезагрузка → WebUI → «Освятить
+  устройство») и масонским девизом, на языке устройства (10 языков, английский как запасной). Язык теперь
+  определяется надёжно: `getprop` вызывается и по абсолютному пути `/system/bin/getprop`, т.к. в среде прошивки
+  `PATH` часто не содержит `/system/bin` — из-за чего свиток молча выпадал в английский даже на русском
+  устройстве (та же защита добавлена в карточку модуля и Action-окно). *(Presentable installer: a large
+  ASCII key-seal banner + a localized emoji next-steps scroll — 10 languages. Locale detection now calls getprop
+  by absolute path too, since the flashing env often lacks /system/bin in PATH and silently fell back to
+  English; the same guard was added to the module card and the Action window.)*
 
 ### Keybox
 - Статус, валидность, проверки отзыва Google и RKP-истечения; автозамена нездорового keybox при ритуале.

@@ -8,16 +8,22 @@ MODDIR="$MODPATH"
 
 print_banner() {
   ui_print ""
-  ui_print "   ═══════════════════════════════════════════════"
-  ui_print "         ___"
-  ui_print '        /   \'
-  ui_print "       |  ◉  |≡≡≡≡≡≡≡╗     K R I N T E G R I T Y"
-  ui_print '        \___/   ╷ ╷ ╷║'
-  ui_print "               ╵ ╵ ╵╝     · the master key ·"
-  ui_print "   ═══════════════════════════════════════════════"
+  ui_print "   ═══════════════════════════════════════════"
+  ui_print "         ███████"
+  ui_print "       ███     ███"
+  ui_print "      ██         ██"
+  ui_print "     ██   █████   ██ ████████████████"
+  ui_print "     ██   ██ ██   ██ ████████████████"
+  ui_print "     ██   █████   ██      ██  ██  ██"
+  ui_print "      ██         ██"
+  ui_print "       ███     ███"
+  ui_print "         ███████"
+  ui_print "            K R I N T E G R I T Y"
+  ui_print "              · the master key ·"
+  ui_print "   ═══════════════════════════════════════════"
   ui_print "    🔑  Play Integrity · TEE attestation · root-hide"
   ui_print "    ✦   KRILIKD  FACTORY   ·   packaged by krilikd"
-  ui_print "   ═══════════════════════════════════════════════"
+  ui_print "   ═══════════════════════════════════════════"
   ui_print ""
 }
 
@@ -28,10 +34,17 @@ print_credits() {
   ui_print ""
 }
 
-# Device language (mirrors lib/desc.sh): persist.sys.locale → ro.product.locale → en
+# Device language. The flashing environment often lacks /system/bin in PATH, so a
+# bare `getprop` silently fails (→ empty → English) even on a Russian device; call
+# it by absolute path too, and try several locale props, before the English fallback.
+_kri_getprop() {
+  getprop "$1" 2>/dev/null || /system/bin/getprop "$1" 2>/dev/null || true
+}
 _kri_lang() {
-  _l=$(getprop persist.sys.locale 2>/dev/null)
-  [ -z "$_l" ] && _l=$(getprop ro.product.locale 2>/dev/null)
+  _l=$(_kri_getprop persist.sys.locale)
+  [ -z "$_l" ] && _l=$(_kri_getprop ro.product.locale)
+  [ -z "$_l" ] && _l=$(_kri_getprop persist.sys.language)
+  [ -z "$_l" ] && _l=$(_kri_getprop ro.product.locale.language)
   [ -z "$_l" ] && _l=en
   printf '%s' "$_l" | cut -d- -f1 | cut -d_ -f1 | tr 'A-Z' 'a-z'
 }

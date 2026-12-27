@@ -23,8 +23,12 @@
 [ "${SPECTER_LOG_LEVEL:-info}" = "debug" ] && exec cat
 
 # ---- device language (same resolution as the module card, lib/desc.sh) --------
-_rl=$(getprop persist.sys.locale 2>/dev/null)
-[ -z "$_rl" ] && _rl=$(getprop ro.product.locale 2>/dev/null)
+# Call getprop by absolute path too: some contexts lack /system/bin in PATH and a
+# bare getprop silently fails (→ English) even on a non-English device.
+_rl_gp() { getprop "$1" 2>/dev/null || /system/bin/getprop "$1" 2>/dev/null || true; }
+_rl=$(_rl_gp persist.sys.locale)
+[ -z "$_rl" ] && _rl=$(_rl_gp ro.product.locale)
+[ -z "$_rl" ] && _rl=$(_rl_gp persist.sys.language)
 [ -z "$_rl" ] && _rl=en
 _rl=$(printf '%s' "$_rl" | cut -d- -f1 | cut -d_ -f1 | tr 'A-Z' 'a-z')
 
