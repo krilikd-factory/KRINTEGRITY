@@ -88,7 +88,11 @@ KA_ACT="$KA_PKG/.home.HomeActivity"   # best-effort; falls back to monkey launch
 # process crosses a storage mount namespace, so `uiautomator dump` can report success yet leave an
 # empty file (the classic "exit 0, empty file"). Keep the dump here, copy diagnostics to OUTDIR.
 UIXML="/data/local/tmp/_ktuner_ui.$$.xml"
-LINES="/data/local/tmp/_ktuner_lines.$$"
+# NB: NOT named LINES. Android's /system/bin/sh is mksh, where LINES (and COLUMNS) are
+# built-in INTEGER vars (terminal size). Assigning a path to one makes mksh evaluate the
+# value as arithmetic -> "unexpected '/'" at startup. dash has no such special var, so a
+# plain `sh -n` on a desktop will not catch it; verify on-device shells with `mksh -n`.
+UILINES="/data/local/tmp/_ktuner_lines.$$"
 PXRAW="/data/local/tmp/_ktuner_px.$$.raw"
 OUTDIR="/sdcard/krintegrity_tuner"
 
@@ -276,7 +280,7 @@ anim_restore() {
     _anim_put animator_duration_scale "$OLD_A"
     ANIM_SAVED=0
 }
-cleanup() { anim_restore; rm -f "$UIXML" "$LINES" "$PXRAW" "${KBFILE:-/nonexistent}" 2>/dev/null; }
+cleanup() { anim_restore; rm -f "$UIXML" "$UILINES" "$PXRAW" "${KBFILE:-/nonexistent}" 2>/dev/null; }
 trap 'cleanup' EXIT INT TERM
 
 # ---------------------------------------------------------------------------------------------
@@ -368,10 +372,10 @@ node_center() {  # <id-or-attr fragment> -> "cx cy" from the first matching node
 # then any clickable-with-text, then bottom-most clickable. No hardcoded coordinates.
 find_check() {
     c="$(node_center 'check_btn')"; [ -n "$c" ] && { echo "$c"; return 0; }
-    tr '>' '>\n' < "$UIXML" > "$LINES" 2>/dev/null
-    node="$(grep -iE 'text="(check|проверить|проверка|prüfen|vérifier|verificar|comprobar|controlla|検査|チェック|확인|检查|检测)"' "$LINES" 2>/dev/null | head -n1)"
-    [ -z "$node" ] && node="$(grep 'clickable="true"' "$LINES" 2>/dev/null | grep -E 'text="[^"]+"' | tail -n1)"
-    [ -z "$node" ] && node="$(grep 'clickable="true"' "$LINES" 2>/dev/null | tail -n1)"
+    tr '>' '>\n' < "$UIXML" > "$UILINES" 2>/dev/null
+    node="$(grep -iE 'text="(check|проверить|проверка|prüfen|vérifier|verificar|comprobar|controlla|検査|チェック|확인|检查|检测)"' "$UILINES" 2>/dev/null | head -n1)"
+    [ -z "$node" ] && node="$(grep 'clickable="true"' "$UILINES" 2>/dev/null | grep -E 'text="[^"]+"' | tail -n1)"
+    [ -z "$node" ] && node="$(grep 'clickable="true"' "$UILINES" 2>/dev/null | tail -n1)"
     [ -n "$node" ] || return 1
     bounds_center "$node"
 }
@@ -503,8 +507,8 @@ check_pi() {
 ka_menu_tap() {
     as_shell "input keyevent 82" >/dev/null 2>&1    # KEYCODE_MENU opens the overflow
     sleep 1; dump_ui || return 1
-    tr '>' '>\n' < "$UIXML" > "$LINES" 2>/dev/null
-    node="$(grep -F "text=\"$1\"" "$LINES" 2>/dev/null | head -n1)"
+    tr '>' '>\n' < "$UIXML" > "$UILINES" 2>/dev/null
+    node="$(grep -F "text=\"$1\"" "$UILINES" 2>/dev/null | head -n1)"
     [ -n "$node" ] || { as_shell "input keyevent 4" >/dev/null 2>&1; return 1; }
     c="$(bounds_center "$node")"; [ -n "$c" ] || return 1
     as_shell "input tap $c" >/dev/null 2>&1; sleep 3
@@ -935,6 +939,6 @@ START="$(date +%s 2>/dev/null || echo 0)"; DEADLINE=$(( START + MAX_MIN * 60 ));
 IDX=0; SOLVE_GREEN=0
 inner_sweep "$CURENG"
 summary
-rm -f "$UIXML" "$LINES" "$PXRAW" "$KBFILE" 2>/dev/null
+rm -f "$UIXML" "$UILINES" "$PXRAW" "$KBFILE" 2>/dev/null
 log ""; log "Готово."
 exit 0
