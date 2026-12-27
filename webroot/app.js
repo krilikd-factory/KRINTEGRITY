@@ -605,9 +605,12 @@
     hero.classList.add(tone);
     var hv = $("hero-verdict"); hv.classList.remove("sk"); hv.textContent = t(verdictKey);
     $("hero-desc").textContent = t(descKey);
-    // Before consecration nothing is attesting yet — keep all three pills neutral
-    // rather than lighting them green off a merely-seeded keybox/fingerprint.
-    setChip("chip-basic", ver.consecrated ? ver.basic : "off");
+    // BASIC integrity does not need the attestation engine: boot-state props and
+    // root hiding apply from boot, so BASIC can already pass before the rite (the
+    // real Play Integrity verdict confirms MEETS_BASIC_INTEGRITY pre-rite). Show it
+    // honestly. DEVICE/STRONG need the engine (keystore2 injection), which only
+    // comes up on consecration, so keep those two neutral until the rite runs.
+    setChip("chip-basic", ver.basic);
     setChip("chip-device", ver.consecrated ? ver.device : "off");
     setChip("chip-strong", ver.consecrated ? ver.strong : "off");
 
@@ -621,7 +624,11 @@
     var hwEl = $("hero-warn");
     if (hwEl) {
       var hwMsg = "";
-      if (BRIDGE_OK && kb.installed) {
+      // The keybox only comes into play once the engine runs, so its health
+      // warnings (revoked / expired / AOSP / expiring soon) belong to the
+      // consecrated state. Before the rite the Overview stays on the calm
+      // "awaiting consecration" hero and raises no keybox alarm.
+      if (BRIDGE_OK && kb.installed && ver.consecrated) {
         if (kb.revoked) hwMsg = t("hw_revoked");
         else if (kb.expired) hwMsg = t("hw_expired");
         else if (kb.aosp) hwMsg = t("hw_aosp");
