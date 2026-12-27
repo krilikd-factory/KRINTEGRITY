@@ -54,6 +54,14 @@ Google Play once. You consecrate the device once — DEVICE/STRONG is then resto
 
 ### Отпечаток и патч / Fingerprint & patch
 - Профиль устройства KriPIF (выбор Pixel или ежедневное обновление валидного отпечатка, по умолчанию выкл).
+- **🩹 Отпечаток теперь применяется надёжно.** Монолитный PIF-стеш идёт без `module.prop`, из-за чего
+  определение варианта срывалось и ритуал прерывался **до записи профиля** — DEVICE/STRONG были недостижимы.
+  Теперь вариант берётся по инструментарию (Play Integrity Fork), и профиль действительно пишется. Если
+  выбранный Pixel не имеет свежей Canary-сборки, применяется валидный случайный профиль (а не «пусто → всё
+  красное»), а битый профиль с пустым MODEL отклоняется. Разовый разлогин Google откладывается, пока отпечаток
+  реально не применён. *(Fingerprint now applies reliably: variant detected from tooling, graceful random
+  fallback for an unavailable pinned Pixel, empty-MODEL profiles rejected, one-time Google sign-out deferred
+  until a valid fingerprint exists.)*
 - Редактор флагов KriPIF вживую; `spoofProvider` защищён и держится **выкл**, чтобы движок владел keystore.
 - Подмена уровня патча безопасности из WebUI (устройство / последний бюллетень Pixel / синтетика / своя
   дата; по умолчанию выкл — берётся реальный патч). Защищаемые приложения редактируются по каждому приложению.

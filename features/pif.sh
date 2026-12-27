@@ -17,7 +17,21 @@ if [ ! -d "$PIF_DIR" ] || { [ ! -f "$PIF_DIR/autopif4.sh" ] && [ ! -f "$PIF_DIR/
 fi
 
 _NAME=$(grep "^name=" "$PIF_DIR/module.prop" 2>/dev/null | cut -d= -f2-)
-[ -n "$_NAME" ] || _NAME="KriPIF"
+# The monolith stash carries NO module.prop (customize.sh strips it so the root
+# manager never lists the stash as a module), so the name lookup above is empty.
+# The case below, pif_apply_device and pif_prop_for_module all branch on the
+# variant token (*Fork* / *INJECT*), so an empty or plain "KriPIF" name falls
+# through to the "unknown module" branch and aborts the entire fingerprint step
+# BEFORE any profile is written — the device profile never applies and only
+# BASIC is ever reachable. Fall back to the variant implied by the tooling the
+# gate above already confirmed: autopif4.sh is the Fork line we vendor (Play
+# Integrity Fork); a bare autopif.sh is the INJECT line.
+if [ -z "$_NAME" ]; then
+  if [ -f "$PIF_DIR/autopif4.sh" ]; then _NAME="Play Integrity Fork"
+  elif [ -f "$PIF_DIR/autopif.sh" ]; then _NAME="Play Integrity INJECT"
+  else _NAME="KriPIF"
+  fi
+fi
 log_i "PIF" "Detected: $_NAME"
 
 # WebUI device picker: a pinned Pixel product id (set by pif_devices.sh).
@@ -43,10 +57,28 @@ _pif_apply_or_random() {
     pif_apply_device "$_pin_model" "$_pinned" "$(pif_prop_dest "$_NAME")" "$_NAME" || _pin_rc=$?
     if [ "$_pin_rc" -eq 0 ]; then
       log_i "PIF" "Pinned device applied: ${_pin_model:-$_pinned}"
+      rm -f "$SPECTER_DIR/.pif_pin_fallback" 2>/dev/null || true
     else
-      log_e "PIF" "Pinned device '$_pinned' could not be applied (rc=$_pin_rc)"
-      unset _pin_model _pin_rc
-      exit 1
+      # The pinned Pixel has no fetchable Canary build (a brand-new codename the
+      # upstream catalog/device-prop repo does not carry yet) and the GitHub
+      # fallback missed too. Aborting here used to write NOTHING: the profile
+      # stayed empty, "Профиль устройства" read "нет" and EVERY Play Integrity
+      # check went red — exactly the "fingerprint never applied" symptom. Degrade
+      # to a known-good random Canary so a VALID fingerprint still lands (keeps
+      # BASIC, and DEVICE where the keybox allows), and record which pin could not
+      # be fetched so the WebUI can say so. Only a genuine network outage aborts.
+      log_w "PIF" "Pinned device '$_pinned' unavailable (rc=$_pin_rc); falling back to a random Canary profile"
+      if check_network; then
+        _pif_out=$(sh "$PIF_DIR/autopif4.sh" -m 2>/dev/null) || log_w "PIF" "autopif4.sh random fallback failed"
+        _pif_model=$(echo "$_pif_out" | grep '^MODEL=' | head -1 | sed 's/^MODEL=//')
+        [ -n "$_pif_model" ] && log_i "PIF" "Fallback device applied: $_pif_model"
+        printf '%s\n' "$_pinned" > "$SPECTER_DIR/.pif_pin_fallback" 2>/dev/null || true
+        unset _pif_out _pif_model
+      else
+        log_e "PIF" "No internet connection for fallback profile"
+        unset _pin_model _pin_rc
+        exit 1
+      fi
     fi
     unset _pin_model _pin_rc
     return 0

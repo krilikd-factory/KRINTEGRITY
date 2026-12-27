@@ -101,7 +101,10 @@ _force_keybox=$(cfg_get toggle_action_force_keybox 0)
     fi
     unset _pif_name
     if [ -z "$_pif_skip" ] && [ -f "$MODDIR/features/pif.sh" ]; then
-      sh "$MODDIR/features/pif.sh" || true
+      _pif_rc=0
+      sh "$MODDIR/features/pif.sh" || _pif_rc=$?
+      [ "$_pif_rc" -ne 0 ] && log_w "ACTION" "KriPIF step failed (rc=$_pif_rc) - device profile may be unchanged"
+      unset _pif_rc
     fi
   fi
   _feature_should_run "gms" && {
@@ -171,7 +174,17 @@ _force_keybox=$(cfg_get toggle_action_force_keybox 0)
   # it fires exactly once, ever; every later rite skips it and the cache-only
   # refresh above is all that runs. Signs Google accounts out that one time.
   if _feature_should_run "firstboot_gms_clear" 1; then
-    sh "$MODDIR/features/gms_firstclear.sh" || log_w "ACTION" "one-time Play re-cert skipped"
+    # Gate the one-time full clear (it signs Google accounts out) on a valid
+    # device fingerprint actually being present. If the PIF step wrote no usable
+    # profile, a full GMS wipe only signs the user out and leaves Play with an
+    # empty verdict — every check red, nothing new to attest (the reported
+    # "pinned device + Освятить -> всё красное" state). Skip it; the marker stays
+    # unset so a later rite runs it once a real fingerprint is in place.
+    if _pif_validate_fingerprint; then
+      sh "$MODDIR/features/gms_firstclear.sh" || log_w "ACTION" "one-time Play re-cert skipped"
+    else
+      log_w "ACTION" "One-time Play re-cert deferred: no valid device fingerprint yet (not signing Google out for nothing)"
+    fi
   fi
 
   write_webui_state

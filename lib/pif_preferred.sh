@@ -199,7 +199,13 @@ pif_apply_device() {
       case "$_pad_name" in
         *Fork*)
           _pad_dev="${_pad_product%_beta}"
-          if (cd "$PIF_DIR" && DEVICE="$_pad_dev" MODEL="$_pad_model" PRODUCT="$_pad_product" sh ./autopif4.sh >/dev/null 2>&1); then
+          # autopif4 only dies on missing build info, never on an empty MODEL:
+          # fed an unresolved model it writes MODEL= and exits 0, installing a
+          # broken profile that reads as "applied" while the WebUI shows no device
+          # and Play Integrity can fail even BASIC. Require pif_prop_valid (a
+          # non-empty FINGERPRINT AND MODEL) before accepting it; otherwise fall
+          # through to the GitHub device-prop, which carries a real model.
+          if (cd "$PIF_DIR" && DEVICE="$_pad_dev" MODEL="$_pad_model" PRODUCT="$_pad_product" sh ./autopif4.sh >/dev/null 2>&1) && pif_prop_valid "$_pad_dest"; then
             _pif_model=$(pif_prop_get "$_pad_dest" MODEL)
             [ -n "$_pif_model" ] || _pif_model="$_pad_model"
             _pad_applied=1
