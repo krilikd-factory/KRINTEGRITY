@@ -45,6 +45,10 @@ Google Play once. You consecrate the device once — DEVICE/STRONG is then resto
   KRINTEGRITY reuses.)*
 - Переустановка поверх существующего control-plane сохраняет keybox, списки целей и профиль устройства в
   `/data/adb`. *(In-place reinstall preserves your settings.)*
+- **🔑 Презентабельный установщик.** ASCII-ключ-печать (масонский глаз в бородке) и подпись KRILIKD FACTORY в
+  шапке, а в конце — свиток «дальнейших шагов» с emoji (перезагрузка → WebUI → «Освятить устройство») и
+  масонским девизом, на языке устройства (10 языков, английский как запасной). *(Presentable installer: an
+  ASCII key-seal banner and a localized, emoji next-steps scroll — 10 languages, English fallback.)*
 
 ### Keybox
 - Статус, валидность, проверки отзыва Google и RKP-истечения; автозамена нездорового keybox при ритуале.
@@ -79,6 +83,12 @@ Google Play once. You consecrate the device once — DEVICE/STRONG is then resto
   «Custom ROM» и «System Properties», Honeypot `prop_area_integrity`). Теперь узел trie остаётся целым —
   дыр-следов нет, а spoof всё равно обнулён. *(ROM/spoof-prop cleanup now patches values in place instead of
   `resetprop --delete`, so no empty leaf / tombstone is left in the system_prop area for detectors to flag.)*
+- **🧩 Дыры закрыты и на уровне boot-очистки (корень проблемы).** Чистка boot-error свойств
+  (`ro.boot.verifiedbooterror`, `ro.boot.verifyerrorpart`, `crashrecovery.rescue_boot_count` в `lib/props.sh`)
+  выполняется на **каждой** загрузке, поэтому `resetprop --delete` там заново открывал те же 2 дыры даже после
+  ритуала и перезагрузки. Теперь — нейтрализация значения на месте и только если свойство реально есть (чистое
+  устройство не получает лишней пустой записи). *(Root cause: the every-boot boot-error prop cleanup used
+  `--delete` and re-opened the same tombstones each boot; now neutralised in place, guarded by existence.)*
 
 ### WebUI (масонский / masonic)
 - Вкладки **Обзор · Keybox · Движок · Устройство**; тёмный AMOLED, светлый и Liquid Glass; **RU / EN**.

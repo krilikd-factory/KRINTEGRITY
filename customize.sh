@@ -8,11 +8,16 @@ MODDIR="$MODPATH"
 
 print_banner() {
   ui_print ""
-  ui_print "  ╔═══════════════════════════════════════╗"
-  ui_print "  ║        K R I N T E G R I T Y          ║"
-  ui_print "  ║   play integrity · tee · root-hide    ║"
-  ui_print "  ╚═══════════════════════════════════════╝"
-  ui_print "          packaged by krilikd"
+  ui_print "   ═══════════════════════════════════════════════"
+  ui_print "         ___"
+  ui_print '        /   \'
+  ui_print "       |  ◉  |≡≡≡≡≡≡≡╗     K R I N T E G R I T Y"
+  ui_print '        \___/   ╷ ╷ ╷║'
+  ui_print "               ╵ ╵ ╵╝     · the master key ·"
+  ui_print "   ═══════════════════════════════════════════════"
+  ui_print "    🔑  Play Integrity · TEE attestation · root-hide"
+  ui_print "    ✦   KRILIKD  FACTORY   ·   packaged by krilikd"
+  ui_print "   ═══════════════════════════════════════════════"
   ui_print ""
 }
 
@@ -21,6 +26,93 @@ print_credits() {
   ui_print "   engines: KriKey · KriPIF"
   ui_print "   full attribution & licenses: CREDITS.md / LICENSES/"
   ui_print ""
+}
+
+# Device language (mirrors lib/desc.sh): persist.sys.locale → ro.product.locale → en
+_kri_lang() {
+  _l=$(getprop persist.sys.locale 2>/dev/null)
+  [ -z "$_l" ] && _l=$(getprop ro.product.locale 2>/dev/null)
+  [ -z "$_l" ] && _l=en
+  printf '%s' "$_l" | cut -d- -f1 | cut -d_ -f1 | tr 'A-Z' 'a-z'
+}
+
+# Localized, masonic next-steps scroll shown after a successful install.
+print_next_steps() {
+  case "$(_kri_lang)" in
+    ru) _T="Готово — All-in-One установлен (один модуль)"
+        _S1="Перезагрузите устройство"
+        _S2="Откройте WebUI KRINTEGRITY в рут-менеджере"
+        _S3="Нажмите «Освятить устройство» → DEVICE / STRONG"
+        _S4="Первое освящение: одна авто-перезагрузка (~5 c)"
+        _M="Печать Великого Архитектора верна" ;;
+    uk) _T="Готово — All-in-One встановлено (один модуль)"
+        _S1="Перезавантажте пристрій"
+        _S2="Відкрийте WebUI KRINTEGRITY у рут-менеджері"
+        _S3="Натисніть «Освятити пристрій» → DEVICE / STRONG"
+        _S4="Перше освячення: одне авто-перезавантаження (~5 с)"
+        _M="Печатка Великого Архітектора правдива" ;;
+    de) _T="Fertig — All-in-One installiert (ein Modul)"
+        _S1="Starte dein Gerät neu"
+        _S2="Öffne die KRINTEGRITY-WebUI im Root-Manager"
+        _S3="Tippe „Gerät weihen\" → DEVICE / STRONG"
+        _S4="Erste Weihe: ein kurzer Auto-Neustart (~5s)"
+        _M="Das Siegel des Großen Baumeisters ist wahr" ;;
+    es) _T="Listo — All-in-One instalado (un módulo)"
+        _S1="Reinicia tu dispositivo"
+        _S2="Abre la WebUI de KRINTEGRITY en tu gestor root"
+        _S3="Pulsa «Consagrar dispositivo» → DEVICE / STRONG"
+        _S4="La primera consagración hace un reinicio auto (~5s)"
+        _M="El Sello del Gran Arquitecto es verdadero" ;;
+    fr) _T="Terminé — All-in-One installé (un module)"
+        _S1="Redémarre ton appareil"
+        _S2="Ouvre la WebUI KRINTEGRITY dans ton gestionnaire root"
+        _S3="Touche « Consacrer l'appareil » → DEVICE / STRONG"
+        _S4="Première consécration : un redémarrage auto (~5s)"
+        _M="Le Sceau du Grand Architecte est vrai" ;;
+    pt) _T="Pronto — All-in-One instalado (um módulo)"
+        _S1="Reinicie o seu dispositivo"
+        _S2="Abra a WebUI do KRINTEGRITY no gestor root"
+        _S3="Toque em «Consagrar dispositivo» → DEVICE / STRONG"
+        _S4="A primeira consagração faz um reinício auto (~5s)"
+        _M="O Selo do Grande Arquiteto é verdadeiro" ;;
+    it) _T="Fatto — All-in-One installato (un modulo)"
+        _S1="Riavvia il dispositivo"
+        _S2="Apri la WebUI di KRINTEGRITY nel gestore root"
+        _S3="Tocca «Consacra dispositivo» → DEVICE / STRONG"
+        _S4="La prima consacrazione fa un riavvio auto (~5s)"
+        _M="Il Sigillo del Grande Architetto è vero" ;;
+    zh) _T="完成 — 一体化模块已安装（单一模块）"
+        _S1="重启你的设备"
+        _S2="在 root 管理器中打开 KRINTEGRITY WebUI"
+        _S3="点击「祝圣设备」→ DEVICE / STRONG"
+        _S4="首次祝圣会自动重启一次（约 5 秒）"
+        _M="伟大建筑师之印为真" ;;
+    tr) _T="Tamam — All-in-One kuruldu (tek modül)"
+        _S1="Cihazını yeniden başlat"
+        _S2="Root yöneticisinde KRINTEGRITY WebUI'yi aç"
+        _S3="«Cihazı kutsa» → DEVICE / STRONG"
+        _S4="İlk kutsama bir kez otomatik yeniden başlatır (~5s)"
+        _M="Ulu Mimar'ın Mührü gerçektir" ;;
+    *)  _T="Done — the All-in-One stack is installed (one module)"
+        _S1="Reboot your device"
+        _S2="Open the KRINTEGRITY WebUI in your root manager"
+        _S3="Tap \"Consecrate device\" → DEVICE / STRONG"
+        _S4="First consecration runs one quick auto-reboot (~5s)"
+        _M="The Seal of the Great Architect is true" ;;
+  esac
+  ui_print ""
+  ui_print "   ═══════════════════════════════════════════════"
+  ui_print "    ✨  $_T"
+  ui_print ""
+  ui_print "    1️⃣   $_S1"
+  ui_print "    2️⃣   $_S2"
+  ui_print "    3️⃣   $_S3"
+  ui_print "    ⚡  $_S4"
+  ui_print "   ═══════════════════════════════════════════════"
+  ui_print "          ◈  «$_M»  ◈"
+  ui_print "   ═══════════════════════════════════════════════"
+  ui_print ""
+  unset _T _S1 _S2 _S3 _S4 _M _l
 }
 
 print_banner
@@ -274,10 +366,7 @@ done
 set_perm_recursive "$PIF_DST" 0 0 0755 0644 2>/dev/null || true
 unset _pif_src _pif_restored _d _f
 
-ui_print ""
-ui_print "- All-in-One stack installed (one module). Reboot to activate."
-ui_print "  Control: open KRINTEGRITY WebUI (KSU/APatch) after reboot."
-ui_print ""
+print_next_steps
 set_perm_recursive "$MODPATH" 0 0 0755 0644
 
 # The blanket 0644 above would strip the exec bit from the vendored OMK engine

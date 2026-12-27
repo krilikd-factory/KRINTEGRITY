@@ -93,10 +93,17 @@ apply_boot_props() {
   done
   unset _abp_prop
 
-  # Boot error prop cleanup
-  resetprop --delete "ro.boot.verifiedbooterror" 2>/dev/null || true
-  resetprop --delete "ro.boot.verifyerrorpart" 2>/dev/null || true
-  resetprop --delete "crashrecovery.rescue_boot_count" 2>/dev/null || true
+  # Boot error prop cleanup — neutralise in place, NEVER --delete. Deleting a
+  # node leaves an empty-leaf tombstone in the system_prop area that integrity
+  # detectors flag as a hard resetprop signature (Duck Detector "Custom ROM" /
+  # "System Properties", Honeypot prop_area_integrity). This runs on every boot,
+  # so a --delete here re-opened the same 2 holes each boot even after the rite.
+  # Patch the value in place instead, and only when the prop actually exists, so
+  # a clean device never gains a new (empty) entry and the trie node stays whole.
+  for _bep in ro.boot.verifiedbooterror ro.boot.verifyerrorpart crashrecovery.rescue_boot_count; do
+    [ -n "$(resetprop "$_bep" 2>/dev/null)" ] && resetprop -n "$_bep" "" 2>/dev/null || true
+  done
+  unset _bep
 }
 
 spoof_build_props() {
