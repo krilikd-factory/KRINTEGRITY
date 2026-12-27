@@ -111,6 +111,9 @@
       foot_by: "ложа krilikd",
       st_installed: "установлен", st_missing: "не установлен", st_aosp: "AOSP (заменить)",
       kb_expires_soon: "Keybox скоро истекает —",
+      hw_revoked: "Keybox отозван — DEVICE и STRONG не пройдут. Поставь валидный keybox.",
+      hw_expired: "Keybox просрочен — DEVICE и STRONG не пройдут. Обнови keybox.",
+      hw_aosp: "Keybox AOSP/софтовый — только BASIC. Нужен аппаратный keybox.",
       st_revoked: "отозван", st_expired: "просрочен", st_softban: "soft-ban", st_valid: "здоров",
       st_on: "вкл", st_off: "выкл", st_none: "нет", st_valid_cert: "действителен", st_invalid_cert: "недействителен",
       e_auto: "Авто", e_teesim: "TEE-Simulator", e_trickystore: "TrickyStore",
@@ -200,6 +203,9 @@
       foot_by: "krilikd lodge",
       st_installed: "installed", st_missing: "missing", st_aosp: "AOSP (replace)",
       kb_expires_soon: "Keybox expires soon —",
+      hw_revoked: "Keybox revoked — DEVICE and STRONG will fail. Install a valid keybox.",
+      hw_expired: "Keybox expired — DEVICE and STRONG will fail. Refresh the keybox.",
+      hw_aosp: "AOSP/software keybox — BASIC only. Install a hardware keybox.",
       st_revoked: "revoked", st_expired: "expired", st_softban: "soft-ban", st_valid: "healthy",
       st_on: "on", st_off: "off", st_none: "none", st_valid_cert: "valid", st_invalid_cert: "invalid",
       e_auto: "Auto", e_teesim: "TEE-Simulator", e_trickystore: "TrickyStore",
@@ -445,6 +451,20 @@
     setChip("chip-basic", ver.basic);
     setChip("chip-device", ver.device);
     setChip("chip-strong", ver.strong);
+
+    // ---- keybox health warning on the main page (revoked / expired / AOSP / expiring soon)
+    var hwEl = $("hero-warn");
+    if (hwEl) {
+      var hwMsg = "";
+      if (BRIDGE_OK && kb.installed) {
+        if (kb.revoked) hwMsg = t("hw_revoked");
+        else if (kb.expired) hwMsg = t("hw_expired");
+        else if (kb.aosp) hwMsg = t("hw_aosp");
+        else if (kb.expires_soon && kb.expires_at) hwMsg = t("kb_expires_soon") + " " + fmtDate(kb.expires_at);
+      }
+      hwEl.hidden = !hwMsg;
+      hwEl.textContent = hwMsg;
+    }
 
     // ---- overview card
     setText("ov-keybox", keyboxSummary(kb), kb.installed ? (ver.kbHealthy ? "good" : "warn") : "bad");
@@ -1153,6 +1173,13 @@
 
     // overview
     $("btn-rite").addEventListener("click", doRite);
+    (function () {
+      var tg = $("tg-link");
+      if (tg) tg.addEventListener("click", function (e) {
+        e.preventDefault();
+        run("am start -a android.intent.action.VIEW -d 'tg://resolve?domain=KRILIKD' >/dev/null 2>&1 || am start -a android.intent.action.VIEW -d 'https://t.me/KRILIKD' >/dev/null 2>&1");
+      });
+    })();
 
     // keybox
     $("btn-kb-check").addEventListener("click", function () {

@@ -1,5 +1,18 @@
 # KRINTEGRITY — Changelog
 
+## v2.2.12
+
+**Keybox-health warning on the main page + a Telegram button.**
+
+### Added
+- **Main-page keybox warning.** The overview now shows a clear line under the verdict when the
+  installed keybox is **revoked**, **expired**, **AOSP/software**, or **expiring within 30 days** —
+  so a red DEVICE/STRONG has a visible reason instead of a silent one. It reads the keybox-info
+  fields that already exist (`revoked` / `expired` / `aosp` / `expires_soon` / `expires_at`); no
+  backend change.
+- **Telegram button** — `@KRILIKD` in the footer, opening `tg://resolve?domain=KRILIKD` with an
+  `https://t.me/KRILIKD` fallback (the same group link AutoSystemBoost uses).
+
 ## v2.2.11
 
 **On-device sweep-solver + a keybox safety net.** Ships the attestation sweep-solver
