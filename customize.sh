@@ -98,7 +98,7 @@ install_inotifyd "$MODPATH"
 #       hardcodes that path for pif.json/custom.pif.*/classes.dex.
 #   · TrickyStoreOSS / TEESimulator -> vendored under krintegrity_backends/,
 #       started by service.sh; exactly one engine runs (keystore_manager,
-#       auto -> teesim). Their SELinux rules are merged into this module's
+#       auto -> trickystore). Their SELinux rules are merged into this module's
 #       sepolicy.rule.
 #   · Tricky Addon -> dropped (KRINTEGRITY has its own WebUI).
 # Attestation props are owned by lib/props.sh, so PIF's prop/boot scripts are
@@ -132,10 +132,16 @@ if [ -d "$TS_SRC" ]; then
   mkdir -p "$TRICKY_DIR"
   [ -f "$TRICKY_DIR/keybox.xml" ] || cp "$TS_SRC/keybox.xml" "$TRICKY_DIR/keybox.xml" 2>/dev/null || true
   [ -f "$TRICKY_DIR/target.txt" ] || cp "$TS_SRC/target.txt" "$TRICKY_DIR/target.txt" 2>/dev/null || true
-  ui_print "- TrickyStoreOSS engine vendored; data in $TRICKY_DIR"
+  # Generate-mode (teeBroken): on an unlocked bootloader / Android 13+ RKP device
+  # the engine must GENERATE the chain from the keybox, not leaf-patch the real
+  # RKP chain — otherwise the true (unlocked) RootOfTrust leaks and DEVICE/STRONG
+  # fail. Seed it here; service.sh (ksm_write_tee_status) keeps it in step with
+  # the tee_broken config on every boot.
+  [ -f "$TRICKY_DIR/tee_status" ] || printf 'teeBroken=true' > "$TRICKY_DIR/tee_status" 2>/dev/null || true
+  ui_print "- TrickyStoreOSS engine vendored; data in $TRICKY_DIR (generate-mode on)"
 fi
 
-# ---- TEESimulator engine (vendored; default when its ABI build is present) ---
+# ---- TEESimulator engine (vendored; alternative engine, selectable from WebUI) ---
 # In-process reference-KeyMint-TA (jingmatrix/teesimulator), patched so
 # getHardwareInfo reports a KeyMint version to keystore2 and CREATION_DATETIME
 # is stamped at the keystore level like a real device. Its own keystore2
@@ -219,7 +225,21 @@ if [ -d "$PIF_HOLD" ]; then
   [ "$_pif_restored" = 1 ] && ui_print "  PIF custom fingerprint restored"
 fi
 
-# 4) persist the active config where module churn cannot reach it
+# 4) force spoofProvider=0 — KRINTEGRITY's engine owns keystore attestation, so
+#    PIF must not install its own provider (spoofProvider=1 serves AOSP/software
+#    attestation and overrides the engine's keybox chain → DEVICE/STRONG fail).
+#    Fix the staged config in place; step 5 then persists the corrected copy.
+for _pp in "$PIF_DST/custom.pif.prop" "$PIF_DST/pif.prop"; do
+  [ -f "$_pp" ] || continue
+  if grep -q '^spoofProvider=' "$_pp" 2>/dev/null; then
+    sed -i 's/^spoofProvider=.*/spoofProvider=0/' "$_pp" 2>/dev/null || true
+  else
+    printf 'spoofProvider=0\n' >> "$_pp" 2>/dev/null || true
+  fi
+done
+unset _pp
+
+# 5) persist the active config where module churn cannot reach it
 mkdir -p "$PIF_STORE"
 for _f in $PIF_CFG_FILES; do
   [ -f "$PIF_DST/$_f" ] && cp -af "$PIF_DST/$_f" "$PIF_STORE/$_f" 2>/dev/null

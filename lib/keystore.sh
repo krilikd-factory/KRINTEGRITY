@@ -18,21 +18,44 @@
 _ksm_auto_pick() {
   # Monolith: teesim and trickystore are vendored INSIDE KRINTEGRITY (see
   # $TEESIM_HOME / $TS_HOME), not separate modules, so selection is by which
-  # payload is present on this ABI — teesim first (preferred), then trickystore.
-  # OMK is still honoured when a standalone OMK module happens to be installed.
-  if [ -n "$(ls "$TEESIM_HOME"/*/teesim-uds 2>/dev/null)" ]; then
-    printf '%s\n' teesim
-  elif [ -f "$TS_HOME/daemon" ] && [ -f "$TS_HOME/classes.dex" ]; then
+  # payload is present on this ABI. Prefer TRICKYSTORE: on Android 13+ RKP
+  # devices only its generate mode (tee_status=teeBroken=true) can REPLACE the
+  # real RKP attestation chain with the keybox — teesim's patch path leaves the
+  # real (unlocked) RootOfTrust in place, so MEETS_DEVICE / STRONG fail on an
+  # unlocked bootloader. Fall back to teesim, then OMK (standalone module).
+  if [ -f "$TS_HOME/daemon" ] && [ -f "$TS_HOME/classes.dex" ]; then
     printf '%s\n' trickystore
+  elif [ -n "$(ls "$TEESIM_HOME"/*/teesim-uds 2>/dev/null)" ]; then
+    printf '%s\n' teesim
   elif module_enabled "${OMK_MODULE##*/}" >/dev/null; then
     printf '%s\n' omk
   fi
 }
 
+# Write the TrickyStoreOSS generate-mode switch so the engine generates the
+# attestation chain from the keybox (teeBroken) rather than leaf-patching the
+# real RKP/TEE chain. This is what yields MEETS_DEVICE / STRONG on an unlocked
+# bootloader (see TEE_STATUS_FILE in constants.sh). Honours cfg tee_broken
+# (default 1); idempotent. Only meaningful for the trickystore engine.
+ksm_write_tee_status() {
+  [ -d "$TRICKY_DIR" ] || mkdir -p "$TRICKY_DIR" 2>/dev/null || return 0
+  _kwts_on=$(cfg_get tee_broken 1 2>/dev/null) || _kwts_on=1
+  if [ "$_kwts_on" = "0" ]; then
+    rm -f "$TEE_STATUS_FILE" 2>/dev/null
+    unset _kwts_on
+    return 0
+  fi
+  if [ "$(cat "$TEE_STATUS_FILE" 2>/dev/null)" != "teeBroken=true" ]; then
+    printf 'teeBroken=true' > "$TEE_STATUS_FILE" 2>/dev/null || true
+    chmod 0644 "$TEE_STATUS_FILE" 2>/dev/null || true
+  fi
+  unset _kwts_on
+}
+
 ksm_enforce_singleton() {
   # Monolith no-op. teesim and trickystore no longer exist as separate modules
   # that could both be enabled at once; the single active engine is whatever
-  # keystore_manager selects (auto -> teesim), and ONLY that one is started at
+  # keystore_manager selects (auto -> trickystore), and ONLY that one is started at
   # boot by service.sh — so there is nothing to enable/disable here. Kept as a
   # no-op for the historical call sites (customize.sh, service.sh, desc.sh),
   # which iterate over the (now empty) list of engines it used to disable.

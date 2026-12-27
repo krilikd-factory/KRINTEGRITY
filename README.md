@@ -44,8 +44,8 @@ KRINTEGRITY is the **attestation** layer of the KRILIKD stack. The five projects
 
 KRINTEGRITY is a rebranded, extended **Specter** control plane. Instead of making you install and wire four separate modules, it bundles them as **managed backends** and drives them from one place:
 
-- **TEESimulator** (JingMatrix) — an in‑process reference KeyMint TA. The **default keystore engine**: it can return **STRONG** even when the hardware TEE is broken (`teeBroken`).
-- **TrickyStoreOSS** (beakthoven) — the hardware‑path keystore engine, selectable as the alternative. Exactly **one** keystore engine is active at a time.
+- **TrickyStoreOSS** (beakthoven) — the **default keystore engine**. In generate mode (`tee_status=teeBroken=true`, on by default) it builds the whole attestation chain from the keybox, so it returns **DEVICE/STRONG** on an unlocked bootloader and on Android 13+ RKP devices, where the real attestation path reports the true (unlocked) boot state and cannot be leaf‑patched.
+- **TEESimulator** (JingMatrix) — an in‑process reference KeyMint TA, selectable as the alternative. Exactly **one** keystore engine is active at a time.
 - **PlayIntegrityFork** (osm0sis & chiteroman) — in‑process fingerprint / props spoofing for the BASIC + DEVICE verdict.
 - **Tricky Addon** (KOWX712) — the target‑list manager and keybox storage.
 
@@ -56,7 +56,7 @@ Everything is controlled from the **masonic WebUI**: the attestation verdict, ke
 | Area | What you get |
 |:---|:---|
 | 🏅 **Play Integrity** | BASIC · DEVICE · STRONG from one module; the WebUI estimates from the keybox, the engine and the profile which level is within reach. |
-| 🔐 **Two keystore engines** | Software TEE (TEESimulator, default — STRONG even on a broken hardware TEE) or hardware‑path TrickyStoreOSS; switch and reboot, exactly one active. |
+| 🔐 **Two keystore engines** | Hardware‑path TrickyStoreOSS (default — generate mode `teeBroken` builds the chain from the keybox → DEVICE/STRONG on unlocked / RKP devices) or software‑TEE TEESimulator; switch and reboot, exactly one active. PlayIntegrityFork's `spoofProvider` is kept **off** so the engine owns the keystore. |
 | 🗝️ **Keybox management** | Status, validity, Google‑revocation and RKP‑expiry checks, auto‑replace of an unhealthy keybox, the live **TAKR** repository, and a **fresh‑keybox list** drawn from the live TAKR index (the five freshest *valid* keyboxes, newest first; tap one to open the repository and install). |
 | 📱 **PIF device profile** | Pick a Pixel device profile, or switch on the daily refresh of a valid Pixel fingerprint (off by default). |
 | 🩹 **Security patch** | Spoof the Android security‑patch level from the device (`build.prop`), the latest Pixel bulletin or a synthetic current‑month value — or pin a custom date — straight from the WebUI (off by default: the device's real patch is used). |

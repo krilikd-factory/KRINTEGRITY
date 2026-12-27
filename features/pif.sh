@@ -86,5 +86,10 @@ case "$_NAME" in
 esac
 
 unset _NAME
+
+# The active keystore engine owns attestation — keep PIF out of the keystore
+# provider path so a re-applied fingerprint never reintroduces spoofProvider=1.
+pif_enforce_provider || true
+
 log_i "PIF" "PIF fingerprint updating complete"
 exit 0

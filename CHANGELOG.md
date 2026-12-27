@@ -1,5 +1,37 @@
 # KRINTEGRITY — Changelog
 
+## v2.2.14
+
+**Restores 3-green on unlocked / Android 13+ RKP devices (DEVICE + STRONG), and teaches the
+sweep-solver the two settings that actually decide it.**
+
+On a modern RKP device the *real* key-attestation path reports the true (unlocked) boot state, so
+leaf-patching it can never pass DEVICE/STRONG — only **generating** the whole chain from the keybox
+can. Two defaults had drifted away from that working configuration:
+
+### Fixed
+- **TrickyStore generate-mode (`teeBroken`) is now set by default.** The monolith never wrote
+  `/data/adb/tricky_store/tee_status`, so the engine leaf-patched the real RKP chain and the genuine
+  `deviceLocked=false / verifiedBootState=orange` leaked into attestation → only BASIC passed. It is
+  now seeded at install and re-asserted every boot (`ksm_write_tee_status`), honouring a new
+  `tee_broken` config (default `1`).
+- **PIF `spoofProvider` is forced to `0`.** The vendored PlayIntegrityFork defaulted to
+  `spoofProvider=1`, which installs PIF's own keystore provider and overrides the engine's
+  hardware (keybox-generated) attestation. KRINTEGRITY's engine owns the keystore, so it is now
+  pinned to `0` at install, after every PIF re-apply, and on boot (`pif_enforce_provider`,
+  config `pif_spoof_provider`, default `0`).
+- **Default keystore engine is now TrickyStore.** `auto` previously resolved to TEESimulator, whose
+  patch path cannot replace the RKP chain on Android 13+; `auto` now prefers TrickyStore (the engine
+  with the generate-mode above). An explicit engine choice is still honoured.
+
+### Added
+- **Sweep-solver now sweeps generate-mode and spoofProvider** (`diagnostics/integrity_tuner.sh`).
+  Every combo applies `teeBroken=on` + `spoofProvider=0` by default — the proven-good setup is tried
+  **first** — and `--sweep-tee` / `--sweep-provider` (or `--tee on|off` / `--provider 0|1`) explore
+  the rest. A winning combo is written to config so it **survives reboot** (otherwise boot-time
+  enforcement would revert a non-default winner); these flags also persist across the `--solve`
+  engine-switch reboots; and a failed run leaves the device in the pinned-or-known-good config.
+
 ## v2.2.13
 
 **Read-only list of protected apps on the Engine page.**

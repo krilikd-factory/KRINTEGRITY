@@ -61,13 +61,18 @@ unset _bf _bf_default
 
 [ "$(cfg_get toggle_prop_handler 1)" != "0" ] && sh "$MODDIR/features/boot_state_props.sh" >"$SPECTER_DIR/log/boot_state_props.log" 2>&1 || true
 
+# PlayIntegrityFork must not serve its own keystore provider — the active engine
+# owns attestation. Force spoofProvider to the configured value (default 0) so a
+# migrated/old config with spoofProvider=1 cannot override the engine's chain.
+pif_enforce_provider >/dev/null 2>&1 || true
+
 # Before keystore_info / first_boot (refresh_module_description enforces again later).
 ksm_enforce_singleton >/dev/null || true
 
 # --- Monolith: start the single chosen keystore engine ------------------------
 # teesim and trickystore are vendored INSIDE this module (not separate modules),
 # so nothing else starts their daemon — we do, for exactly the engine selected
-# by keystore_manager (auto -> teesim). Their SELinux rules are merged into this
+# by keystore_manager (auto -> trickystore). Their SELinux rules are merged into this
 # module's sepolicy.rule (applied by the manager at post-fs-data); their data
 # lives in $TEESIM_DIR / $TRICKY_DIR. The engine scripts daemonise and return.
 start_keystore_engine() {
@@ -83,6 +88,9 @@ start_keystore_engine() {
       fi
       ;;
     trickystore)
+      # Ensure generate-mode (teeBroken) BEFORE the daemon starts so it generates
+      # the attestation chain from the keybox on this unlocked/RKP device.
+      ksm_write_tee_status
       if [ -f "$MODDIR/krintegrity_backends/trickystore/daemon" ]; then
         log_i "SERVICE" "Starting keystore engine: TrickyStoreOSS"
         sh "$MODDIR/krintegrity_backends/trickystore/service.sh" \

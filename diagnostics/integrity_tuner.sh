@@ -9,12 +9,20 @@
 #
 # SWEEP DIMENSIONS
 #   engine   : teesim <-> trickystore          (REBOOT between engines — see --solve)
+#   tee      : trickystore generate-mode (teeBroken on/off). DEFAULT on — the lever that
+#              REPLACES the real RKP chain with the keybox (MEETS_DEVICE / STRONG on unlocked).
+#              Add --sweep-tee to also try off; --tee on|off to pin. (no reboot; trickystore only)
+#   provider : PIF spoofProvider (0/1). DEFAULT 0 — keep PIF out of the keystore path so the
+#              engine's chain wins. Add --sweep-provider to also try 1; --provider 0|1 to pin. (no reboot)
 #   keybox   : current + each .xml in --keybox-dir   (no reboot; applied live + GMS refresh)
 #   pif      : Pixel fingerprint pool / live roster   (no reboot)
 #   patch    : security_patch date / device_default   (no reboot)
 #
+# The DEFAULT combo (teeBroken on + spoofProvider 0 + current keybox/pif/patch) is tried FIRST —
+# it is the proven-good setup, so a healthy device usually goes green on combo #1.
+#
 # TWO MODES
-#   plain  (default)  : sweeps keybox x pif x patch on the CURRENT engine only. No reboots.
+#   plain  (default)  : sweeps tee x provider x keybox x pif x patch on the CURRENT engine. No reboots.
 #   --solve           : ALSO sweeps engines. Reboot-persistent: it applies a combo, and when it
 #                       must change engine it reboots, you type the decryption password, and it
 #                       RESUMES BY ITSELF after boot (a boot hook re-launches it). It keeps going
@@ -79,6 +87,10 @@ SPECTER="/data/adb/specter"
 KM_VAL="$SPECTER/config/val/keystore_manager.val"
 TS_SECPAT="/data/adb/tricky_store/security_patch.txt"
 TS_KEYBOX="/data/adb/tricky_store/keybox.xml"
+TS_TEE_STATUS="/data/adb/tricky_store/tee_status"
+# PIF prop config files (Fork .prop format) where spoofProvider lives. Discovered
+# at runtime; empty if none present (set -u safe).
+PIF_PROP_FILES="$(ls /data/adb/modules/playintegrityfork/custom.pif.prop /data/adb/modules/playintegrityfix/custom.pif.prop /data/adb/pif.prop 2>/dev/null)"
 
 PI_PKG="gr.nikolasspyr.integritycheck"
 PI_ACT="$PI_PKG/.MainActivity"
@@ -125,6 +137,12 @@ KBDIR=""            # directory of keybox .xml files to try
 KEEP_KEYBOX=1
 LIVE_DEVICES=0
 ENGINES=""          # solve: override engine order (e.g. "trickystore teesim")
+TEE_DEFAULT="on"    # trickystore generate-mode (teeBroken); known-good = on
+PROV_DEFAULT="0"    # PIF spoofProvider; known-good = 0
+SWEEP_TEE=0         # --sweep-tee: also try generate-mode OFF (teeBroken removed)
+SWEEP_PROVIDER=0    # --sweep-provider: also try spoofProvider=1
+TEE_PIN=""          # --tee on|off: pin generate-mode to one value
+PROV_PIN=""         # --provider 0|1: pin spoofProvider to one value
 KA_ON=-1            # -1=auto (on if app installed), 0=off, 1=force on
 WANT_ID=0           # also require Key-Attestation device-ID attest to pass before stopping
 STOP_ON_STRONG=0    # legacy: stop at first STRONG=Pass (3-green is the real solve target)
@@ -148,6 +166,10 @@ integrity_tuner.sh — KRINTEGRITY attestation sweep-solver (on-device, root)
   --engines "a b"    порядок движков для --solve (напр. "trickystore teesim"); иначе — доступные
   --keybox-dir DIR   каталог с .xml-кейбоксами — каждый ставится и проверяется по очереди
   --no-keep-keybox   не проверять текущий установленный кейбокс
+  --sweep-tee        также пробовать generate-mode ВЫКЛ (teeBroken; по умолчанию вкл)
+  --sweep-provider   также пробовать spoofProvider=1 (по умолчанию 0)
+  --tee on|off       зафиксировать generate-mode (teeBroken) на весь прогон
+  --provider 0|1     зафиксировать spoofProvider на весь прогон
   --devices "a b"    свой список Pixel-продуктов; иначе — пул модуля
   --live-devices     брать живой список Pixel (pif_devices.sh list), а не встроенный пул
   --patches "x y"    свой список патчей (device_default или даты YYYY-MM-DD)
@@ -187,6 +209,10 @@ while [ $# -gt 0 ]; do
         --patches) PATCHES="$2"; shift 2 ;;
         --keybox-dir) KBDIR="$2"; shift 2 ;;
         --no-keep-keybox) KEEP_KEYBOX=0; shift ;;
+        --sweep-tee) SWEEP_TEE=1; shift ;;
+        --sweep-provider) SWEEP_PROVIDER=1; shift ;;
+        --tee) TEE_PIN="$2"; shift 2 ;;
+        --provider) PROV_PIN="$2"; shift 2 ;;
         --ka) KA_ON=1; shift ;;
         --no-ka) KA_ON=0; shift ;;
         --want-id-attest) WANT_ID=1; shift ;;
@@ -322,6 +348,43 @@ apply_patch() {
     esac
 }
 
+apply_tee() {  # $1: on|off|na — TrickyStore generate-mode (teeBroken). na = leave as-is.
+    case "$1" in
+        off) rm -f "$TS_TEE_STATUS" 2>/dev/null ;;
+        on)  printf 'teeBroken=true' > "$TS_TEE_STATUS" 2>/dev/null; chmod 0644 "$TS_TEE_STATUS" 2>/dev/null ;;
+        *)   : ;;
+    esac
+}
+
+apply_provider() {  # $1: 0|1 — PIF spoofProvider across known .prop configs
+    _ap_v="$1"; case "$_ap_v" in 0|1) ;; *) return 0 ;; esac
+    for _ap_f in $PIF_PROP_FILES; do
+        [ -f "$_ap_f" ] || continue
+        if grep -q '^spoofProvider=' "$_ap_f" 2>/dev/null; then
+            sed -i "s/^spoofProvider=.*/spoofProvider=$_ap_v/" "$_ap_f" 2>/dev/null
+        else
+            printf 'spoofProvider=%s\n' "$_ap_v" >> "$_ap_f" 2>/dev/null
+        fi
+    done
+    unset _ap_v _ap_f
+}
+
+persist_combo_cfg() {  # $1 tee(on|off|na) $2 prov(0|1): make a combo survive reboot.
+    # apply_tee/apply_provider only touch the live runtime files; on boot service.sh
+    # re-asserts cfg tee_broken / pif_spoof_provider over them. So a winning (or restored)
+    # combo must also be written to cfg, the same way set_engine persists the engine.
+    _pcc_vdir="$SPECTER/config/val"; mkdir -p "$_pcc_vdir" 2>/dev/null
+    case "$1" in
+        on)  sh "$CFG" set tee_broken 1 >/dev/null 2>&1; printf '%s' 1 > "$_pcc_vdir/tee_broken.val" 2>/dev/null ;;
+        off) sh "$CFG" set tee_broken 0 >/dev/null 2>&1; printf '%s' 0 > "$_pcc_vdir/tee_broken.val" 2>/dev/null ;;
+        *)   : ;;  # na: engine without generate-mode — leave tee_broken cfg untouched
+    esac
+    case "$2" in
+        0|1) sh "$CFG" set pif_spoof_provider "$2" >/dev/null 2>&1; printf '%s' "$2" > "$_pcc_vdir/pif_spoof_provider.val" 2>/dev/null ;;
+    esac
+    unset _pcc_vdir
+}
+
 apply_keybox() {
     # $1 = "keep" or a path to an .xml. keybox_import.sh DELETES its input, so pass a copy.
     [ "$1" = "keep" ] && return 0
@@ -362,6 +425,14 @@ snapshot_keybox() {
     fi
 }
 restore_keybox() {
+    # Leave the device in a consistent, reboot-stable config even if we never hit
+    # 3-green: the pinned combo if --tee/--provider were given, otherwise the known-good
+    # default (generate-mode ON + PIF provider OFF). Written to cfg too, else the next
+    # boot's enforcement would override the runtime files we just set.
+    _rk_tee="${TEE_PIN:-$TEE_DEFAULT}"; _rk_prov="${PROV_PIN:-$PROV_DEFAULT}"
+    apply_tee "$_rk_tee" 2>/dev/null; apply_provider "$_rk_prov" 2>/dev/null
+    persist_combo_cfg "$_rk_tee" "$_rk_prov"
+    unset _rk_tee _rk_prov
     [ -f "$KB_BASELINE" ] || return 1
     log "[i] 3 зелёных не достигнуто — возвращаю исходный keybox из $KB_BASELINE ..."
     if apply_keybox "$KB_BASELINE"; then
@@ -635,7 +706,7 @@ $lc"
 }
 
 # ---------------------------------------------------------------------------------------------
-# build the sweep dimensions (keybox x pif x patch)
+# build the sweep dimensions (tee x provider x keybox x pif x patch)
 # ---------------------------------------------------------------------------------------------
 build_dims() {
     if [ -n "$DEVICES" ]; then DEV_LIST="$DEVICES"
@@ -665,6 +736,15 @@ $f"; done
     fi
     [ -n "$KB_LIST" ] || KB_LIST="keep"
 
+    # generate-mode (teeBroken) + spoofProvider dimensions. Known-good first
+    # (teeBroken on, spoofProvider 0) so the very first combo is the proven setup.
+    if   [ -n "$TEE_PIN" ];   then TEE_LIST="$TEE_PIN"
+    elif [ "$SWEEP_TEE" = 1 ]; then TEE_LIST="on off"
+    else TEE_LIST="$TEE_DEFAULT"; fi
+    if   [ -n "$PROV_PIN" ];       then PROV_LIST="$PROV_PIN"
+    elif [ "$SWEEP_PROVIDER" = 1 ]; then PROV_LIST="0 1"
+    else PROV_LIST="$PROV_DEFAULT"; fi
+
     KBFILE="$OUTDIR/.kblist"
     printf '%s\n' "$KB_LIST" | grep -v '^[[:space:]]*$' > "$KBFILE"
 }
@@ -680,70 +760,85 @@ is_green() {  # $1 basic $2 device $3 strong -> 0 if all Pass
 SOLVE_GREEN=0
 inner_sweep() {
     eng="$1"; STOP=0
-    for dev in $DEV_LIST; do
+    # generate-mode (teeBroken) only affects trickystore; keep it neutral ("na")
+    # for other engines so apply_tee does not touch their config.
+    if [ "$eng" = "trickystore" ]; then TEE_EFF="$TEE_LIST"; else TEE_EFF="na"; fi
+    for tee in $TEE_EFF; do
+      [ "$STOP" = 1 ] && break
+      for prov in $PROV_LIST; do
         [ "$STOP" = 1 ] && break
-        for patch in $PATCH_LIST; do
+        for dev in $DEV_LIST; do
             [ "$STOP" = 1 ] && break
-            while IFS= read -r kb; do
-                [ -n "$kb" ] || continue
-                now="$(date +%s 2>/dev/null || echo 0)"
-                if [ "$DEADLINE" -gt 0 ] && [ "$now" -ge "$DEADLINE" ] 2>/dev/null; then
-                    log "[i] Достигнут лимит времени — останавливаю прогон этого движка."; STOP=1; break
-                fi
-                IDX=$((IDX+1))
-                kbshort="$kb"; [ "$kb" != "keep" ] && kbshort="$(basename "$kb")"
-                label="#$IDX  движок=$eng / $(model_of "$dev") / патч=$patch / kb=$kbshort"
-                log ""; log ">>> $label"
-                [ "$DRYRUN" = 1 ] && continue
-
-                kb_ok=1; apply_keybox "$kb" || kb_ok=0
-                if [ "$kb_ok" = 0 ]; then
-                    printf '%s,%s,%s,%s,%s,%s,%s,,,,,,,,,,%s\n' "$(date +%H:%M:%S)" "$IDX" "$eng" "$dev" "$(model_of "$dev")" "$patch" "$kbshort" "keybox_import_failed" >> "$CSV"
-                    continue
-                fi
-                apply_device "$dev"; apply_patch "$patch"
-                if [ "$USE_RITUAL" = 1 ]; then sh "$MOD/action.sh" >/dev/null 2>&1; else refresh_gms; fi
-                lsr="$(local_strong)"
-                log "    локальный strong_ready=${lsr:-?} ; жду ${SETTLE}с переаттестации…"
-                sleep "$SETTLE"
-
-                res="$(check_pi)"
-                case "$res" in *TOO_MANY_REQUESTS*) log "    [!] TOO_MANY_REQUESTS — пауза 90с и повтор"; sleep 90; res="$(check_pi)" ;; esac
-                verb="?"; verd="?"; vers="?"; note=""
-                case "$res" in
-                    OK\ *)
-                        verb="$(echo "$res" | cut -d' ' -f2)"; verd="$(echo "$res" | cut -d' ' -f3)"; vers="$(echo "$res" | cut -d' ' -f4)"
-                        log "    PI  basic=$verb device=$verd STRONG=$vers"
-                        ;;
-                    *) note="$(echo "$res" | cut -d' ' -f2-)"; log "    PI ошибка: ${note:-?}" ;;
-                esac
-
-                ka="$(check_ka)"
-                ka_boot="$(echo "$ka" | cut -d' ' -f2)"; ka_root="$(echo "$ka" | cut -d' ' -f3)"
-                ka_lvl="$(echo "$ka" | cut -d' ' -f4)"; ka_id="$(echo "$ka" | cut -d' ' -f5)"; ka_err="$(echo "$ka" | cut -d' ' -f6)"
-                [ "$KA_ON" = 1 ] && log "    KA  bootloader=$ka_boot  root=$ka_root  уровень=$ka_lvl  id-attest=$ka_id  (${ka_err})"
-
-                printf '%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s\n' \
-                    "$(date +%H:%M:%S)" "$IDX" "$eng" "$dev" "$(model_of "$dev")" "$patch" "$kbshort" \
-                    "$verb" "$verd" "$vers" "$ka_boot" "$ka_root" "$ka_lvl" "$ka_id" "$ka_err" "${lsr:-}" "$note" >> "$CSV"
-
-                # stop conditions
-                if is_green "$verb" "$verd" "$vers"; then
-                    if [ "$WANT_ID" = 1 ] && [ "$ka_id" != "pass" ]; then
-                        log "    3 зелёных PI есть, но ID-аттестация ключа не прошла (нужно --want-id-attest=выполнено) — ищу дальше."
-                    else
-                        log "    *** 3 ЗЕЛЁНЫЕ ГАЛОЧКИ: $label ***"
-                        SOLVE_GREEN=1; STOP=1; break
+            for patch in $PATCH_LIST; do
+                [ "$STOP" = 1 ] && break
+                while IFS= read -r kb; do
+                    [ -n "$kb" ] || continue
+                    now="$(date +%s 2>/dev/null || echo 0)"
+                    if [ "$DEADLINE" -gt 0 ] && [ "$now" -ge "$DEADLINE" ] 2>/dev/null; then
+                        log "[i] Достигнут лимит времени — останавливаю прогон этого движка."; STOP=1; break
                     fi
-                elif [ "$STOP_ON_STRONG" = 1 ] && [ "$vers" = Pass ]; then
-                    log "    *** STRONG=Pass (stop-on-strong): $label ***"; SOLVE_GREEN=1; STOP=1; break
-                fi
+                    IDX=$((IDX+1))
+                    kbshort="$kb"; [ "$kb" != "keep" ] && kbshort="$(basename "$kb")"
+                    cmeta="tee=$tee prov=$prov"
+                    label="#$IDX  движок=$eng / $(model_of "$dev") / патч=$patch / kb=$kbshort / $cmeta"
+                    log ""; log ">>> $label"
+                    [ "$DRYRUN" = 1 ] && continue
 
-                now="$(date +%s 2>/dev/null || echo 0)"
-                if [ "$DEADLINE" -gt 0 ] && [ "$now" -ge "$DEADLINE" ] 2>/dev/null; then STOP=1; break; fi
-                log "    пауза ${INTERVAL}с…"; sleep "$INTERVAL"
-            done < "$KBFILE"
+                    kb_ok=1; apply_keybox "$kb" || kb_ok=0
+                    if [ "$kb_ok" = 0 ]; then
+                        printf '%s,%s,%s,%s,%s,%s,%s,,,,,,,,,,%s\n' "$(date +%H:%M:%S)" "$IDX" "$eng" "$dev" "$(model_of "$dev")" "$patch" "$kbshort" "$cmeta | keybox_import_failed" >> "$CSV"
+                        continue
+                    fi
+                    apply_device "$dev"; apply_patch "$patch"
+                    # Set generate-mode + provider AFTER device/patch (which rewrite the
+                    # PIF prop) so this combo's values are the ones in effect.
+                    apply_tee "$tee"; apply_provider "$prov"
+                    if [ "$USE_RITUAL" = 1 ]; then sh "$MOD/action.sh" >/dev/null 2>&1; apply_tee "$tee"; apply_provider "$prov"; else refresh_gms; fi
+                    lsr="$(local_strong)"
+                    log "    локальный strong_ready=${lsr:-?} ; жду ${SETTLE}с переаттестации…"
+                    sleep "$SETTLE"
+
+                    res="$(check_pi)"
+                    case "$res" in *TOO_MANY_REQUESTS*) log "    [!] TOO_MANY_REQUESTS — пауза 90с и повтор"; sleep 90; res="$(check_pi)" ;; esac
+                    verb="?"; verd="?"; vers="?"; note=""
+                    case "$res" in
+                        OK\ *)
+                            verb="$(echo "$res" | cut -d' ' -f2)"; verd="$(echo "$res" | cut -d' ' -f3)"; vers="$(echo "$res" | cut -d' ' -f4)"
+                            log "    PI  basic=$verb device=$verd STRONG=$vers"
+                            ;;
+                        *) note="$(echo "$res" | cut -d' ' -f2-)"; log "    PI ошибка: ${note:-?}" ;;
+                    esac
+
+                    ka="$(check_ka)"
+                    ka_boot="$(echo "$ka" | cut -d' ' -f2)"; ka_root="$(echo "$ka" | cut -d' ' -f3)"
+                    ka_lvl="$(echo "$ka" | cut -d' ' -f4)"; ka_id="$(echo "$ka" | cut -d' ' -f5)"; ka_err="$(echo "$ka" | cut -d' ' -f6)"
+                    [ "$KA_ON" = 1 ] && log "    KA  bootloader=$ka_boot  root=$ka_root  уровень=$ka_lvl  id-attest=$ka_id  (${ka_err})"
+
+                    printf '%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s\n' \
+                        "$(date +%H:%M:%S)" "$IDX" "$eng" "$dev" "$(model_of "$dev")" "$patch" "$kbshort" \
+                        "$verb" "$verd" "$vers" "$ka_boot" "$ka_root" "$ka_lvl" "$ka_id" "$ka_err" "${lsr:-}" "$cmeta${note:+ | $note}" >> "$CSV"
+
+                    # stop conditions
+                    if is_green "$verb" "$verd" "$vers"; then
+                        if [ "$WANT_ID" = 1 ] && [ "$ka_id" != "pass" ]; then
+                            log "    3 зелёных PI есть, но ID-аттестация ключа не прошла (нужно --want-id-attest=выполнено) — ищу дальше."
+                        else
+                            log "    *** 3 ЗЕЛЁНЫЕ ГАЛОЧКИ: $label ***"
+                            persist_combo_cfg "$tee" "$prov"
+                            SOLVE_GREEN=1; STOP=1; break
+                        fi
+                    elif [ "$STOP_ON_STRONG" = 1 ] && [ "$vers" = Pass ]; then
+                        log "    *** STRONG=Pass (stop-on-strong): $label ***"
+                        persist_combo_cfg "$tee" "$prov"; SOLVE_GREEN=1; STOP=1; break
+                    fi
+
+                    now="$(date +%s 2>/dev/null || echo 0)"
+                    if [ "$DEADLINE" -gt 0 ] && [ "$now" -ge "$DEADLINE" ] 2>/dev/null; then STOP=1; break; fi
+                    log "    пауза ${INTERVAL}с…"; sleep "$INTERVAL"
+                done < "$KBFILE"
+            done
         done
+      done
     done
     [ "$SOLVE_GREEN" = 1 ] && return 0 || return 1
 }
@@ -908,6 +1003,12 @@ if [ "$MODE" = "resume" ]; then
     CSV="$(st_get csv)"; [ -n "$CSV" ] || CSV="$OUTDIR/results-resume.csv"
     DEADLINE="$(st_get deadline_epoch)"; DEADLINE="${DEADLINE:-0}"
     IDX="$(st_get idx)"; IDX="${IDX:-0}"
+    # restore the sweep dimensions saved at SOLVE init, BEFORE build_dims reads them,
+    # so every engine reached after a reboot honours the original --sweep-*/--tee/--provider.
+    SWEEP_TEE="$(st_get sweep_tee)"; SWEEP_TEE="${SWEEP_TEE:-0}"
+    SWEEP_PROVIDER="$(st_get sweep_provider)"; SWEEP_PROVIDER="${SWEEP_PROVIDER:-0}"
+    TEE_PIN="$(st_get tee_pin)"
+    PROV_PIN="$(st_get prov_pin)"
     log "[i] Возобновление после перезагрузки."
     anim_off
     build_dims
@@ -949,6 +1050,12 @@ if [ "$MODE" = "solve" ]; then
     st_set csv "$CSV"
     st_set deadline_epoch "$DEADLINE"
     st_set idx "$IDX"
+    # sweep dimensions must survive the engine-switch reboots, else resume rebuilds
+    # them from defaults and only the first engine honours --sweep-*/--tee/--provider.
+    st_set sweep_tee "$SWEEP_TEE"
+    st_set sweep_provider "$SWEEP_PROVIDER"
+    st_set tee_pin "$TEE_PIN"
+    st_set prov_pin "$PROV_PIN"
 
     snapshot_keybox
     install_hooks
@@ -1050,12 +1157,14 @@ log " KA-проверка: $([ "$KA_ON" = 1 ] && echo вкл || echo выкл)"
 log "========================================================"
 log "Отпечатки:"; for d in $DEV_LIST; do log "   - $d ($(model_of "$d"))"; done
 log "Патчи: $PATCH_LIST"
+log "Генерация (teeBroken): $TEE_LIST   spoofProvider: $PROV_LIST"
 log "Кейбоксы:"; while IFS= read -r k; do [ -n "$k" ] && log "   - $k"; done < "$KBFILE"
 log "[i] Для полного решателя с перебором движков и ребутами: добавь --solve"
 [ "$LIST_ONLY" = 1 ] && exit 0
 
 NDEV="$(echo $DEV_LIST | wc -w)"; NPAT="$(echo $PATCH_LIST | wc -w)"; KBN="$(grep -c . "$KBFILE" 2>/dev/null || echo 1)"
-log ""; log "[i] Комбинаций: ~$(( NDEV * NPAT * KBN )). Лимит: $MAX_MIN мин., пауза ${INTERVAL}с."
+NTEE=1; [ "$CURENG" = trickystore ] && NTEE="$(echo $TEE_LIST | wc -w)"; NPROV="$(echo $PROV_LIST | wc -w)"
+log ""; log "[i] Комбинаций: ~$(( NTEE * NPROV * NDEV * NPAT * KBN )). Лимит: $MAX_MIN мин., пауза ${INTERVAL}с."
 log "[i] Телефон должен быть РАЗБЛОКИРОВАН и с интернетом всё время работы."
 [ -n "$SH_PFX" ] && log "[i] input через shell-uid ($SH_PFX)" || log "[i] shell-uid недоступен — input под root"
 if [ "$DRYRUN" != 1 ]; then anim_off; [ "$ANIM_SAVED" = 1 ] && log "[i] Анимации временно отключены (восстановлю на выходе)."; fi

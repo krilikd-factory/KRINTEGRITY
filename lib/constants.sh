@@ -45,6 +45,12 @@ pif_module_id() {
 : "${TARGET_TXT:=$TRICKY_DIR/target.txt}"
 : "${TRICKY_CONFIG:=$TRICKY_DIR/config.ini}"
 : "${SECURITY_PATCH_FILE:=$TRICKY_DIR/security_patch.txt}"
+# TrickyStoreOSS generate-mode switch. teeBroken=true makes the engine GENERATE
+# the attestation chain from the keybox instead of leaf-patching the real RKP/TEE
+# chain — required on an unlocked bootloader (and on Android 13+ RKP devices the
+# real path reports the true unlocked RootOfTrust, which only full generation
+# replaces → MEETS_DEVICE / STRONG).
+: "${TEE_STATUS_FILE:=$TRICKY_DIR/tee_status}"
 : "${GMS_PROPS_FILE:=/data/system/gms_certified_props.json}"
 : "${BACKUP_DIR:=$SPECTER_DIR/backup}"
 
@@ -80,6 +86,33 @@ pif_prop_candidates() {
     fi
   done
   unset _ppc_own _ppc_p
+}
+
+# KRINTEGRITY owns keystore attestation through the active engine, so
+# PlayIntegrityFork must NOT install its own keystore provider: spoofProvider=1
+# makes PIF serve AOSP/software attestation and overrides the engine's hardware
+# (keybox-generated) chain → MEETS_DEVICE / STRONG fail. Force spoofProvider to
+# the configured value (cfg pif_spoof_provider, default 0) in every *.prop PIF
+# config. Idempotent; touches only .prop files (the Fork format we vendor), never
+# invents a value for a JSON config we cannot parse here.
+pif_enforce_provider() {
+  _pep_val=$(cfg_get pif_spoof_provider 0 2>/dev/null) || _pep_val=0
+  case "$_pep_val" in 0|1) ;; *) _pep_val=0 ;; esac
+  pif_prop_candidates | while IFS= read -r _pep_f; do
+    case "$_pep_f" in
+      *.prop) ;;
+      *) continue ;;
+    esac
+    [ -f "$_pep_f" ] || continue
+    if grep -q '^spoofProvider=' "$_pep_f" 2>/dev/null; then
+      _pep_cur=$(grep '^spoofProvider=' "$_pep_f" 2>/dev/null | head -1 | cut -d= -f2)
+      [ "$_pep_cur" = "$_pep_val" ] && continue
+      sed -i "s/^spoofProvider=.*/spoofProvider=$_pep_val/" "$_pep_f" 2>/dev/null || true
+    else
+      printf 'spoofProvider=%s\n' "$_pep_val" >> "$_pep_f" 2>/dev/null || true
+    fi
+  done
+  unset _pep_val _pep_f _pep_cur
 }
 
 # -- OhMyKeymint (OMK) paths (defaults, overridable by env) --
@@ -162,6 +195,8 @@ toggle_auto_hma:0
 toggle_auto_target:1 toggle_keybox_info:1 toggle_keybox_auto_replace:1 toggle_autopif:0
 toggle_action_widevine:0
 keystore_manager:auto
+tee_broken:1
+pif_spoof_provider:0
 "
 
 _apply_toggle_defaults() {
