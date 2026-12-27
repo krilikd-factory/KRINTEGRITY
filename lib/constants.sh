@@ -127,8 +127,16 @@ pif_enforce_provider() {
 : "${OMK_INJECTOR:=$OMK_DIR/injector.toml}"
 : "${OMK_CONFIG:=$OMK_DIR/config.toml}"
 : "${OMK_RESTART_DIR:=/data/adb/omk}"
-# Snapshot that gates post-fs-data early patch replay (version=1 marks "synced").
-: "${OMK_PATCH_SNAPSHOT:=$OMK_DIR/data/security_patch_defaults.toml}"
+# KRINTEGRITY's OWN stamp that gates post-fs-data early patch replay (version=1
+# marks "synced"). It MUST NOT be $OMK_DIR/data/security_patch_defaults.toml:
+# that file is PRIVATE to the keymint engine, which records the original patch
+# values there and reads them back to restore the props IN PLACE after each
+# attestation. Our old code wrote a [trust]-schema file to that same path, so
+# keymint hit a TOML parse error ("unknown field `trust`"), could not restore in
+# place, and fell back to DELETING the two security-patch props -> two empty-leaf
+# holes in system_prop (Duck "System Properties" / Honeypot prop_area_integrity).
+# Keeping a separate stamp hands security_patch_defaults.toml back to keymint.
+: "${OMK_PATCH_SNAPSHOT:=$OMK_DIR/data/krintegrity_patch_stamp.toml}"
 
 # -- JingMatrix KriKey (id=teesim); RS still uses TRICKY_DIR --
 : "${TEESIM_DIR:=/data/adb/teesim}"

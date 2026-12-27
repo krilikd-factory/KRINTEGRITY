@@ -38,15 +38,29 @@ print_credits() {
 # bare `getprop` silently fails (→ empty → English) even on a Russian device; call
 # it by absolute path too, and try several locale props, before the English fallback.
 _kri_getprop() {
-  getprop "$1" 2>/dev/null || /system/bin/getprop "$1" 2>/dev/null || true
+  getprop "$1" 2>/dev/null || /system/bin/getprop "$1" 2>/dev/null \
+    || /system_ext/bin/getprop "$1" 2>/dev/null || true
+}
+# getprop-independent fallback: some KSU/Magisk installer shells have NO working
+# getprop at all (bare AND absolute both return empty), so a Russian device fell
+# through to English. persist.sys.locale is the user's OWN language choice; read it
+# straight from the serialized persistent-property store (Android 12+). Guarded: a
+# missing file, no `strings`, or a junk parse just yields empty, so the caller still
+# ends at English — this can only ADD a correct detection, never break one.
+_kri_persist_prop() {
+  _pp=/data/property/persistent_properties
+  [ -f "$_pp" ] || return 1
+  strings -a "$_pp" 2>/dev/null | awk -v k="$1" 'f{print;exit} $0==k{f=1}'
 }
 _kri_lang() {
   _l=$(_kri_getprop persist.sys.locale)
   [ -z "$_l" ] && _l=$(_kri_getprop ro.product.locale)
   [ -z "$_l" ] && _l=$(_kri_getprop persist.sys.language)
   [ -z "$_l" ] && _l=$(_kri_getprop ro.product.locale.language)
+  [ -z "$_l" ] && _l=$(_kri_persist_prop persist.sys.locale)
   [ -z "$_l" ] && _l=en
-  printf '%s' "$_l" | cut -d- -f1 | cut -d_ -f1 | tr 'A-Z' 'a-z'
+  _l=$(printf '%s' "$_l" | cut -d- -f1 | cut -d_ -f1 | tr 'A-Z' 'a-z')
+  case "$_l" in [a-z][a-z]) printf '%s' "$_l" ;; *) printf 'en' ;; esac
 }
 
 # Localized, masonic next-steps scroll shown after a successful install.
@@ -297,6 +311,17 @@ if [ -d "$OMK_SRC" ]; then
   # keystore uid 1017) by post-fs-data.sh on every boot without clobbering a
   # keybox the user later imports.
   mkdir -p "$OMK_DIR" "$OMK_DIR/data" "$OMK_DIR/logs" 2>/dev/null || true
+  # One-time cleanup: older KRINTEGRITY wrote its patch stamp INTO keymint's own
+  # $OMK_DIR/data/security_patch_defaults.toml with a [trust] schema the engine
+  # cannot parse, so keymint could not restore the security-patch props in place
+  # and deleted them -> two empty-leaf holes in system_prop. The stamp now lives in
+  # krintegrity_patch_stamp.toml; drop ONLY that stale [trust] file so keymint owns
+  # security_patch_defaults.toml again (it records/removes it itself per cycle).
+  _stale_spd="$OMK_DIR/data/security_patch_defaults.toml"
+  if [ -f "$_stale_spd" ] && grep -q '^\[trust\]' "$_stale_spd" 2>/dev/null; then
+    rm -f "$_stale_spd" && ui_print "- Cleared stale patch snapshot (handed back to engine)"
+  fi
+  unset _stale_spd
   ui_print "- KriKey engine vendored ($ABI_DIR); data in $OMK_DIR"
 else
   abort "! OMK engine payload missing from package"

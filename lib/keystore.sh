@@ -344,9 +344,12 @@ ksm_get_security_patch() {
   esac
 }
 
-# Stamp the snapshot that gates omk_early.sh's pre-framework patch replay. Only
-# its presence + `version = 1` matter to the early stage (it re-reads the live
-# values from config.toml); the [trust] block is written for readability.
+# Stamp KRINTEGRITY's OWN snapshot that gates omk_early.sh's pre-framework patch
+# replay. Only its presence + `version = 1` matter to the early stage (it re-reads
+# the live values from config.toml); the [trust] block is written for readability.
+# OMK_PATCH_SNAPSHOT is krintegrity_patch_stamp.toml, NOT keymint's private
+# security_patch_defaults.toml — see lib/constants.sh: keymint owns that file (its
+# in-place restore snapshot), and sharing the path made it delete the patch props.
 _ksm_write_patch_snapshot() {
   [ "$KSM" = "omk" ] || return 0
   _wps_date="$1"

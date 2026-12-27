@@ -48,12 +48,16 @@ Google Play once. You consecrate the device once — DEVICE/STRONG is then resto
 - **🔑 Презентабельный установщик.** Крупная ASCII-ключ-печать (бородка + ушко с замочной скважиной) и подпись
   KRILIKD FACTORY в шапке, а в конце — свиток «дальнейших шагов» с emoji (перезагрузка → WebUI → «Освятить
   устройство») и масонским девизом, на языке устройства (10 языков, английский как запасной). Язык теперь
-  определяется надёжно: `getprop` вызывается и по абсолютному пути `/system/bin/getprop`, т.к. в среде прошивки
-  `PATH` часто не содержит `/system/bin` — из-за чего свиток молча выпадал в английский даже на русском
-  устройстве (та же защита добавлена в карточку модуля и Action-окно). *(Presentable installer: a large
-  ASCII key-seal banner + a localized emoji next-steps scroll — 10 languages. Locale detection now calls getprop
-  by absolute path too, since the flashing env often lacks /system/bin in PATH and silently fell back to
-  English; the same guard was added to the module card and the Action window.)*
+  определяется надёжно: `getprop` вызывается и по абсолютному пути `/system/bin/getprop` и `/system_ext/bin/getprop`,
+  а если в среде прошивки `getprop` вообще не работает (возвращает пусто и по абсолютному пути) — язык читается
+  **напрямую из файла персистентных свойств** `/data/property/persistent_properties` (выбор `persist.sys.locale`
+  самого пользователя), со страховкой: кривой разбор максимум даёт английский, но не ломается. Раньше из-за
+  нерабочего `getprop` свиток молча выпадал в английский даже на русском устройстве (та же защита — в карточке
+  модуля и Action-окне). *(Presentable installer: a large ASCII key-seal banner + a localized emoji next-steps
+  scroll — 10 languages. Locale detection now also calls getprop by absolute path and, when the flashing shell has
+  no working getprop at all, reads persist.sys.locale straight from /data/property/persistent_properties — guarded
+  so a bad parse only falls back to English. Previously a broken getprop silently fell back to English on a RU
+  device.)*
 
 ### Keybox
 - Статус, валидность, проверки отзыва Google и RKP-истечения; автозамена нездорового keybox при ритуале.
@@ -94,15 +98,22 @@ Google Play once. You consecrate the device once — DEVICE/STRONG is then resto
   ритуала и перезагрузки. Теперь — нейтрализация значения на месте и только если свойство реально есть (чистое
   устройство не получает лишней пустой записи). *(Root cause: the every-boot boot-error prop cleanup used
   `--delete` and re-opened the same tombstones each boot; now neutralised in place, guarded by existence.)*
-- **🎯 Истинный источник 2 дыр найден и закрыт (`features/omk_early.sh`).** Ранняя (post-fs-data) функция
-  `_oe_resetprop_set` при неудаче `resetprop -n` откатывалась на `resetprop <имя> <значение>` **без `-n`** —
-  а это дефолтный режим resetprop = **удаление и пересоздание узла** = дыра. Replay security-patch зовёт её
-  **безусловно для двух** `ro.*`-свойств каждую загрузку, и на этом устройстве откат срабатывал для обоих →
-  ровно те же `@0x560`, `@0xeec` (Duck «Custom ROM»/«System Properties», Honeypot `prop_area_integrity`
-  `del_leaf=2 / empty=2`). Теперь строго in-place `-n`, без отката, плюс пропуск записи если значение уже
-  верное. *(Real root cause of the two stable holes: omk_early's `_oe_resetprop_set` fell back from `-n` to the
-  default `resetprop NAME VALUE` mode, which deletes+recreates the node (a hole); the security-patch replay hit
-  it unconditionally for two ro.* props every boot. Now `-n`-only, no fallback, with a skip-if-equal guard.)*
+- **🎯 Истинный источник 2 дыр найден по логу движка и закрыт (keymint ↔ KRINTEGRITY).** Движок keymint
+  владеет приватным файлом `/data/misc/keystore/omk/data/security_patch_defaults.toml`: записывает туда
+  исходные значения security-patch и читает их обратно, чтобы вернуть свойства **на месте** после аттестации.
+  KRINTEGRITY же писал в **тот же путь** свой штамп со схемой `[trust]` (гейт `omk_early`), и keymint падал на
+  разборе TOML (`unknown field \`trust\``) → не знал исходных значений → **восстанавливал удалением** → ровно
+  2 «пустых листа» `@0x560`, `@0xeec` (Duck «Custom ROM»/«System Properties», Honeypot `prop_area_integrity`
+  `del_leaf=2 / empty=2`). Штамп KRINTEGRITY перенесён на собственный файл `krintegrity_patch_stamp.toml`,
+  `security_patch_defaults.toml` целиком отдан движку, а установщик чистит устаревший `[trust]`-файл. *(Real
+  root cause, confirmed by the engine's own log: keymint owns security_patch_defaults.toml for its in-place
+  patch restore; KRINTEGRITY wrote a [trust] stamp to that same path, keymint failed to parse it and restored
+  by DELETING the two patch props → two holes. The stamp now has its own file; the defaults file is handed back
+  to the engine; the installer clears the stale [trust] file.)*
+- **🛡️ Профилактика: `omk_early` больше никогда не удаляет/пересоздаёт свойство.** `_oe_resetprop_set` теперь
+  строго in-place `-n`, без отката на дефолтный режим resetprop, с пропуском записи если значение уже верное.
+  *(Hardening: omk_early is now strictly in-place `-n` with a skip-if-equal guard, so the early replay can
+  never leave a tombstone.)*
 
 ### WebUI (масонский / masonic)
 - Вкладки **Обзор · Keybox · Движок · Устройство**; тёмный AMOLED, светлый и Liquid Glass; **RU / EN**.
