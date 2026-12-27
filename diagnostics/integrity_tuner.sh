@@ -141,6 +141,7 @@ integrity_tuner.sh — KRINTEGRITY attestation sweep-solver (on-device, root)
   --solve            полный решатель: + перебор движков (с ребутами), сам продолжает после
                      перезагрузки (ты вводишь пароль), пока не будет 3 зелёных в Play Integrity
   --abort            прервать --solve: снять boot-хуки, вернуть исходный движок, очистить статус
+  --diag             однократная диагностика нажатия Check (что видит скрипт + тап) и выход
 
 Опции:
   --engines "a b"    порядок движков для --solve (напр. "trickystore teesim"); иначе — доступные
@@ -175,6 +176,7 @@ while [ $# -gt 0 ]; do
         --solve) MODE="solve"; shift ;;
         --resume) MODE="resume"; shift ;;
         --abort) MODE="abort"; shift ;;
+        --diag) MODE="diag"; shift ;;
         --engines) ENGINES="$2"; shift 2 ;;
         --minutes) MAX_MIN="$2"; shift 2 ;;
         --interval) INTERVAL="$2"; shift 2 ;;
@@ -766,6 +768,58 @@ if [ "$MODE" = "abort" ]; then
     if [ -n "$base" ]; then set_engine "$base"; log "[i] Движок возвращён на '$base' (применится после перезагрузки)."; fi
     st_set status aborted
     log "[i] Решатель прерван. Состояние: $STATE/state. Для полной очистки: rm -rf $STATE"
+    exit 0
+fi
+
+# ---------------------------------------------------------------------------------------------
+# --diag  (single verbose pass: why won't it tap Check?)
+# ---------------------------------------------------------------------------------------------
+if [ "$MODE" = "diag" ]; then
+    log "===== ДИАГНОСТИКА нажатия Check ====="
+    log "[i] shell-uid prefix: ${SH_PFX:-<нет — input под root>}"
+    for p in "su 2000 -c" "su shell -c" "su -u 2000 -c"; do
+        log "    кандидат [$p] -> uid $($p 'id -u' 2>/dev/null || echo '-')"
+    done
+    log "[i] PI checker ($PI_PKG) установлен: $(pm path "$PI_PKG" >/dev/null 2>&1 && echo да || echo НЕТ)"
+    log "[i] Вывожу $PI_PKG на передний план (до 30с)…"
+    if ensure_foreground "$PI_PKG" "$PI_ACT" 30; then log "    foreground: OK"; else log "    foreground: FAIL (экран заблокирован / приложение не ставится поверх?)"; fi
+    if dump_ui; then
+        log "    uiautomator dump: OK ($(wc -c < "$UIXML" 2>/dev/null) байт, <hierarchy>: $(grep -c '<hierarchy' "$UIXML" 2>/dev/null))"
+    else
+        log "    uiautomator dump: FAIL — иерархии нет (ColorOS мог заблокировать dump). Без дампа тапать некуда."
+    fi
+    log "    пакеты в дампе: $(grep -o 'package="[^"]*"' "$UIXML" 2>/dev/null | sort -u | head -n6 | tr '\n' ' ')"
+    raw="$(grep -o '<node[^>]*check_btn[^>]*>' "$UIXML" 2>/dev/null | head -n1)"
+    log "    узел check_btn по resource-id: ${raw:-<НЕ НАЙДЕН>}"
+    c="$(find_check)"
+    log "    find_check -> центр кнопки: ${c:-<ничего не нашёл>}"
+    log "    кликабельные узлы в дампе (до 8):"
+    tr '>' '>\n' < "$UIXML" > "$UILINES" 2>/dev/null
+    grep 'clickable="true"' "$UILINES" 2>/dev/null | head -n8 | while IFS= read -r ln; do
+        rid="$(printf '%s' "$ln" | sed -n 's/.*\(resource-id="[^"]*"\).*/\1/p')"
+        txt="$(printf '%s' "$ln" | sed -n 's/.*\(text="[^"]*"\).*/\1/p')"
+        bn="$(printf '%s'  "$ln" | sed -n 's/.*\(bounds="[^"]*"\).*/\1/p')"
+        log "        ${rid:-(без id)} ${txt} ${bn}"
+    done
+    if [ -n "$c" ]; then
+        pre="$(icon_desc 'basic_integrity_icon'):$(dialog_present && echo dlg || echo nodlg)"
+        log "[i] basic-иконка/диалог ДО тапа: $pre"
+        log "[i] Тап через shell-uid [${SH_PFX:-root}] по ($c)…"
+        out="$(as_shell "input tap $c" 2>&1)"; log "    код выхода: $?  ${out:+вывод: $out}"
+        sleep 4; dump_ui 2>/dev/null
+        post="$(icon_desc 'basic_integrity_icon'):$(dialog_present && echo dlg || echo nodlg)"
+        log "[i] basic-иконка/диалог ПОСЛЕ тапа: $post  (изменилось/появился диалог => тап СРАБОТАЛ)"
+        log "[i] Контрольный тап под root…"
+        out2="$(eval "input tap $c" 2>&1)"; log "    код выхода: $?  ${out2:+вывод: $out2}"
+        sleep 4; dump_ui 2>/dev/null
+        log "[i] basic-иконка/диалог после root-тапа: $(icon_desc 'basic_integrity_icon'):$(dialog_present && echo dlg || echo nodlg)"
+    else
+        log "[!] Кнопка не найдена — тапать нечего. Смотри список кликабельных узлов выше и дамп."
+    fi
+    save_dump diag
+    log ""
+    log "[i] Готово. Пришли мне ВЕСЬ этот вывод и файлы:"
+    log "    $OUTDIR/dump-diag-$STAMP.xml  и  $OUTDIR/shot-diag-$STAMP.png"
     exit 0
 fi
 
