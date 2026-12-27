@@ -43,3 +43,11 @@ AutoSystemBoost; the words and the emblem of this one are in `social-preview.jso
 
 GitHub does not read this file from the repository. After every change upload it by hand:
 **Settings → General → Social preview → Edit → Upload an image**.
+
+## Telegram, 4PDA and XDA
+
+`docs/assets/banner-telegram.png` (1600x900) stands over the post of a release in the group's topic
+(`TG_BANNER` in `.github/workflows/release.yml`). It and the pictures for the head of a forum post,
+1600x640, Russian for 4PDA and English for XDA, are built by `build_social.py` of the same kit:
+[`social/krintegrity-4pda.png`](https://github.com/krilikd-factory/AutoSystemBoost/blob/main/docs/assets/brand/social/krintegrity-4pda.png),
+[`social/krintegrity-xda.png`](https://github.com/krilikd-factory/AutoSystemBoost/blob/main/docs/assets/brand/social/krintegrity-xda.png).
