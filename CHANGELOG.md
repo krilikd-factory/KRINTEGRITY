@@ -62,6 +62,12 @@ Google Play once. You consecrate the device once — DEVICE/STRONG is then resto
   реально не применён. *(Fingerprint now applies reliably: variant detected from tooling, graceful random
   fallback for an unavailable pinned Pixel, empty-MODEL profiles rejected, one-time Google sign-out deferred
   until a valid fingerprint exists.)*
+- **🔒 Честный исход fallback'а.** Если резервный случайный профиль не удался (сеть есть, но autopif4 не выдал
+  MODEL), шаг больше не пишет маркер «fallback применён» и не рапортует успех — он честно падает, как ветка
+  «нет сети». Так разовая переаттестация Play не срабатывает на пустом отпечатке и не разлогинивает Google
+  впустую. Имя-варианта PIF распознаётся и для голого `KriPIF`, а не только для пустого. *(Failed random
+  fallback now fails honestly instead of writing a success marker; plain `KriPIF` module name also resolves to
+  the Fork variant.)*
 - Редактор флагов KriPIF вживую; `spoofProvider` защищён и держится **выкл**, чтобы движок владел keystore.
 - Подмена уровня патча безопасности из WebUI (устройство / последний бюллетень Pixel / синтетика / своя
   дата; по умолчанию выкл — берётся реальный патч). Защищаемые приложения редактируются по каждому приложению.

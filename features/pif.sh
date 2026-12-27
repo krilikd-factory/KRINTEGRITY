@@ -26,7 +26,7 @@ _NAME=$(grep "^name=" "$PIF_DIR/module.prop" 2>/dev/null | cut -d= -f2-)
 # BASIC is ever reachable. Fall back to the variant implied by the tooling the
 # gate above already confirmed: autopif4.sh is the Fork line we vendor (Play
 # Integrity Fork); a bare autopif.sh is the INJECT line.
-if [ -z "$_NAME" ]; then
+if [ -z "$_NAME" ] || [ "$_NAME" = "KriPIF" ]; then
   if [ -f "$PIF_DIR/autopif4.sh" ]; then _NAME="Play Integrity Fork"
   elif [ -f "$PIF_DIR/autopif.sh" ]; then _NAME="Play Integrity INJECT"
   else _NAME="KriPIF"
@@ -71,9 +71,21 @@ _pif_apply_or_random() {
       if check_network; then
         _pif_out=$(sh "$PIF_DIR/autopif4.sh" -m 2>/dev/null) || log_w "PIF" "autopif4.sh random fallback failed"
         _pif_model=$(echo "$_pif_out" | grep '^MODEL=' | head -1 | sed 's/^MODEL=//')
-        [ -n "$_pif_model" ] && log_i "PIF" "Fallback device applied: $_pif_model"
-        printf '%s\n' "$_pinned" > "$SPECTER_DIR/.pif_pin_fallback" 2>/dev/null || true
-        unset _pif_out _pif_model
+        # Only claim the fallback (and record the pin marker) when it actually
+        # produced a profile. A failed autopif4 -m that yields no MODEL must NOT
+        # look like success: writing the marker and reporting the step complete
+        # would mask a fingerprint that never landed. Fail honestly instead —
+        # same as the no-network branch below — so the one-time Play re-cert gate
+        # defers and Google accounts are never signed out for an empty profile.
+        if [ -n "$_pif_model" ]; then
+          log_i "PIF" "Fallback device applied: $_pif_model"
+          printf '%s\n' "$_pinned" > "$SPECTER_DIR/.pif_pin_fallback" 2>/dev/null || true
+          unset _pif_out _pif_model
+        else
+          log_e "PIF" "Random fallback produced no profile - device fingerprint unchanged"
+          unset _pif_out _pif_model _pin_model _pin_rc
+          exit 1
+        fi
       else
         log_e "PIF" "No internet connection for fallback profile"
         unset _pin_model _pin_rc
