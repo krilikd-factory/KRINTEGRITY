@@ -413,14 +413,30 @@ save_dump() {  # $1 tag -> copy the current dump + a screenshot to OUTDIR for di
 }
 
 # bring a package to the foreground (launch + wait for its nodes). $3 = timeout seconds.
+# NB: this tuner runs INSIDE a terminal app (Termux), which therefore holds the foreground.
+# On Android 10+ — and strictly on ColorOS/OxygenOS 15 — a background->foreground activity
+# start is SUPPRESSED while another app owns the foreground, so a bare `am start` drops the
+# checker into the back stack and uiautomator keeps dumping the terminal (package="com.termux").
+# Fix: press HOME first (no app then owns the foreground, so the start counts as a launcher
+# launch), resolve the REAL launcher component (never trust a hardcoded .MainActivity), launch
+# as the shell uid (the adb identity uiautomator expects) with NEW_TASK|REORDER_TO_FRONT, and
+# verify with an authoritative focus query before falling back to the UI dump.
 ensure_foreground() {
-    tmo="${3:-20}"; e=0
+    _pkg="$1"; _act="$2"; tmo="${3:-20}"; e=0
+    _r="$(cmd package resolve-activity --brief -c android.intent.category.LAUNCHER "$_pkg" 2>/dev/null | tail -n1)"
+    case "$_r" in "$_pkg/"*) _act="$_r" ;; esac
     while [ "$e" -lt "$tmo" ]; do
         wake_unlock
-        am start -W -n "$2" >/dev/null 2>&1 || monkey -p "$1" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
-        sleep 3; e=$((e+3))
+        as_shell "input keyevent KEYCODE_HOME" >/dev/null 2>&1   # drop the terminal from the foreground
+        sleep 1
+        as_shell "am start -n $_act -f 0x10020000" >/dev/null 2>&1 \
+            || as_shell "monkey -p $_pkg -c android.intent.category.LAUNCHER 1" >/dev/null 2>&1 \
+            || am start -n "$_act" -f 0x10020000 >/dev/null 2>&1
+        sleep 2; e=$((e+4))
+        dumpsys activity activities 2>/dev/null | grep -iE 'resumedactivity' | grep -q "$_pkg" && return 0
+        dumpsys window 2>/dev/null | grep -iE 'mCurrentFocus|mFocusedApp' | grep -q "$_pkg" && return 0
         dump_ui || continue
-        grep -q "package=\"$1\"" "$UIXML" 2>/dev/null && return 0
+        grep -q "package=\"$_pkg\"" "$UIXML" 2>/dev/null && return 0
     done
     return 1
 }
@@ -467,8 +483,11 @@ pi_read() {  # read B D S from the current dump; pixel-fallback any Unknown. pri
             [ "$s" = Unknown ] && s="$(pxv 'strong_integrity_icon')"
         fi
     fi
-    # token fallback if the icons never resolved (other checker / JSON view)
-    if [ "$b$d$s" = "UnknownUnknownUnknown" ]; then
+    # token fallback if the icons never resolved (a DIFFERENT checker that prints the verdict as
+    # text/JSON). NOT for the 1nikolas app: there MEETS_*_INTEGRITY are permanent row LABELS in the
+    # layout, present whatever the result — reading them as Pass would fabricate a green. For that
+    # app, if icons+pixels both fail we honestly keep Unknown rather than guess.
+    if [ "$b$d$s" = "UnknownUnknownUnknown" ] && [ "$PI_PKG" != "gr.nikolasspyr.integritycheck" ]; then
         grep -q 'MEETS_BASIC_INTEGRITY'  "$UIXML" 2>/dev/null && b=Pass
         grep -q 'MEETS_DEVICE_INTEGRITY' "$UIXML" 2>/dev/null && d=Pass
         grep -q 'MEETS_STRONG_INTEGRITY' "$UIXML" 2>/dev/null && s=Pass
