@@ -345,18 +345,29 @@ local_strong() {
 # UI automation primitives
 # ---------------------------------------------------------------------------------------------
 dump_ui() {
-    # Gate on a real <hierarchy> root (not just a non-empty file): on failure the command returns
-    # BEFORE writing. Uncompressed first — --compressed prunes nodes and can drop the button/icon.
-    i=0
-    while [ $i -lt 4 ]; do
+    # $1 (optional): keep retrying until the dump actually CONTAINS this package. On ColorOS the status
+    # bar / smart-sidebar accessibility overlay can win the "active window" and the foreground app goes
+    # missing from the dump (seen: only com.android.systemui + com.coloros.smartsidebar, 2 windows,
+    # no gr.nikolasspyr.integritycheck even with foreground=OK). The cure is to run uiautomator as the
+    # SHELL uid (uid 2000 — the adb identity whose UiAutomation sees every window); a dump taken as root
+    # from the terminal's own context is degraded on this ROM and returns only system/overlay windows.
+    # Uncompressed first (--compressed prunes nodes and can drop the button/icon), --windows as a
+    # fallback, root uiautomator only if the shell one produced nothing. Gate on a real <hierarchy>.
+    want="$1"; i=0
+    while [ "$i" -lt 6 ]; do
         rm -f "$UIXML" 2>/dev/null
-        uiautomator dump "$UIXML" >/dev/null 2>&1
-        grep -q '<hierarchy' "$UIXML" 2>/dev/null && return 0
-        uiautomator dump --windows "$UIXML" >/dev/null 2>&1
-        grep -q '<hierarchy' "$UIXML" 2>/dev/null && return 0
-        i=$((i+1)); [ $i -lt 4 ] && sleep 1
+        as_shell "uiautomator dump $UIXML" >/dev/null 2>&1
+        grep -q '<hierarchy' "$UIXML" 2>/dev/null || as_shell "uiautomator dump --windows $UIXML" >/dev/null 2>&1
+        grep -q '<hierarchy' "$UIXML" 2>/dev/null || { uiautomator dump "$UIXML" >/dev/null 2>&1; grep -q '<hierarchy' "$UIXML" 2>/dev/null || uiautomator dump --windows "$UIXML" >/dev/null 2>&1; }
+        if grep -q '<hierarchy' "$UIXML" 2>/dev/null; then
+            [ -z "$want" ] && return 0
+            grep -q "package=\"$want\"" "$UIXML" 2>/dev/null && return 0
+        fi
+        i=$((i+1)); [ "$i" -lt 6 ] && sleep 1
     done
-    return 1
+    # wanted package never surfaced -> fail (caller reports it); with no $want, any hierarchy is enough
+    [ -n "$want" ] && return 1
+    grep -q '<hierarchy' "$UIXML" 2>/dev/null
 }
 
 bounds_center() {  # $1 = a single <node ...> string -> "cx cy"
@@ -374,7 +385,9 @@ node_center() {  # <id-or-attr fragment> -> "cx cy" from the first matching node
 # then any clickable-with-text, then bottom-most clickable. No hardcoded coordinates.
 find_check() {
     c="$(node_center 'check_btn')"; [ -n "$c" ] && { echo "$c"; return 0; }
-    tr '>' '>\n' < "$UIXML" > "$UILINES" 2>/dev/null
+    # split into per-node lines and DROP overlay windows (ColorOS smart-sidebar edge handle, system UI)
+    # so a text/clickable fallback can never tap the sidebar strip (x~1255) instead of the app's button.
+    tr '>' '>\n' < "$UIXML" 2>/dev/null | grep -v 'com.coloros.smartsidebar' | grep -v 'com.android.systemui' > "$UILINES" 2>/dev/null
     node="$(grep -iE 'text="(check|проверить|проверка|prüfen|vérifier|verificar|comprobar|controlla|検査|チェック|확인|检查|检测)"' "$UILINES" 2>/dev/null | head -n1)"
     [ -z "$node" ] && node="$(grep 'clickable="true"' "$UILINES" 2>/dev/null | grep -E 'text="[^"]+"' | tail -n1)"
     [ -z "$node" ] && node="$(grep 'clickable="true"' "$UILINES" 2>/dev/null | tail -n1)"
@@ -501,15 +514,15 @@ pi_read() {  # read B D S from the current dump; pixel-fallback any Unknown. pri
 # check_pi -> "OK <basic> <device> <strong>" | "ERR <reason>"
 check_pi() {
     ensure_foreground "$PI_PKG" "$PI_ACT" 20 || { echo "ERR pi_fg"; return 1; }
-    dump_ui && dialog_present && dismiss_dialog
-    dump_ui || { echo "ERR ui_dump"; return 1; }
+    dump_ui "$PI_PKG" && dialog_present && dismiss_dialog
+    dump_ui "$PI_PKG" || { save_dump pi_nowin; echo "ERR ui_dump"; return 1; }
     c="$(find_check)"
-    [ -z "$c" ] && { sleep 2; dump_ui; c="$(find_check)"; }
+    [ -z "$c" ] && { sleep 2; dump_ui "$PI_PKG"; c="$(find_check)"; }
     [ -n "$c" ] || { save_dump pi_nocheck; echo "ERR no_check_btn"; return 1; }
     as_shell "input tap $c" >/dev/null 2>&1    # tapping resets icons to content-desc="Unknown"
     t=0
     while [ "$t" -lt "$POLL_MAX" ]; do
-        sleep 3; t=$((t+3)); dump_ui || continue
+        sleep 3; t=$((t+3)); dump_ui "$PI_PKG" || continue
         if dialog_present; then code="$(dialog_code)"; dismiss_dialog; echo "ERR ${code:-api_error}"; return 2; fi
         sraw="$(icon_desc 'strong_integrity_icon')"
         if [ -n "$sraw" ] && [ "$(norm_desc "$sraw")" != Unknown ]; then
@@ -802,7 +815,7 @@ if [ "$MODE" = "diag" ]; then
     log "[i] PI checker ($PI_PKG) установлен: $(pm path "$PI_PKG" >/dev/null 2>&1 && echo да || echo НЕТ)"
     log "[i] Вывожу $PI_PKG на передний план (до 30с)…"
     if ensure_foreground "$PI_PKG" "$PI_ACT" 30; then log "    foreground: OK"; else log "    foreground: FAIL (экран заблокирован / приложение не ставится поверх?)"; fi
-    if dump_ui; then
+    if dump_ui "$PI_PKG"; then
         log "    uiautomator dump: OK ($(wc -c < "$UIXML" 2>/dev/null) байт, <hierarchy>: $(grep -c '<hierarchy' "$UIXML" 2>/dev/null))"
     else
         log "    uiautomator dump: FAIL — иерархии нет (ColorOS мог заблокировать dump). Без дампа тапать некуда."
@@ -825,12 +838,12 @@ if [ "$MODE" = "diag" ]; then
         log "[i] basic-иконка/диалог ДО тапа: $pre"
         log "[i] Тап через shell-uid [${SH_PFX:-root}] по ($c)…"
         out="$(as_shell "input tap $c" 2>&1)"; log "    код выхода: $?  ${out:+вывод: $out}"
-        sleep 4; dump_ui 2>/dev/null
+        sleep 4; dump_ui "$PI_PKG" 2>/dev/null
         post="$(icon_desc 'basic_integrity_icon'):$(dialog_present && echo dlg || echo nodlg)"
         log "[i] basic-иконка/диалог ПОСЛЕ тапа: $post  (изменилось/появился диалог => тап СРАБОТАЛ)"
         log "[i] Контрольный тап под root…"
         out2="$(eval "input tap $c" 2>&1)"; log "    код выхода: $?  ${out2:+вывод: $out2}"
-        sleep 4; dump_ui 2>/dev/null
+        sleep 4; dump_ui "$PI_PKG" 2>/dev/null
         log "[i] basic-иконка/диалог после root-тапа: $(icon_desc 'basic_integrity_icon'):$(dialog_present && echo dlg || echo nodlg)"
     else
         log "[!] Кнопка не найдена — тапать нечего. Смотри список кликабельных узлов выше и дамп."
