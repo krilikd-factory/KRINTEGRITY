@@ -53,18 +53,32 @@
         <div class="brand-sub" id="brand-ver" data-i18n="brand_sub">Attestation Lodge</div>
       </div>
     </div>
-    <button class="hdr-btn" id="btn-theme" title="Theme" aria-label="Theme">
-      <svg viewBox="0 0 24 24" fill="none"><use id="theme-ico" href="#i-moon"/></svg>
-    </button>
-    <div class="pop">
-      <button class="hdr-btn" id="btn-lang" title="Language" aria-label="Language" aria-haspopup="true" aria-expanded="false">
-        <svg viewBox="0 0 24 24" fill="none"><use href="#i-globe"/></svg>
+    <div class="header-actions">
+      <div class="theme-toggle" id="theme-toggle" role="radiogroup" aria-label="Theme">
+        <button class="theme-choice" type="button" role="radio" data-theme-choice="dark" aria-checked="true" title="Dark" aria-label="Dark">
+          <svg viewBox="0 0 24 24" fill="none"><use href="#i-moon"/></svg>
+        </button>
+        <button class="theme-choice" type="button" role="radio" data-theme-choice="light" aria-checked="false" title="Light" aria-label="Light">
+          <svg viewBox="0 0 24 24" fill="none"><use href="#i-sun"/></svg>
+        </button>
+        <button class="theme-choice" type="button" role="radio" data-theme-choice="glass" aria-checked="false" title="Glass" aria-label="Glass">
+          <svg viewBox="0 0 24 24" fill="none"><use href="#i-glass"/></svg>
+        </button>
+      </div>
+      <div class="pop lang-wrap">
+        <button class="hdr-btn lang-button" id="btn-lang" title="Language" aria-label="Language" aria-haspopup="true" aria-expanded="false">
+          <svg viewBox="0 0 24 24" fill="none"><use href="#i-globe"/></svg>
+          <span class="lang-code" id="lang-code">RU</span>
+        </button>
+        <div class="pop-menu" id="lang-menu" role="menu"></div>
+      </div>
+      <button class="hdr-btn" id="btn-reload" title="Reload" aria-label="Reload">
+        <svg viewBox="0 0 24 24" fill="none"><use href="#i-refresh"/></svg>
       </button>
-      <div class="pop-menu" id="lang-menu" role="menu"></div>
+      <a class="hdr-btn tg-hdr" id="tg-link" href="https://t.me/KRILIKD" title="Telegram" aria-label="Telegram" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="none"><use href="#i-telegram"/></svg>
+      </a>
     </div>
-    <button class="hdr-btn" id="btn-reload" title="Reload" aria-label="Reload">
-      <svg viewBox="0 0 24 24" fill="none"><use href="#i-refresh"/></svg>
-    </button>
   </header>
 
   <main>
@@ -72,6 +86,32 @@
     <section class="view" id="v-overview">
       <div class="hero tone-neutral" id="hero">
         <img class="hero-seal" src="seal.svg" alt="" aria-hidden="true">
+        <!-- Consecration aura: dormant until .rite-active, when the wards ignite,
+             the compass turns and the keystone pulses. Pure CSS; killed under
+             prefers-reduced-motion by the global reduce rule. -->
+        <svg class="rite-aura" viewBox="0 0 220 220" aria-hidden="true" focusable="false">
+          <g class="ra-rings">
+            <circle cx="110" cy="110" r="104"/><circle cx="110" cy="110" r="84"/><circle cx="110" cy="110" r="64"/>
+          </g>
+          <g class="ra-rot"><circle class="ra-dash" cx="110" cy="110" r="96"/></g>
+          <g class="ra-rot-rev"><circle class="ra-dash2" cx="110" cy="110" r="74"/></g>
+          <g class="ra-ticks">
+            <g transform="rotate(0 110 110)"><line x1="110" y1="14" x2="110" y2="28"/></g>
+            <g transform="rotate(30 110 110)"><line x1="110" y1="14" x2="110" y2="28"/></g>
+            <g transform="rotate(60 110 110)"><line x1="110" y1="14" x2="110" y2="28"/></g>
+            <g transform="rotate(90 110 110)"><line x1="110" y1="14" x2="110" y2="28"/></g>
+            <g transform="rotate(120 110 110)"><line x1="110" y1="14" x2="110" y2="28"/></g>
+            <g transform="rotate(150 110 110)"><line x1="110" y1="14" x2="110" y2="28"/></g>
+            <g transform="rotate(180 110 110)"><line x1="110" y1="14" x2="110" y2="28"/></g>
+            <g transform="rotate(210 110 110)"><line x1="110" y1="14" x2="110" y2="28"/></g>
+            <g transform="rotate(240 110 110)"><line x1="110" y1="14" x2="110" y2="28"/></g>
+            <g transform="rotate(270 110 110)"><line x1="110" y1="14" x2="110" y2="28"/></g>
+            <g transform="rotate(300 110 110)"><line x1="110" y1="14" x2="110" y2="28"/></g>
+            <g transform="rotate(330 110 110)"><line x1="110" y1="14" x2="110" y2="28"/></g>
+          </g>
+          <g class="ra-compass"><path d="M110 60 L140 150 L110 132 L80 150 Z"/></g>
+          <circle class="ra-core" cx="110" cy="110" r="9"/>
+        </svg>
         <div class="hero-eye"><svg viewBox="0 0 48 48" fill="none"><use href="#i-keymark"/></svg></div>
         <div class="hero-verdict sk" id="hero-verdict">————</div>
         <div class="hero-desc" id="hero-desc" data-i18n="hero_loading">Чтение состояния…</div>
@@ -102,7 +142,9 @@
         <span class="rite-label" data-i18n="rite">Освятить устройство</span>
       </button>
       <p class="note" style="text-align:center" data-i18n="rite_sub">Полный ритуал целостности: таргеты · keybox · отпечаток · патч</p>
-      <div class="rite-progress" id="rite-progress" hidden><span></span></div>
+      <div class="rite-progress" id="rite-progress" hidden aria-hidden="true" data-step="0">
+        <span class="rp-seg"></span><span class="rp-seg"></span><span class="rp-seg"></span><span class="rp-seg"></span><span class="rp-seg"></span>
+      </div>
 
       <div class="card">
         <div class="card-head">
@@ -247,6 +289,72 @@
             <svg class="btn-ico" viewBox="0 0 24 24" fill="none"><use href="#i-refresh"/></svg>
             <span class="spin"></span><span data-i18n="en_pif_update">Обновить отпечаток</span>
           </button>
+          <button class="btn ghost" id="btn-gms-refresh" style="margin-top:8px">
+            <svg class="btn-ico" viewBox="0 0 24 24" fill="none"><use href="#i-refresh"/></svg>
+            <span class="spin"></span><span data-i18n="en_gms_refresh">Обновить Play/GMS</span>
+          </button>
+          <div class="note hint-eye" id="gms-refresh-note" data-i18n="en_gms_refresh_sub" style="margin-top:8px">Перезапуск Play Integrity: останавливает GMS/Play и чистит только их кэш. Аккаунты и пара с Galaxy Watch сохраняются.</div>
+        </div>
+      </div>
+
+      <div class="card" id="card-pif-flags">
+        <div class="card-head">
+          <svg class="ico" viewBox="0 0 24 24" fill="none"><use href="#i-sliders"/></svg>
+          <h2 data-i18n="en_flags_title">Флаги PIF</h2>
+          <span class="tail" id="flags-state"></span>
+        </div>
+        <div class="card-rule"></div>
+        <div class="card-body">
+          <p class="note" data-i18n="en_flags_sub">Тонкая настройка Play Integrity Fix. Изменения применяются сразу (перезапуск GMS). Трогай осознанно.</p>
+          <div class="row">
+            <div class="row-main">
+              <div class="row-title" data-i18n="flag_spoofBuild">Подмена build-полей</div>
+              <div class="row-sub" data-i18n="flag_spoofBuild_sub">MODEL/BRAND/FINGERPRINT профиля Pixel</div>
+            </div>
+            <button class="switch" id="sw-pif-spoofBuild" role="switch" aria-checked="false"></button>
+          </div>
+          <div class="row">
+            <div class="row-main">
+              <div class="row-title" data-i18n="flag_spoofProps">Подмена system props</div>
+              <div class="row-sub" data-i18n="flag_spoofProps_sub">Свойства через Zygisk</div>
+            </div>
+            <button class="switch" id="sw-pif-spoofProps" role="switch" aria-checked="false"></button>
+          </div>
+          <div class="row">
+            <div class="row-main">
+              <div class="row-title" data-i18n="flag_spoofProvider">Свой keystore-провайдер</div>
+              <div class="row-sub" data-i18n="flag_spoofProvider_sub">⚠️ Держи ВЫКЛ — иначе перебьёт аппаратную цепочку движка (DEVICE/STRONG упадут)</div>
+            </div>
+            <button class="switch" id="sw-pif-spoofProvider" role="switch" aria-checked="false"></button>
+          </div>
+          <div class="row">
+            <div class="row-main">
+              <div class="row-title" data-i18n="flag_spoofSignature">Подмена подписи</div>
+              <div class="row-sub" data-i18n="flag_spoofSignature_sub">Для редких детекторов</div>
+            </div>
+            <button class="switch" id="sw-pif-spoofSignature" role="switch" aria-checked="false"></button>
+          </div>
+          <div class="row">
+            <div class="row-main">
+              <div class="row-title" data-i18n="flag_spoofVendingFinger">Vending fingerprint</div>
+              <div class="row-sub" data-i18n="flag_spoofVendingFinger_sub">Отпечаток для Play Store</div>
+            </div>
+            <button class="switch" id="sw-pif-spoofVendingFinger" role="switch" aria-checked="false"></button>
+          </div>
+          <div class="row">
+            <div class="row-main">
+              <div class="row-title" data-i18n="flag_spoofVendingSdk">Vending SDK</div>
+              <div class="row-sub" data-i18n="flag_spoofVendingSdk_sub">Подмена уровня SDK для Play Store</div>
+            </div>
+            <button class="switch" id="sw-pif-spoofVendingSdk" role="switch" aria-checked="false"></button>
+          </div>
+          <div class="row">
+            <div class="row-main">
+              <div class="row-title" data-i18n="flag_verboseLogs">Подробные логи</div>
+              <div class="row-sub" data-i18n="flag_verboseLogs_sub">Диагностика PIF в logcat</div>
+            </div>
+            <button class="switch" id="sw-pif-verboseLogs" role="switch" aria-checked="false"></button>
+          </div>
         </div>
       </div>
 
@@ -347,10 +455,26 @@
         <div class="card-body">
           <p class="note" data-i18n="en_targets_sub">Кому движок аттестации выдаёт keystore-аттестацию. Проверь, что твои банк/кошелёк в списке.</p>
           <button class="btn ghost" id="btn-targets-list">
-            <svg class="btn-ico" viewBox="0 0 24 24" fill="none"><use href="#i-search"/></svg>
-            <span class="spin"></span><span data-i18n="en_targets_show">Показать список</span>
+            <svg class="btn-ico" viewBox="0 0 24 24" fill="none"><use href="#i-sliders"/></svg>
+            <span class="spin"></span><span data-i18n="en_targets_edit">Редактировать список</span>
           </button>
-          <pre id="targets-box" hidden style="max-height:240px;overflow:auto;white-space:pre-wrap;word-break:break-all;font:12px/1.6 monospace;margin:10px 0 0;opacity:.85"></pre>
+          <div id="te-wrap" hidden>
+            <div class="te-tools">
+              <div class="te-search">
+                <svg class="te-search-ico" viewBox="0 0 24 24" fill="none"><use href="#i-search"/></svg>
+                <input id="te-search" type="text" autocomplete="off" spellcheck="false" data-i18n-ph="te_search_ph" placeholder="Поиск приложения…">
+              </div>
+              <button class="btn ghost te-mini" id="te-all" data-i18n="te_all">Все</button>
+              <button class="btn ghost te-mini" id="te-none" data-i18n="te_none">Снять</button>
+            </div>
+            <div class="te-list" id="te-list"></div>
+            <div class="te-foot">
+              <span class="note" id="te-count">—</span>
+              <button class="btn primary te-apply" id="te-apply">
+                <span class="spin"></span><span data-i18n="te_apply">Применить</span>
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -411,13 +535,6 @@
         </div>
       </div>
     </section>
-
-    <div style="text-align:center;margin:8px 0 2px">
-      <a class="btn ghost" id="tg-link" href="https://t.me/KRILIKD" style="display:inline-flex;align-items:center;gap:8px">
-        <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path style="fill:currentColor;stroke:none" d="M21.9 4.27 18.9 19c-.22 1.02-.82 1.27-1.65.79l-4.57-3.37-2.2 2.12c-.25.25-.45.46-.92.46l.33-4.66 8.48-7.66c.37-.33-.08-.51-.57-.18L7.3 13.6l-4.52-1.41c-.98-.31-1-.98.21-1.45l17.67-6.81c.82-.3 1.53.2 1.26 1.45z"/></svg>
-        <span id="tg-link-label">Telegram · @KRILIKD</span>
-      </a>
-    </div>
 
     <p class="foot">
       <span id="foot-name">KRINTEGRITY</span><span class="sep">·</span><span id="foot-ver">—</span>
@@ -509,6 +626,7 @@
   <symbol id="i-doc" viewBox="0 0 24 24"><path d="M6 3.5h8l4 4V20a1.5 1.5 0 0 1-1.5 1.5h-10A1.5 1.5 0 0 1 5 20V5A1.5 1.5 0 0 1 6 3.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M14 3.5V8h4M8.5 13h7M8.5 16.5h7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3.5 21.5 20H2.5Z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M12 9.5v4.5M12 17h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-telegram" viewBox="0 0 24 24"><path style="fill:currentColor;stroke:none" d="M21.9 4.27 18.9 19c-.22 1.02-.82 1.27-1.65.79l-4.57-3.37-2.2 2.12c-.25.25-.45.46-.92.46l.33-4.66 8.48-7.66c.37-.33-.08-.51-.57-.18L7.3 13.6l-4.52-1.41c-.98-.31-1-.98.21-1.45l17.67-6.81c.82-.3 1.53.2 1.26 1.45z"/></symbol>
 </defs></svg>
 
 <dialog class="sheet" id="pif-device-sheet">

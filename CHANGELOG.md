@@ -1,5 +1,54 @@
 # KRINTEGRITY — Changelog
 
+## v2.2.15
+
+**WebUI editors, a presentable masonic consecration, and a module card that is honest by itself.**
+
+### Added
+- **Protected-apps editor (TrickyStore-style).** The "Защищаемые приложения" card is now a full
+  editor: search, **select-all / clear-all**, and a per-app toggle over every installed third-party
+  app, with app labels when available (resolved in the background). Apply writes the whole selection
+  through `target.sh --set`; the Google/GMS core apps stay protected always and are shown locked
+  (`target.sh --editor-list`).
+- **PIF advanced-flags editor.** A new "Флаги PIF" card toggles the seven PlayIntegrityFork flags —
+  `spoofBuild`, `spoofProps`, `spoofProvider`, `spoofSignature`, `spoofVendingFinger`,
+  `spoofVendingSdk`, `verboseLogs` — live (`features/pif_flags.sh`). `spoofProvider` is still owned
+  through `cfg` (`pif_spoof_provider` + `pif_enforce_provider`) with a loud ⚠️ to keep it OFF; the
+  other six are written to the active PIF `.prop` and applied by restarting GMS.
+- **Safe Play/GMS refresh.** A "Обновить Play/GMS" button force-stops GMS/Play and clears **only**
+  their `cache`/`code_cache` so Play Integrity re-attests — it **never** runs `pm clear`, so Google
+  accounts and the Galaxy Watch (Wear OS) pairing survive (`features/gms.sh --refresh`).
+- **Masonic consecration animation.** "Освятить устройство" now lights a gold/emerald aura — breathing
+  wards, a turning compass, igniting compass ticks and a pulsing keystone — plus a five-degree progress
+  track that advances with the rite. All CSS, and disabled under `prefers-reduced-motion`.
+- **Unified top bar.** The header is rebuilt to match KriZygisk / KriSUSFS: a single row with the brand
+  on the left and a tight control cluster on the right — a segmented **theme switcher** (dark / light /
+  glass with a sliding thumb), a **language** button, **reload**, and a **Telegram** button styled like
+  ASB (emerald gradient, glowing icon). The bar shares one `--app-bg` surface with the body in every
+  theme, so there is no visible seam between the header and the frame.
+
+### Fixed
+- **Module card status is now dynamic.** The card verdict was refreshed only by the Action/"Освятить"
+  button, because `keybox_info.json` was regenerated nowhere else. `refresh_module_description` now
+  regenerates it `--if-needed` at boot, on the Action, and from the scheduler / app-install watcher,
+  so the card reflects the real state on its own. WebUI mutations nudge the card in the background
+  (`refresh_desc.sh`).
+- **WebUI toggles never block on a keybox re-check.** A config toggle cannot change the installed
+  keybox, so `cfg.sh` repaints the card from the cached verdict (`DESC_SKIP_KEYBOX_REFRESH=1`) instead
+  of regenerating it inline — that regeneration runs `openssl` and, for an unhealthy/AOSP keybox, could
+  block on the network and hang the switch.
+- **`keybox_info.json` and the revocation cache are written atomically** (temp + rename), so a
+  concurrent reader can never see a half-written file and paint a false "No keybox".
+- **The protected-apps editor preserves per-app modes.** Re-applying the selection no longer strips the
+  `!` (force) / `?` (conditional) suffix from apps that stay selected, so an app's attestation mode is
+  never silently downgraded.
+- **Consecration centrepieces render.** The turning compass and the pulsing keystone core are no longer
+  hidden by the blanket `fill:none` on the aura outlines.
+- **Card no longer mis-reads on a toggle.** `desc.sh` read `keybox_info.json` and wrote `module.prop`
+  via a bare `$MODDIR`, which is unset when `cfg.sh` calls it — so a toggle could paint a false
+  "No keybox". It now resolves the module root robustly (`MODDIR` → `MODULE_ROOT`).
+- **STRONG badge on the card.** When the keybox is strong-ready the card shows `🏅 STRONG`.
+
 ## v2.2.14
 
 **Restores 3-green on unlocked / Android 13+ RKP devices (DEVICE + STRONG), and teaches the

@@ -6,6 +6,28 @@ refresh_module_description() {
   ksm_enforce_singleton >/dev/null
 
   detect_keystore_manager
+
+  # Resolve the module root robustly. cfg.sh calls us with only MODULE_ROOT set,
+  # while service.sh/action.sh set MODDIR; using a bare $MODDIR here made a WebUI
+  # toggle read keybox_info.json from "/webroot/..." (wrong path) and paint a
+  # false "No keybox" on the card. Prefer whichever is set.
+  _desc_root="${MODDIR:-${MODULE_ROOT:-/data/adb/modules/krintegrity}}"
+
+  # Keep the card LIVE and honest: regenerate the keybox verdict when it is stale,
+  # so the status reflects the real state at boot and after any change — not only
+  # after the Action/"Освятить" button (previously the sole refresher of this
+  # JSON). --if-needed is a cheap no-op when the installed keybox is already fresh.
+  #
+  # BUT the interactive WebUI toggle path (cfg.sh) sets DESC_SKIP_KEYBOX_REFRESH=1:
+  # a config toggle never changes the installed keybox, and for an unhealthy/AOSP
+  # keybox --if-needed falls through to openssl + (possibly) network, which would
+  # block the switch. So skip the regeneration there and just repaint from the
+  # cached keybox_info.json below. Boot/action/scheduler/inotify do NOT set the
+  # flag, so they keep the keybox verdict live.
+  if [ "${DESC_SKIP_KEYBOX_REFRESH:-0}" != "1" ] && [ -f "$_desc_root/features/keybox_info.sh" ]; then
+    sh "$_desc_root/features/keybox_info.sh" --if-needed >/dev/null 2>&1 || true
+  fi
+
   _problems=""
 
   if [ "$KSM" = "none" ]; then
@@ -24,13 +46,17 @@ refresh_module_description() {
   if [ -n "$_problems" ]; then
     _new_desc="$_problems"
   else
-    _kb_info=$(head -c 512 "$MODDIR/webroot/json/keybox_info.json" 2>/dev/null || echo "")
+    _kb_json="$_desc_root/webroot/json/keybox_info.json"
+    _kb_info=$(head -c 512 "$_kb_json" 2>/dev/null || echo "")
     _kb_src=$(echo "$_kb_info" | grep -o '"source": *"[^"]*"' | cut -d'"' -f4) || true
     _kb_ver=$(echo "$_kb_info" | grep -o '"text": *"[^"]*"' | cut -d'"' -f4) || true
     _kb_aosp=$(echo "$_kb_info" | grep -o '"aosp": *true') || true
     _kb_rev=$(echo "$_kb_info" | grep -o '"revoked": *true') || true
     _kb_soft=$(echo "$_kb_info" | grep -o '"softbanned": *true') || true
     _kb_exp=$(echo "$_kb_info" | grep -o '"expired": *true') || true
+    # strong_ready sits near the end of the JSON (past the 512-byte head), so read
+    # it from the whole file: it is the honest "DEVICE/STRONG achievable" verdict.
+    _kb_strong=$(grep -o '"strong_ready"[[:space:]]*:[[:space:]]*true' "$_kb_json" 2>/dev/null) || true
     _kb_validity=unknown
     [ -f "$KSM_KEYBOX" ] && _kb_validity=$(keybox_cert_validity "$KSM_KEYBOX")
 
@@ -40,7 +66,7 @@ refresh_module_description() {
     _apps=$(ksm_read_targets 2>/dev/null | sort -u | wc -l)
     _patch=$(ksm_get_security_patch 2>/dev/null) || _patch=""
     if [ "$KSM_FORMAT" = "json" ] && [ "${_apps:-0}" -eq 0 ]; then
-      unset _problems _cf _new_desc _escaped _kb_info _kb_src _kb_ver _kb_aosp _kb_rev _kb_soft _kb_exp _apps _patch _title _ksud
+      unset _problems _cf _new_desc _escaped _kb_info _kb_json _kb_src _kb_ver _kb_aosp _kb_rev _kb_soft _kb_exp _kb_strong _kb_validity _apps _patch _title _ksud _desc_root
       return 0
     fi
     [ -z "$_patch" ] && _patch="-"
@@ -64,7 +90,7 @@ refresh_module_description() {
       elif [ "$_kb_validity" != "valid" ]; then
         _new_desc="🔑 $_title · ⚠️ unknown | $_apps apps | 🛡️ $_patch"
       else
-        _new_desc="🔑 $_title · ✅ | $_apps apps | 🛡️ $_patch"
+        _new_desc="🔑 $_title · ✅${_kb_strong:+ 🏅 STRONG} | $_apps apps | 🛡️ $_patch"
       fi
     else
       _new_desc="❌ No keybox | $_apps apps | 🛡️ $_patch"
@@ -75,12 +101,12 @@ refresh_module_description() {
   cfg_set "override.description" "$_new_desc"
 
   _escaped=$(printf '%s\n' "$_new_desc" | sed 's|[#/&\]|\\&|g')
-  sed -i "s#^description=.*#description=$_escaped#" "$MODDIR/module.prop" 2>/dev/null
+  sed -i "s#^description=.*#description=$_escaped#" "$_desc_root/module.prop" 2>/dev/null
 
   for _ksud in /data/adb/ksu/bin/ksud /data/adb/ap/bin/ksud; do
     [ -x "$_ksud" ] || continue
     "$_ksud" module config set override.description "$_new_desc" 2>/dev/null || true
   done
 
-  unset _problems _cf _new_desc _escaped _kb_info _kb_src _kb_ver _kb_aosp _kb_rev _kb_soft _apps _patch _title _ksud
+  unset _problems _cf _new_desc _escaped _kb_info _kb_json _kb_src _kb_ver _kb_aosp _kb_rev _kb_soft _kb_exp _kb_strong _kb_validity _apps _patch _title _ksud _desc_root
 }

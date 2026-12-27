@@ -28,8 +28,13 @@ case "$_cmd" in
     cfg_set "$_key" "$_val" || { echo "err: set"; exit 1; }
     # refresh the WebUI snapshot so the next read reflects the change
     write_webui_state 2>/dev/null || true
-    # some toggles feed the dynamic module description
+    # some toggles feed the dynamic module description — repaint it from the
+    # cached keybox verdict only. A toggle never changes the installed keybox, so
+    # DESC_SKIP_KEYBOX_REFRESH=1 keeps refresh_module_description from re-running
+    # keybox_info.sh here (openssl + possible network), which would hang the switch.
+    # write_webui_state above already refreshed the WebUI snapshot.
     if [ -f "$MODULE_ROOT/lib/desc.sh" ]; then
+      DESC_SKIP_KEYBOX_REFRESH=1; export DESC_SKIP_KEYBOX_REFRESH
       # shellcheck source=/dev/null
       . "$MODULE_ROOT/lib/desc.sh" 2>/dev/null && refresh_module_description 2>/dev/null || true
     fi

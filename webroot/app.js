@@ -133,7 +133,27 @@
       patch_synth: "Синтетика", patch_synth_sub: "тек. месяц",
       patch_manual: "Своя дата (ГГГГ-ММ-ДД)", patch_apply: "Задать",
       patch_note: "При ритуале патч ставится из выбранного источника. «Своя дата» задаёт фиксированное значение сразу для активного движка.",
-      toast_patch_set: "Патч задан — применяется", toast_patch_bad: "Неверная дата (нужно ГГГГ-ММ-ДД)"
+      toast_patch_set: "Патч задан — применяется", toast_patch_bad: "Неверная дата (нужно ГГГГ-ММ-ДД)",
+      en_gms_refresh: "Обновить Play/GMS",
+      en_gms_refresh_sub: "Перезапуск Play Integrity: останавливает GMS/Play и чистит только их кэш. Аккаунты и пара с Galaxy Watch сохраняются.",
+      gms_confirm: "Перезапустить Play/GMS? Остановит сервисы Google и очистит только их кэш (не данные). Аккаунты и пара с часами сохранятся.",
+      toast_gms_done: "Play/GMS перезапущен",
+      en_flags_title: "Флаги PIF",
+      en_flags_sub: "Тонкая настройка Play Integrity Fix. Изменения применяются сразу (перезапуск GMS). Трогай осознанно.",
+      flags_on: "активно",
+      flag_spoofBuild: "Подмена build-полей", flag_spoofBuild_sub: "MODEL/BRAND/FINGERPRINT профиля Pixel",
+      flag_spoofProps: "Подмена system props", flag_spoofProps_sub: "Свойства через Zygisk",
+      flag_spoofProvider: "Свой keystore-провайдер", flag_spoofProvider_sub: "⚠️ Держи ВЫКЛ — иначе перебьёт аппаратную цепочку движка (DEVICE/STRONG упадут)",
+      flag_spoofSignature: "Подмена подписи", flag_spoofSignature_sub: "Для редких детекторов",
+      flag_spoofVendingFinger: "Vending fingerprint", flag_spoofVendingFinger_sub: "Отпечаток для Play Store",
+      flag_spoofVendingSdk: "Vending SDK", flag_spoofVendingSdk_sub: "Подмена уровня SDK для Play Store",
+      flag_verboseLogs: "Подробные логи", flag_verboseLogs_sub: "Диагностика PIF в logcat",
+      toast_flag_set: "Флаг применён (перезапуск GMS)",
+      en_targets_edit: "Редактировать список", te_search_ph: "Поиск приложения…",
+      te_all: "Все", te_none: "Снять", te_apply: "Применить",
+      te_count: "Выбрано %s из %s", te_fixed: "%s базовых всегда",
+      te_always: "всегда", te_empty: "Приложения не найдены",
+      toast_targets_saved: "Список защиты обновлён", toast_te_err: "Не удалось загрузить приложения"
     },
     en: {
       brand_sub: "Attestation Lodge",
@@ -229,7 +249,27 @@
       patch_synth: "Synthetic", patch_synth_sub: "current month",
       patch_manual: "Custom date (YYYY-MM-DD)", patch_apply: "Set",
       patch_note: "The rite sets the patch from the chosen source. \u00abCustom date\u00bb writes a fixed value at once for the active engine.",
-      toast_patch_set: "Patch set — applying", toast_patch_bad: "Invalid date (need YYYY-MM-DD)"
+      toast_patch_set: "Patch set — applying", toast_patch_bad: "Invalid date (need YYYY-MM-DD)",
+      en_gms_refresh: "Refresh Play/GMS",
+      en_gms_refresh_sub: "Restart Play Integrity: force-stops GMS/Play and clears only their cache. Accounts and the Galaxy Watch pairing are kept.",
+      gms_confirm: "Restart Play/GMS? Force-stops Google services and clears only their cache (not data). Accounts and watch pairing are preserved.",
+      toast_gms_done: "Play/GMS restarted",
+      en_flags_title: "PIF flags",
+      en_flags_sub: "Fine-tune Play Integrity Fix. Changes apply at once (GMS restart). Touch deliberately.",
+      flags_on: "active",
+      flag_spoofBuild: "Spoof build fields", flag_spoofBuild_sub: "MODEL/BRAND/FINGERPRINT of the Pixel profile",
+      flag_spoofProps: "Spoof system props", flag_spoofProps_sub: "Properties via Zygisk",
+      flag_spoofProvider: "Own keystore provider", flag_spoofProvider_sub: "⚠️ Keep OFF — it overrides the engine's hardware chain (DEVICE/STRONG will fail)",
+      flag_spoofSignature: "Spoof signature", flag_spoofSignature_sub: "For rare detectors",
+      flag_spoofVendingFinger: "Vending fingerprint", flag_spoofVendingFinger_sub: "Fingerprint for Play Store",
+      flag_spoofVendingSdk: "Vending SDK", flag_spoofVendingSdk_sub: "Spoof the SDK level for Play Store",
+      flag_verboseLogs: "Verbose logs", flag_verboseLogs_sub: "PIF diagnostics in logcat",
+      toast_flag_set: "Flag applied (GMS restart)",
+      en_targets_edit: "Edit list", te_search_ph: "Search an app…",
+      te_all: "All", te_none: "Clear", te_apply: "Apply",
+      te_count: "%s of %s selected", te_fixed: "%s core always",
+      te_always: "always", te_empty: "No apps found",
+      toast_targets_saved: "Protected list updated", toast_te_err: "Failed to load apps"
     },
     "uk": {"brand_sub":"Ложа атестації","tab_overview":"Огляд","tab_keybox":"Keybox","tab_engine":"Рушій","tab_device":"Пристрій","rite":"Освятити пристрій","rite_sub":"Повний обряд цілісності: цілі · keybox · відбиток · патч","rite_running":"Виконується обряд…","rite_done":"Обряд завершено — цілісність відновлено","rite_bg":"Обряд триває у фоні — оновіть за хвилину","rite_stages":["Обряд: цілі…","Обряд: keybox…","Обряд: відбиток…","Обряд: патч…","Обряд: перевірка…"],"hero_loading":"Зчитування стану…","hero_nobridge":"Відкрийте цей WebUI з root-менеджера (KernelSU/Magisk/APatch)","v_strong":"ПОВНА ЦІЛІСНІСТЬ","v_device":"ЦІЛІСНІСТЬ DEVICE","v_basic":"ЦІЛІСНІСТЬ BASIC","v_none":"ЦІЛІСНІСТЬ НЕ ГОТОВА","d_strong":"STRONG досяжний — keybox справний, рушій активний","d_device":"DEVICE готовий — справний keybox відкриє STRONG","d_basic":"Базовий рівень; налаштуйте keybox і відбиток","d_need_pif":"BASIC — keybox справний, але без відбитка. Застосуйте профіль пристрою для DEVICE/STRONG","d_none":"Виконайте обряд, щоб налаштувати захист","motto":"Печать Великого Архітектора істинна — KRINTEGRITY свідчить","ov_status":"Стан захисту","ov_keybox":"Keybox","ov_engine":"Рушій атестації","ov_pif":"Відбиток (PIF)","ov_patch":"Патч безпеки","ov_updated":"оновлено","kb_title":"Keybox атестації","kb_state":"Статус","kb_source":"Джерело","kb_version":"Версія","kb_validity":"Сертифікат","kb_expires":"Діє до","kb_serial":"Серійний №","kb_check":"Перевірити","kb_update":"Оновити keybox","kb_auto_title":"Автоматизація keybox","kb_auto_replace":"Автозаміна несправного keybox","kb_auto_replace_sub":"Заміна AOSP/відкликаних/прострочених під час обряду","kb_proactive":"Проактивне оновлення","kb_proactive_sub":"Планувальник перевіряє свіжість щогодини","kb_store_title":"Сховище keybox","kb_store_search":"Пошук за джерелом…","kb_store_hint":"Натисніть оновити, щоб завантажити каталог.","kb_store_empty":"Нічого не знайдено","kb_store_offline":"Каталог недоступний (офлайн?)","kb_store_apply":"Застосувати","kb_store_current":"Активний","takr_title":"Свіжий keybox (TAKR)","takr_sub":"Tricky Addon Keybox Repository від KOWX712 — найсвіжіші апаратні keybox. Вбудована сторінка проходить перевірку Cloudflare; обраний keybox завантажується та встановлюється автоматично.","takr_open":"Відкрити репозиторій TAKR","takr_loading":"Завантаження репозиторію…","takr_installing":"Встановлення keybox…","takr_done":"Keybox встановлено з TAKR","takr_err":"Не вдалося отримати keybox","takr_offline":"Немає мережі","takr_hint":"Посилання одноразове — відкрийте репозиторій знову й виберіть keybox ще раз.","en_pif_device":"Пристрій Pixel","en_pif_device_apply":"Застосувати пристрій","en_pif_device_reload":"Оновити список","pif_device_auto":"Авто (випадковий Pixel)","pif_device_hint":"Оновіть список, потім виберіть модель","pif_sheet_title":"Пристрій Pixel","pif_sheet_sub":"PIF підміняє профіль обраного Pixel. “Авто” вибирає випадковий свіжий Pixel під час кожного обряду.","toast_kb_applied":"Keybox обрано — застосування","toast_pif_device":"Застосування профілю пристрою","toast_loading":"Завантаження…","en_title":"Рушій атестації","en_auto":"Авто","en_auto_sub":"рекомендовано","en_teesim_sub":"програмний TEE","en_ts_sub":"апаратний","en_note":"TEE-Simulator дає STRONG навіть коли апаратний TEE зламаний (teeBroken). Застосовується після перезавантаження.","en_pif_title":"Play Integrity Fix","en_pif_model":"Профіль пристрою","en_pif_update":"Оновити відбиток","en_wv_title":"Widevine L1","en_wv_run":"Відновити L1","en_wv_note":"Відновлює рівень захисту DRM L1 для HD-стрімінгу. Робіть це усвідомлено.","en_wv_boot":"Відновлювати під час обряду","en_wv_boot_sub":"Впроваджувати L1 у межах “Освячення” (окрім першого завантаження)","en_wv_confirm":"Запустити впровадження атестації Widevine? Потрібні пристрій Qualcomm і мережа.","en_auto_title":"Автоматизація","en_auto_target":"Автонацілювання застосунків","en_auto_target_sub":"Нові застосунки захищаються автоматично","en_autopif":"Автооновлення відбитка","en_autopif_sub":"Свіжий профіль Pixel раз на день","en_scheduler":"Фоновий планувальник","en_scheduler_sub":"Стежить за keybox, цілями та відбитком","dv_title":"Пристрій","dv_android":"Android","dv_kernel":"Ядро","dv_root":"Root","dv_patch":"Патч безпеки","dv_profile":"Профіль PIF","dv_engine":"Рушій","dv_module":"KRINTEGRITY","dv_diag":"Діагностика","dv_copy":"Копіювати","dv_logs":"Журнали","dv_credits":"Братство авторів","cancel":"Скасувати","confirm":"Підтвердити","close":"Закрити","run":"Запустити","foot_by":"ложа krilikd","st_installed":"встановлено","st_missing":"відсутній","st_aosp":"AOSP (замінити)","kb_expires_soon":"Keybox скоро спливає —","st_revoked":"відкликано","st_expired":"прострочено","st_softban":"софт-бан","st_valid":"справний","st_on":"увімк.","st_off":"вимк.","st_none":"немає","st_valid_cert":"дійсний","st_invalid_cert":"недійсний","e_auto":"Авто","e_teesim":"TEE-Simulator","e_trickystore":"TrickyStore","toast_saved":"Збережено","toast_reboot":"Застосується після перезавантаження","toast_copied":"Скопійовано в буфер","toast_copyfail":"Не вдалося скопіювати","toast_err":"Помилка — див. журнал","toast_done":"Готово","toast_nonet":"Немає мережі","logs_title":"Журнал обряду","wv_ok":"Widevine L1 відновлено","wv_fail":"Не вдалося (потрібні Qualcomm/мережа)","kb_fresh_title":"Свіжі keybox","kb_fresh_sub":"До 5 найсвіжіших — торкніться, щоб застосувати.","patch_title":"Патч безпеки","patch_spoof":"Підміняти патч безпеки","patch_spoof_sub":"Інакше — справжній патч пристрою","patch_src":"Джерело дати","patch_device":"Пристрій","patch_device_sub":"build.prop","patch_bulletin":"Бюлетень","patch_bulletin_sub":"свіжий Pixel","patch_synth":"Синтетика","patch_synth_sub":"пот. місяць","patch_manual":"Своя дата (РРРР-ММ-ДД)","patch_apply":"Задати","patch_note":"Під час обряду патч встановлюється з обраного джерела. «Власна дата» одразу задає фіксоване значення для активного рушія.","toast_patch_set":"Патч задано — застосовується","toast_patch_bad":"Неправильна дата (потрібно РРРР-ММ-ДД)"},
     "de": {"brand_sub":"Attestierungsloge","tab_overview":"Übersicht","tab_keybox":"Keybox","tab_engine":"Engine","tab_device":"Gerät","rite":"Gerät weihen","rite_sub":"Vollständiger Integritätsritus: Ziele · keybox · Fingerprint · Patch","rite_running":"Ritus wird vollzogen…","rite_done":"Ritus vollendet — Integrität wiederhergestellt","rite_bg":"Ritus läuft im Hintergrund weiter — in einer Minute aktualisieren","rite_stages":["Ritus: Ziele…","Ritus: keybox…","Ritus: Fingerprint…","Ritus: Patch…","Ritus: Prüfung…"],"hero_loading":"Status wird gelesen…","hero_nobridge":"Öffne diese WebUI aus einem Root-Manager (KernelSU/Magisk/APatch)","v_strong":"VOLLE INTEGRITÄT","v_device":"DEVICE-INTEGRITÄT","v_basic":"BASIC-INTEGRITÄT","v_none":"INTEGRITÄT NICHT BEREIT","d_strong":"STRONG erreichbar — Keybox gesund, Engine aktiv","d_device":"DEVICE bereit — eine gesunde Keybox schaltet STRONG frei","d_basic":"Basis-Stufe; Keybox und Fingerprint einrichten","d_need_pif":"BASIC — Keybox gesund, aber kein Fingerprint. Wende ein Geräteprofil für DEVICE/STRONG an","d_none":"Führe den Ritus aus, um den Schutz einzurichten","motto":"Das Siegel des Großen Architekten ist wahr — KRINTEGRITY bezeugt es","ov_status":"Schutzstatus","ov_keybox":"Keybox","ov_engine":"Attestierungs-Engine","ov_pif":"Fingerprint (PIF)","ov_patch":"Sicherheitspatch","ov_updated":"aktualisiert","kb_title":"Attestierungs-Keybox","kb_state":"Status","kb_source":"Quelle","kb_version":"Version","kb_validity":"Zertifikat","kb_expires":"Läuft ab","kb_serial":"Seriennummer №","kb_check":"Prüfen","kb_update":"Keybox aktualisieren","kb_auto_title":"Keybox-Automatisierung","kb_auto_replace":"Ungesunde Keybox automatisch ersetzen","kb_auto_replace_sub":"AOSP/widerrufene/abgelaufene während des Ritus tauschen","kb_proactive":"Proaktive Aktualisierung","kb_proactive_sub":"Planer prüft die Aktualität stündlich","kb_store_title":"Keybox-Speicher","kb_store_search":"Nach Quelle suchen…","kb_store_hint":"Zum Laden des Katalogs auf Aktualisieren drücken.","kb_store_empty":"Nichts gefunden","kb_store_offline":"Katalog nicht verfügbar (offline?)","kb_store_apply":"Anwenden","kb_store_current":"Aktiv","takr_title":"Frische Keybox (TAKR)","takr_sub":"KOWX712s Tricky Addon Keybox Repository — die frischesten Hardware-Keyboxes. Die eingebettete Seite umgeht die Cloudflare-Prüfung; die gewählte Keybox wird automatisch heruntergeladen und installiert.","takr_open":"TAKR-Repository öffnen","takr_loading":"Repository wird geladen…","takr_installing":"Keybox wird installiert…","takr_done":"Keybox aus TAKR installiert","takr_err":"Keybox konnte nicht abgerufen werden","takr_offline":"Kein Netzwerk","takr_hint":"Der Link ist einmalig — öffne das Repository erneut und wähle wieder eine Keybox.","en_pif_device":"Pixel-Gerät","en_pif_device_apply":"Gerät anwenden","en_pif_device_reload":"Liste aktualisieren","pif_device_auto":"Auto (zufälliger Pixel)","pif_device_hint":"Liste aktualisieren, dann ein Modell wählen","pif_sheet_title":"Pixel-Gerät","pif_sheet_sub":"PIF täuscht das Profil des gewählten Pixel vor. “Auto” wählt bei jedem Ritus einen zufälligen frischen Pixel.","toast_kb_applied":"Keybox gewählt — wird angewendet","toast_pif_device":"Geräteprofil wird angewendet","toast_loading":"Wird geladen…","en_title":"Attestierungs-Engine","en_auto":"Auto","en_auto_sub":"empfohlen","en_teesim_sub":"Software-TEE","en_ts_sub":"Hardware","en_note":"TEE-Simulator liefert STRONG, selbst wenn das Hardware-TEE defekt ist (teeBroken). Wird nach dem Neustart angewendet.","en_pif_title":"Play Integrity Fix","en_pif_model":"Geräteprofil","en_pif_update":"Fingerprint aktualisieren","en_wv_title":"Widevine L1","en_wv_run":"L1 wiederherstellen","en_wv_note":"Stellt die DRM-L1-Schutzstufe für HD-Streaming wieder her. Tu dies mit Bedacht.","en_wv_boot":"Während des Ritus wiederherstellen","en_wv_boot_sub":"L1 im Rahmen der “Weihe” injizieren (außer beim ersten Start)","en_wv_confirm":"Widevine-Attestierungs-Injektion ausführen? Benötigt ein Qualcomm-Gerät und Netzwerk.","en_auto_title":"Automatisierung","en_auto_target":"Automatisches App-Targeting","en_auto_target_sub":"Neue Apps werden automatisch geschützt","en_autopif":"Automatische Fingerprint-Aktualisierung","en_autopif_sub":"Frisches Pixel-Profil einmal täglich","en_scheduler":"Hintergrund-Planer","en_scheduler_sub":"Überwacht Keybox, Ziele und Fingerprint","dv_title":"Gerät","dv_android":"Android","dv_kernel":"Kernel","dv_root":"Root","dv_patch":"Sicherheitspatch","dv_profile":"PIF-Profil","dv_engine":"Engine","dv_module":"KRINTEGRITY","dv_diag":"Diagnose","dv_copy":"Kopieren","dv_logs":"Protokolle","dv_credits":"Bruderschaft der Autoren","cancel":"Abbrechen","confirm":"Bestätigen","close":"Schließen","run":"Ausführen","foot_by":"krilikd-Loge","st_installed":"installiert","st_missing":"fehlt","st_aosp":"AOSP (ersetzen)","kb_expires_soon":"Keybox läuft bald ab —","st_revoked":"widerrufen","st_expired":"abgelaufen","st_softban":"Soft-Ban","st_valid":"gesund","st_on":"an","st_off":"aus","st_none":"keine","st_valid_cert":"gültig","st_invalid_cert":"ungültig","e_auto":"Auto","e_teesim":"TEE-Simulator","e_trickystore":"TrickyStore","toast_saved":"Gespeichert","toast_reboot":"Wird nach Neustart angewendet","toast_copied":"In Zwischenablage kopiert","toast_copyfail":"Kopieren fehlgeschlagen","toast_err":"Fehler — siehe Protokoll","toast_done":"Fertig","toast_nonet":"Kein Netzwerk","logs_title":"Ritus-Protokoll","wv_ok":"Widevine L1 wiederhergestellt","wv_fail":"Fehlgeschlagen (benötigt Qualcomm/Netzwerk)","kb_fresh_title":"Frische keybox","kb_fresh_sub":"Bis zu 5 der frischesten — zum Anwenden tippen.","patch_title":"Sicherheitspatch","patch_spoof":"Sicherheitspatch vortäuschen","patch_spoof_sub":"Sonst der echte Patch des Geräts","patch_src":"Datumsquelle","patch_device":"Gerät","patch_device_sub":"build.prop","patch_bulletin":"Bulletin","patch_bulletin_sub":"aktuelles Pixel","patch_synth":"Synthetisch","patch_synth_sub":"akt. Monat","patch_manual":"Eigenes Datum (JJJJ-MM-TT)","patch_apply":"Setzen","patch_note":"Beim Ritus wird der Patch aus der gewählten Quelle gesetzt. „Eigenes Datum“ schreibt sofort einen festen Wert für die aktive Engine.","toast_patch_set":"Patch gesetzt — wird angewendet","toast_patch_bad":"Ungültiges Datum (JJJJ-MM-TT nötig)"},
@@ -642,19 +682,26 @@
     var btn = $("btn-rite");
     if (btn.classList.contains("busy")) return;
     setBusy(btn, true);
-    var hd = $("hero-desc"), bar = $("rite-progress");
-    if (bar) bar.hidden = false;
+    var hd = $("hero-desc"), bar = $("rite-progress"), hero = $("hero");
+    if (hero) hero.classList.add("rite-active");   // ignite the consecration aura
+    if (bar) { bar.hidden = false; bar.setAttribute("data-step", "1"); }
     // The rite is one long shell pipeline with no streamed progress, so cycle
-    // the accompanying caption through its real stages — this stops the long
-    // wait from looking frozen. Hold on the last stage until it returns.
+    // the accompanying caption through its real stages and light one masonic
+    // degree per stage — this stops the long wait from looking frozen. Hold on
+    // the last stage until it returns.
     var stages = t("rite_stages"); if (!stages || !stages.length) stages = [t("rite_running")];
     var si = 0;
     if (hd) hd.textContent = stages[0];
     var timer = window.setInterval(function () {
       si = Math.min(si + 1, stages.length - 1);
       if (hd) hd.textContent = stages[si];
+      if (bar) bar.setAttribute("data-step", String(Math.min(si + 1, 5)));
     }, 1500);
-    function stop() { window.clearInterval(timer); if (bar) bar.hidden = true; }
+    function stop() {
+      window.clearInterval(timer);
+      if (bar) { bar.hidden = true; bar.setAttribute("data-step", "0"); }
+      if (hero) hero.classList.remove("rite-active");
+    }
     run("sh " + MOD + "/action.sh 2>&1").then(function (r) {
       stop();
       setBusy(btn, false);
@@ -675,8 +722,17 @@
       else if (r.code === 0 || r.code === 124) toast(okMsg);
       else toast(t("toast_err"), "err");
       refresh();
+      bumpDesc();
       if (typeof opts.then === "function") opts.then(r);
     });
+  }
+
+  // Refresh the root-manager module card (its "description" status line) after a
+  // WebUI change, so the card is DYNAMIC — it no longer waits for the Action
+  // button. refresh_desc.sh re-reads the live keybox/engine/target state via
+  // desc.sh (which regenerates keybox_info.json --if-needed). Fire-and-forget.
+  function bumpDesc() {
+    try { run("sh " + MOD + "/refresh_desc.sh >/dev/null 2>&1 &"); } catch (e) {}
   }
 
   /* ------------------------------------------------------- keybox storage */
@@ -996,6 +1052,128 @@
     ind.style.setProperty("--ind-w", on.offsetWidth + "px");
     ind.style.setProperty("--ind-x", on.offsetLeft + "px");
   }
+  /* --------------------------------------------- PIF advanced flags editor */
+  var PIF_FLAGS = ["spoofBuild", "spoofProps", "spoofProvider", "spoofSignature", "spoofVendingFinger", "spoofVendingSdk", "verboseLogs"];
+  function loadPifFlags() {
+    return run("sh " + MOD + "/features/pif_flags.sh list 2>/dev/null").then(function () {
+      return readJSON(JSON_DIR + "/pif_flags.json");
+    }).then(function (d) {
+      var f = (d && d.flags) ? d.flags : {};
+      var anyOn = 0;
+      PIF_FLAGS.forEach(function (name) {
+        var on = String(f[name]) === "1";
+        if (on) anyOn++;
+        setSwitch("sw-pif-" + name, on);
+      });
+      var tail = $("flags-state");
+      if (tail) tail.textContent = anyOn ? (anyOn + " " + t("flags_on")) : "";
+    }, function () {});
+  }
+  function setPifFlag(el, name) {
+    if (el.getAttribute("aria-busy") === "true") return;
+    var next = el.getAttribute("aria-checked") !== "true";
+    el.setAttribute("aria-checked", String(next));
+    el.setAttribute("aria-busy", "true");
+    run("sh " + MOD + "/features/pif_flags.sh set " + name + " " + (next ? 1 : 0) + " 2>&1").then(function (r) {
+      el.removeAttribute("aria-busy");
+      if (r && (r.code === 0 || r.code === 124)) toast(t("toast_flag_set"));
+      else { setSwitch("sw-pif-" + name, !next); toast(t("toast_err"), "err"); }
+      bumpDesc();
+    }, function () { el.removeAttribute("aria-busy"); setSwitch("sw-pif-" + name, !next); toast(t("toast_err"), "err"); });
+  }
+
+  /* ------------------------------------------ protected-apps (target) editor */
+  function teRender() {
+    var list = $("te-list"); if (!list) return;
+    var q = (($("te-search") || {}).value || "").trim().toLowerCase();
+    var labels = S.appLabels || {};
+    var apps = S.teApps || [];
+    var html = "", shown = 0, on = 0, fixed = 0;
+    apps.forEach(function (a) {
+      // Fixed (Google/GMS) apps are always protected — target.sh --set re-adds
+      // them regardless — so show and count them as ON, and lock the toggle.
+      var isOn = a.fixed ? 1 : a.on;
+      if (isOn) on++;
+      if (a.fixed) fixed++;
+      var label = labels[a.pkg] || a.pkg;
+      if (q && label.toLowerCase().indexOf(q) < 0 && a.pkg.toLowerCase().indexOf(q) < 0) return;
+      shown++;
+      var badge = a.fixed ? '<span class="te-badge">' + escapeHTML(t("te_always")) + "</span>" : "";
+      html += '<div class="te-row' + (a.fixed ? " fixed" : "") + '">' +
+        '<div class="te-row-main"><div class="te-row-title">' + escapeHTML(label) + "</div>" +
+        '<div class="te-row-pkg">' + escapeHTML(a.pkg) + "</div></div>" + badge +
+        '<button class="switch te-sw" role="switch" aria-checked="' + (isOn ? "true" : "false") + '"' +
+        (a.fixed ? ' aria-busy="true"' : "") + ' data-pkg="' + escapeHTML(a.pkg) + '"></button>' +
+        "</div>";
+    });
+    list.innerHTML = shown ? html : '<div class="te-empty">' + escapeHTML(t("te_empty")) + "</div>";
+    var cnt = $("te-count");
+    if (cnt) cnt.textContent = t("te_count").replace("%s", String(on)).replace("%s", String(apps.length)) +
+      (fixed ? " · " + t("te_fixed").replace("%s", String(fixed)) : "");
+    var tail = $("targets-count");
+    if (tail) tail.textContent = on ? String(on) : "";
+  }
+  function loadTargetEditor(btn) {
+    if (btn && btn.classList.contains("busy")) return;
+    if (btn) setBusy(btn, true);
+    // Labels are best-effort: on a first-ever open app_labels.json may be absent
+    // (the backend kicks off a background rebuild) — the editor still works on
+    // package names and shows real labels next open.
+    readJSON(DATA + "/app_labels.json").then(function (d) { S.appLabels = d || {}; }, function () { S.appLabels = {}; })
+      .then(function () { return run("sh " + MOD + "/features/target.sh --editor-list 2>/dev/null"); })
+      .then(function () { return readJSON(JSON_DIR + "/target_apps.json"); })
+      .then(function (d) {
+        if (btn) setBusy(btn, false);
+        if (!d || !d.apps) { toast(t("toast_te_err"), "err"); return; }
+        var labels = S.appLabels || {};
+        S.teApps = d.apps.slice().sort(function (a, b) {
+          if (a.on !== b.on) return a.on ? -1 : 1;
+          var la = (labels[a.pkg] || a.pkg).toLowerCase(), lb = (labels[b.pkg] || b.pkg).toLowerCase();
+          return la < lb ? -1 : (la > lb ? 1 : 0);
+        });
+        var wrap = $("te-wrap"); if (wrap) wrap.hidden = false;
+        teRender();
+      }, function () { if (btn) setBusy(btn, false); toast(t("toast_te_err"), "err"); });
+  }
+  function teToggle(pkg) {
+    var apps = S.teApps || [];
+    for (var i = 0; i < apps.length; i++) {
+      if (apps[i].pkg === pkg) { if (apps[i].fixed) return; apps[i].on = apps[i].on ? 0 : 1; break; }
+    }
+    teRender();
+  }
+  function teBulk(on) {
+    (S.teApps || []).forEach(function (a) { if (!a.fixed) a.on = on ? 1 : 0; });
+    teRender();
+  }
+  function teApply(btn) {
+    if (btn.classList.contains("busy")) return;
+    var apps = S.teApps || [];
+    var sel = [];
+    apps.forEach(function (a) {
+      if (a.on && !a.fixed && /^[A-Za-z0-9._]+$/.test(a.pkg)) sel.push(a.pkg);
+    });
+    setBusy(btn, true);
+    var tmp = DATA + "/cache/te_set.txt";
+    var pre = "mkdir -p " + DATA + "/cache && ";
+    // One package per line via printf's repeated format (each arg on its own
+    // line). The fixed Google/GMS apps are re-added by target.sh --set itself, so
+    // they are intentionally left out of the selection. Empty selection => just
+    // the fixed apps remain (never fewer).
+    var write = sel.length
+      ? "printf '%s\\n' " + sel.map(function (p) { return "'" + p + "'"; }).join(" ") + " > " + tmp
+      : ": > " + tmp;
+    var cmd = pre + write + " && sh " + MOD + "/features/target.sh --set " + tmp + " 2>&1";
+    run(cmd).then(function (r) {
+      setBusy(btn, false);
+      if (r && (r.code === 0 || r.code === 124)) toast(t("toast_targets_saved"));
+      else toast(t("toast_err"), "err");
+      bumpDesc();
+      var cntOn = 0; apps.forEach(function (a) { if (a.on) cntOn++; });
+      var tail = $("targets-count"); if (tail) tail.textContent = cntOn ? String(cntOn) : "";
+    }, function () { setBusy(btn, false); toast(t("toast_err"), "err"); });
+  }
+
   function switchTo(view) {
     $$(".view").forEach(function (v) { v.hidden = (v.id !== "v-" + view); });
     $$(".tabbar button").forEach(function (b) {
@@ -1013,23 +1191,23 @@
         loadTakrList();
       }, function () { loadTakrList(); });
     }
-    if (view === "engine" && !S._devSeen) { S._devSeen = 1; loadDevicesCached(); }
+    if (view === "engine" && !S._devSeen) { S._devSeen = 1; loadDevicesCached(); loadPifFlags(); }
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  function cycleTheme() {
-    var order = ["dark", "light", "glass"];
-    var cur = document.documentElement.getAttribute("data-theme") || "dark";
-    var next = order[(order.indexOf(cur) + 1) % order.length];
-    setTheme(next);
-    try { localStorage.setItem("krintegrity.theme", next); } catch (e) {}
-  }
   function setTheme(th) {
+    if (th !== "dark" && th !== "light" && th !== "glass") th = "dark";
     document.documentElement.setAttribute("data-theme", th);
-    var ico = th === "light" ? "#i-sun" : (th === "glass" ? "#i-glass" : "#i-moon");
-    $("theme-ico").setAttribute("href", ico);
     var tc = document.querySelector('meta[name="theme-color"]');
     if (tc) tc.setAttribute("content", th === "light" ? "#eef3f0" : (th === "glass" ? "#03100c" : "#000000"));
+    $$(".theme-choice").forEach(function (b) {
+      b.setAttribute("aria-checked", b.getAttribute("data-theme-choice") === th ? "true" : "false");
+    });
+    try { localStorage.setItem("krintegrity.theme", th); } catch (e) {}
+  }
+  function updateLangCode() {
+    var el = $("lang-code");
+    if (el) el.textContent = String(LANG || "ru").slice(0, 2).toUpperCase();
   }
 
   function buildLangMenu() {
@@ -1045,6 +1223,7 @@
         try { localStorage.setItem("krintegrity.lang", LANG); } catch (e) {}
         closeLang();
         buildLangMenu();
+        updateLangCode();
         applyI18n();
       });
       m.appendChild(b);
@@ -1149,14 +1328,19 @@
 
   function init() {
     // restore prefs
+    var savedTheme = document.documentElement.getAttribute("data-theme") || "dark";
     try {
-      var th = localStorage.getItem("krintegrity.theme"); if (th) setTheme(th);
+      savedTheme = localStorage.getItem("krintegrity.theme") || savedTheme;
       var lg = localStorage.getItem("krintegrity.lang"); if (lg && I18N[lg]) LANG = lg;
     } catch (e) {}
+    setTheme(savedTheme);
     buildLangMenu();
+    updateLangCode();
 
-    // header
-    $("btn-theme").addEventListener("click", cycleTheme);
+    // header — segmented theme switch (dark / light / glass)
+    $$(".theme-choice").forEach(function (b) {
+      b.addEventListener("click", function () { setTheme(b.getAttribute("data-theme-choice")); });
+    });
     $("btn-reload").addEventListener("click", function () {
       $("btn-reload").style.transform = "rotate(360deg)";
       setTimeout(function () { $("btn-reload").style.transform = ""; }, 400);
@@ -1191,18 +1375,21 @@
     (function () {
       var tbtn = $("btn-targets-list");
       if (!tbtn) return;
-      tbtn.addEventListener("click", function () {
-        if (tbtn.classList.contains("busy")) return;
-        setBusy(tbtn, true);
-        run("sh " + MOD + "/features/target.sh --list 2>/dev/null").then(function (r) {
-          setBusy(tbtn, false);
-          var out = (r && r.stdout ? String(r.stdout) : "").replace(/\s+$/, "");
-          var lines = out ? out.split("\n").filter(function (x) { return x.trim() !== ""; }) : [];
-          var box = $("targets-box"), cnt = $("targets-count");
-          if (cnt) cnt.textContent = lines.length ? String(lines.length) : "";
-          if (box) { box.textContent = lines.length ? lines.join("\n") : t("en_targets_none"); box.hidden = false; }
-        });
+      tbtn.addEventListener("click", function () { loadTargetEditor(tbtn); });
+      var teList = $("te-list");
+      if (teList) teList.addEventListener("click", function (e) {
+        var sw = e.target.closest(".te-sw"); if (!sw) return;
+        if (sw.getAttribute("aria-busy") === "true") return;   // fixed rows are locked on
+        teToggle(sw.getAttribute("data-pkg"));
       });
+      var teSearch = $("te-search");
+      if (teSearch) teSearch.addEventListener("input", teRender);
+      var teAll = $("te-all");
+      if (teAll) teAll.addEventListener("click", function () { teBulk(true); });
+      var teNone = $("te-none");
+      if (teNone) teNone.addEventListener("click", function () { teBulk(false); });
+      var teApplyBtn = $("te-apply");
+      if (teApplyBtn) teApplyBtn.addEventListener("click", function () { teApply(teApplyBtn); });
     })();
 
     // keybox
@@ -1258,6 +1445,19 @@
     });
     $("btn-pif-update").addEventListener("click", function () {
       featureRun($("btn-pif-update"), "sh " + MOD + "/features/pif.sh 2>&1", t("toast_done"));
+    });
+    var gmsBtn = $("btn-gms-refresh");
+    if (gmsBtn) gmsBtn.addEventListener("click", function () {
+      confirmSheet(t("en_gms_refresh"), t("gms_confirm"), t("en_gms_refresh")).then(function (ok) {
+        if (!ok) return;
+        featureRun(gmsBtn, "sh " + MOD + "/features/gms.sh --refresh 2>&1", t("toast_gms_done"), {
+          okCheck: function (r) { return r.code === 0 || r.code === 124; }
+        });
+      });
+    });
+    PIF_FLAGS.forEach(function (name) {
+      var sw = $("sw-pif-" + name);
+      if (sw) sw.addEventListener("click", function () { setPifFlag(sw, name); });
     });
     var pifDevBtn = $("pif-device-btn");
     if (pifDevBtn) pifDevBtn.addEventListener("click", openDeviceSheet);

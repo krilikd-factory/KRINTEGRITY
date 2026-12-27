@@ -347,14 +347,18 @@ _google_revocation_cache_file() {
     _grc_resp=$(download "$GOOGLE_REVOCATION_URL") || _grc_resp=""
     if [ -n "$_grc_resp" ]; then
       ensure_dir "$SPECTER_DIR/cache"
-      cat > "$_grc_cache" <<EOF
+      # Write atomically (tmp + rename) so a concurrent reader never sees a
+      # partially downloaded revocation list.
+      _grc_tmp="$_grc_cache.tmp.$$"
+      cat > "$_grc_tmp" <<EOF
 $_grc_resp
 EOF
+      if ! mv -f "$_grc_tmp" "$_grc_cache" 2>/dev/null; then rm -f "$_grc_tmp" 2>/dev/null || true; fi
       _grc_file="$_grc_cache"
     fi
   fi
   [ -n "$_grc_file" ] && grep -q '"entries"' "$_grc_file" 2>/dev/null && printf '%s\n' "$_grc_file"
-  unset _grc_cache _grc_ttl _grc_file _grc_resp _grc_age
+  unset _grc_cache _grc_ttl _grc_file _grc_resp _grc_age _grc_tmp
 }
 
 # Print "STATUS|REASON" for a certificate serial, or nothing when not listed.

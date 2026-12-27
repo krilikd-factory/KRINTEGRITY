@@ -25,6 +25,12 @@
   --tap:46px;
   --maxw:560px;
   --pad:16px;
+
+  /* One surface shared by <body> and the sticky header so there is no visible
+     seam between the top bar and the frame. Overridden per theme below; the
+     header paints it with background-attachment:fixed so its slice lines up
+     pixel-for-pixel with the body's. */
+  --app-bg:var(--bg);
 }
 
 /* dark / AMOLED (default) */
@@ -98,13 +104,10 @@ html[data-theme="glass"]{
   --shadow:0 20px 50px -24px rgba(0,0,0,.8);
   --glass-blur:saturate(170%) blur(18px);
   --seal-op:.13;
-}
-html[data-theme="glass"] body{
-  background:
+  --app-bg:
     radial-gradient(90% 60% at 15% 0%,rgba(62,230,176,.12),transparent 60%),
     radial-gradient(80% 60% at 100% 10%,rgba(15,191,140,.10),transparent 60%),
     #03100c;
-  background-attachment:fixed;
 }
 
 *{box-sizing:border-box}
@@ -112,7 +115,8 @@ html,body{margin:0;padding:0}
 html{-webkit-text-size-adjust:100%}
 body{
   font-family:var(--font);
-  background:var(--bg);
+  background:var(--app-bg);
+  background-attachment:fixed;
   color:var(--text);
   line-height:1.45;
   -webkit-font-smoothing:antialiased;
@@ -130,38 +134,105 @@ a{color:var(--accent)}
 /* ---------- header ---------- */
 .app-header{
   position:sticky;top:0;z-index:30;
-  display:flex;align-items:center;gap:12px;
+  /* One compact row: brand on the left, a single tight control cluster on the right.
+     Geometry shared by all three modules so the bars read as one family. */
+  display:flex;align-items:center;gap:10px;
   /* Floor the top inset: this manager's WebView reports env(safe-area-inset-top)=0 even with
      edge-to-edge on (insets.css), which rode the header up under the system status bar. max()
      keeps the real inset where the manager does report one (notch/punch-hole). Parity with ASB. */
   padding:calc(max(env(safe-area-inset-top), 36px) + 12px) var(--pad) 10px;
-  background:linear-gradient(var(--bg) 60%,transparent);
+  /* Same surface as <body>, pinned to the viewport, so the bar dissolves into the frame with
+     no seam in any theme (dark/light = solid colour, glass = the same fixed gradient). The
+     opaque base still occludes content scrolling under the sticky bar. */
+  background:var(--app-bg);
+  background-attachment:fixed;
   backdrop-filter:var(--glass-blur);
 }
-.brand{display:flex;align-items:center;gap:11px;min-width:0;flex:1}
+.brand{display:flex;align-items:center;gap:10px;min-width:0;flex:1 1 auto}
 .brand-logo{
-  width:40px;height:40px;flex:0 0 auto;border-radius:12px;
+  width:38px;height:38px;flex:0 0 auto;border-radius:11px;
   background:url(icon.svg) center/134%;   /* the mark, enlarged so the hexagon fills the tile */
   border:1px solid var(--line);
   box-shadow:inset 0 0 0 1px rgba(255,233,168,.12),0 6px 16px -10px rgba(62,230,176,.6);
 }
 .brand-text{min-width:0}
 .brand-name{
-  font-weight:800;font-size:17px;letter-spacing:.14em;line-height:1;
+  font-weight:800;font-size:13px;letter-spacing:.01em;line-height:1;
   text-transform:uppercase;
   background:linear-gradient(90deg,var(--accent),var(--gold));
   -webkit-background-clip:text;background-clip:text;color:transparent;
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap;overflow:visible;
 }
-.brand-sub{font-size:11px;color:var(--text-3);letter-spacing:.18em;text-transform:uppercase;margin-top:3px}
+.brand-sub{font-size:8px;color:var(--text-3);letter-spacing:.01em;text-transform:uppercase;margin-top:3px;white-space:nowrap;overflow:visible}
+
+/* Control cluster — one tight group (no scattering): a segmented theme switch plus
+   three equal 40px icon buttons (language code, reload, Telegram). Shared geometry
+   across KriZygisk / KRINTEGRITY / KriSUSFS so the three bars look identical. */
+.header-actions{display:flex;align-items:center;gap:5px;flex:0 0 auto}
 .hdr-btn{
-  width:var(--tap);height:var(--tap);flex:0 0 auto;
-  border:1px solid var(--line);border-radius:var(--r-pill);
-  background:var(--surface);display:grid;place-items:center;
-  backdrop-filter:var(--glass-blur);transition:transform .15s var(--ease),background .2s;
+  width:37px;height:37px;flex:0 0 auto;padding:0;
+  border:1px solid var(--line);border-radius:10px;
+  background:var(--surface);color:var(--text);
+  display:flex;align-items:center;justify-content:center;
+  backdrop-filter:var(--glass-blur);
+  transition:transform .15s var(--ease),background .2s,border-color .2s,color .2s;
 }
 .hdr-btn:active{transform:scale(.9)}
-.hdr-btn svg{width:20px;height:20px}
+.hdr-btn svg{width:19px;height:19px}
+
+/* Segmented theme switch with a single sliding thumb (parity with KriZygisk). */
+.theme-toggle{
+  position:relative;flex:0 0 auto;
+  display:grid;grid-template-columns:repeat(3,27px);
+  height:37px;padding:3px;border-radius:11px;
+  border:1px solid var(--line);background:var(--surface);
+  backdrop-filter:var(--glass-blur);
+}
+.theme-toggle::before{
+  content:"";position:absolute;top:3px;left:3px;width:27px;height:31px;border-radius:8px;
+  background:color-mix(in srgb,var(--accent) 16%,transparent);
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 35%,transparent);
+  transition:transform .25s var(--ease);
+}
+html[data-theme="light"] .theme-toggle::before{transform:translateX(27px)}
+html[data-theme="glass"] .theme-toggle::before{transform:translateX(54px)}
+.theme-choice{
+  position:relative;z-index:1;width:27px;height:31px;padding:0;border:0;border-radius:8px;
+  background:transparent;color:var(--text-3);
+  display:flex;align-items:center;justify-content:center;
+  transition:color .2s var(--ease),transform .12s var(--ease);
+}
+.theme-choice svg{width:18px;height:18px}
+.theme-choice[aria-checked="true"]{color:var(--accent)}
+.theme-choice:active{transform:scale(.9)}
+
+/* Language button — compact square showing the current code (RU / EN …). */
+.lang-wrap{position:relative;flex:0 0 auto}
+.hdr-btn.lang-button{padding:0;gap:0}
+.hdr-btn.lang-button svg{display:none}   /* code alone keeps the cluster tight and uniform */
+.lang-code{font-size:13px;font-weight:800;letter-spacing:.03em}
+
+/* Telegram — moved into the bar, given ASB's emerald gradient + icon glow. */
+.hdr-btn.tg-hdr{
+  border-color:color-mix(in srgb,var(--accent) 26%,transparent);
+  background:linear-gradient(135deg,
+    color-mix(in srgb,var(--accent) 14%,transparent),
+    color-mix(in srgb,var(--accent-2) 8%,transparent));
+  color:var(--accent);
+}
+.hdr-btn.tg-hdr svg{filter:drop-shadow(0 0 7px color-mix(in srgb,var(--accent) 40%,transparent))}
+
+/* Very narrow phones (≤360px): shave the toggle cells / icon buttons a little more. */
+@media (max-width:360px){
+  .app-header{gap:8px}
+  .header-actions{gap:4px}
+  .theme-toggle{grid-template-columns:repeat(3,25px)}
+  .theme-choice{width:25px}
+  .theme-toggle::before{width:25px}
+  html[data-theme="light"] .theme-toggle::before{transform:translateX(25px)}
+  html[data-theme="glass"] .theme-toggle::before{transform:translateX(50px)}
+  .hdr-btn{width:35px;height:35px}
+}
 
 /* language popover */
 .pop{position:relative}
@@ -521,11 +592,23 @@ main{flex:1;padding:4px var(--pad) 120px;display:flex;flex-direction:column;gap:
 }
 @keyframes creedrays{0%,100%{opacity:.35}50%{opacity:.95}}
 
-/* ---------- rite progress (feedback for the long consecration) ---------- */
-.rite-progress{height:4px;margin:10px auto 0;max-width:min(var(--maxw),100%);border-radius:999px;background:color-mix(in srgb,var(--accent) 14%,transparent);overflow:hidden}
+/* ---------- rite progress (5 masonic degrees of the consecration) ---------- */
+.rite-progress{display:flex;gap:6px;height:6px;margin:12px auto 0;max-width:min(var(--maxw),100%);padding:0 2px;box-sizing:border-box}
 .rite-progress[hidden]{display:none}
-.rite-progress>span{display:block;height:100%;width:42%;border-radius:999px;background:linear-gradient(90deg,transparent,var(--accent),var(--accent-2),transparent);animation:ritebar 1.15s var(--ease) infinite}
-@keyframes ritebar{0%{transform:translateX(-120%)}100%{transform:translateX(320%)}}
+.rp-seg{flex:1;height:6px;border-radius:999px;background:color-mix(in srgb,var(--accent) 16%,transparent);transition:background .4s var(--ease),box-shadow .4s var(--ease)}
+.rite-progress[data-step="1"] .rp-seg:nth-child(-n+1),
+.rite-progress[data-step="2"] .rp-seg:nth-child(-n+2),
+.rite-progress[data-step="3"] .rp-seg:nth-child(-n+3),
+.rite-progress[data-step="4"] .rp-seg:nth-child(-n+4),
+.rite-progress[data-step="5"] .rp-seg:nth-child(-n+5){
+  background:linear-gradient(90deg,var(--accent),var(--accent-2));
+  box-shadow:0 0 8px color-mix(in srgb,var(--accent) 50%,transparent)}
+.rite-progress[data-step="1"] .rp-seg:nth-child(1),
+.rite-progress[data-step="2"] .rp-seg:nth-child(2),
+.rite-progress[data-step="3"] .rp-seg:nth-child(3),
+.rite-progress[data-step="4"] .rp-seg:nth-child(4),
+.rite-progress[data-step="5"] .rp-seg:nth-child(5){animation:rpPulse 1s var(--ease) infinite}
+@keyframes rpPulse{0%,100%{opacity:1}50%{opacity:.5}}
 
 /* log / preformatted output */
 .log{
@@ -549,6 +632,71 @@ main{flex:1;padding:4px var(--pad) 120px;display:flex;flex-direction:column;gap:
 [hidden]{display:none!important}
 .hint-eye{color:var(--gold)}
 .stack{display:flex;flex-direction:column;gap:12px}
+
+/* ---------- consecration aura (dormant until #hero.rite-active) ---------- */
+.rite-aura{
+  position:absolute;left:50%;top:50%;width:300px;height:300px;
+  transform:translate(-50%,-50%);pointer-events:none;z-index:0;
+  opacity:0;transition:opacity .5s var(--ease);color:var(--accent)}
+.hero.rite-active .rite-aura{opacity:1}
+/* Only the STROKED aura elements get fill:none — not the filled centrepieces
+   (.ra-core circle, .ra-compass path), which must keep their accent/gold fill. */
+.ra-rings circle,.rite-aura line,.ra-dash,.ra-dash2{fill:none}
+.ra-compass path{fill:var(--gold)}
+.ra-rings circle{stroke:var(--accent);stroke-width:1;opacity:.14;transform-box:fill-box;transform-origin:center}
+.hero.rite-active .ra-rings circle{animation:raBreath 2.6s var(--ease) infinite}
+.hero.rite-active .ra-rings circle:nth-child(2){animation-delay:.3s}
+.hero.rite-active .ra-rings circle:nth-child(3){animation-delay:.6s}
+.ra-dash{stroke:var(--accent);stroke-width:1.5;opacity:.5;stroke-dasharray:3 10}
+.ra-dash2{stroke:var(--gold);stroke-width:1.2;opacity:.42;stroke-dasharray:2 14}
+.ra-rot,.ra-rot-rev,.ra-compass{transform-box:fill-box;transform-origin:center}
+.hero.rite-active .ra-rot{animation:raSpin 9s linear infinite}
+.hero.rite-active .ra-rot-rev{animation:raSpinRev 13s linear infinite}
+.ra-ticks line{stroke:var(--gold);stroke-width:2;stroke-linecap:round;opacity:.12}
+.hero.rite-active .ra-ticks g{animation:raTick 2.4s var(--ease) infinite}
+.hero.rite-active .ra-ticks g:nth-child(1){animation-delay:0s}
+.hero.rite-active .ra-ticks g:nth-child(2){animation-delay:.2s}
+.hero.rite-active .ra-ticks g:nth-child(3){animation-delay:.4s}
+.hero.rite-active .ra-ticks g:nth-child(4){animation-delay:.6s}
+.hero.rite-active .ra-ticks g:nth-child(5){animation-delay:.8s}
+.hero.rite-active .ra-ticks g:nth-child(6){animation-delay:1s}
+.hero.rite-active .ra-ticks g:nth-child(7){animation-delay:1.2s}
+.hero.rite-active .ra-ticks g:nth-child(8){animation-delay:1.4s}
+.hero.rite-active .ra-ticks g:nth-child(9){animation-delay:1.6s}
+.hero.rite-active .ra-ticks g:nth-child(10){animation-delay:1.8s}
+.hero.rite-active .ra-ticks g:nth-child(11){animation-delay:2s}
+.hero.rite-active .ra-ticks g:nth-child(12){animation-delay:2.2s}
+.ra-compass{fill:var(--gold);opacity:0}
+.hero.rite-active .ra-compass{animation:raGlow 3s var(--ease) infinite}
+.ra-core{fill:var(--accent);opacity:.5;transform-box:fill-box;transform-origin:center}
+.hero.rite-active .ra-core{animation:raCore 1.8s var(--ease) infinite}
+@keyframes raBreath{0%,100%{opacity:.12;transform:scale(.97)}50%{opacity:.38;transform:scale(1.03)}}
+@keyframes raSpin{to{transform:rotate(360deg)}}
+@keyframes raSpinRev{to{transform:rotate(-360deg)}}
+@keyframes raTick{0%,100%{opacity:.12}45%{opacity:1}}
+@keyframes raGlow{0%,100%{opacity:.18;transform:scale(.96)}50%{opacity:.6;transform:scale(1.04)}}
+@keyframes raCore{0%,100%{opacity:.4;transform:scale(.8)}50%{opacity:.95;transform:scale(1.25)}}
+/* the rite button keeps a gold shimmer while the consecration runs */
+.rite.busy{background:linear-gradient(135deg,var(--accent),var(--gold-deep),var(--accent-2));background-size:220% 100%;animation:riteShimmer 2.4s var(--ease) infinite}
+@keyframes riteShimmer{0%{background-position:0 0}100%{background-position:220% 0}}
+
+/* ---------- target (protected apps) editor ---------- */
+.te-tools{display:flex;gap:8px;align-items:stretch;margin:10px 0 8px}
+.te-search{position:relative;flex:1;min-width:0}
+.te-search-ico{position:absolute;left:10px;top:50%;transform:translateY(-50%);width:16px;height:16px;color:var(--text-3);pointer-events:none}
+.te-search input{width:100%;box-sizing:border-box;padding:9px 12px 9px 34px;border-radius:12px;border:1px solid var(--line);background:var(--surface-2);color:inherit;font:inherit}
+.te-mini{width:auto;flex:0 0 auto;padding:0 12px;font-size:13px}
+.te-list{max-height:320px;overflow:auto;border:1px solid var(--line);border-radius:14px;background:color-mix(in srgb,var(--surface-2) 55%,transparent);padding:4px}
+.te-row{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px}
+.te-row+.te-row{border-top:1px solid color-mix(in srgb,var(--line) 55%,transparent)}
+.te-row-main{flex:1;min-width:0}
+.te-row-title{font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.te-row-pkg{font-size:11px;color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.te-row.fixed{opacity:.72}
+.te-badge{font-size:10px;font-weight:700;color:var(--gold);border:1px solid color-mix(in srgb,var(--gold) 40%,transparent);border-radius:6px;padding:1px 6px;flex:0 0 auto;white-space:nowrap}
+.te-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px}
+.te-apply{width:auto;flex:0 0 auto;padding:0 20px}
+.te-empty{padding:18px;text-align:center;color:var(--text-3);font-size:13px}
 
 @media (prefers-reduced-motion:reduce){
   *{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}

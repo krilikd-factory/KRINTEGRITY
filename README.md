@@ -60,11 +60,15 @@ Everything is controlled from the **masonic WebUI**: the attestation verdict, ke
 | 🗝️ **Keybox management** | Status, validity, Google‑revocation and RKP‑expiry checks, auto‑replace of an unhealthy keybox, the live **TAKR** repository, and a **fresh‑keybox list** drawn from the live TAKR index (the five freshest *valid* keyboxes, newest first; tap one to open the repository and install). |
 | 📱 **PIF device profile** | Pick a Pixel device profile, or switch on the daily refresh of a valid Pixel fingerprint (off by default). |
 | 🩹 **Security patch** | Spoof the Android security‑patch level from the device (`build.prop`), the latest Pixel bulletin or a synthetic current‑month value — or pin a custom date — straight from the WebUI (off by default: the device's real patch is used). |
+| 🎯 **Protected‑apps editor** | A TrickyStore‑style editor on the Engine tab: search, select‑all / clear‑all and a per‑app toggle over every installed app (with labels), applied in one write. The Google/GMS core apps stay protected and are shown locked. |
+| 🎚️ **PIF flags editor** | Toggle the seven PlayIntegrityFork flags live (`spoofBuild`, `spoofProps`, `spoofProvider`, `spoofSignature`, `spoofVendingFinger`, `spoofVendingSdk`, `verboseLogs`); `spoofProvider` is guarded to stay **off** so the engine keeps the hardware chain. |
+| ♻️ **Safe Play/GMS refresh** | One tap force‑stops GMS/Play and clears **only** their cache so Play Integrity re‑attests — never `pm clear`, so Google accounts and a paired Wear OS watch survive. |
 | 🎬 **Widevine L1** | Optional DRM L1 restore for HD streaming (Qualcomm devices with the vendor `KmInstallKeybox` tool). |
 | 🧩 **One module, four backends** | PIF, TEESimulator, TrickyStore and Tricky Addon are bundled and driven centrally — no four‑module wiring, no conflicting writers. |
 | 🧷 **Conflict resolution** | Detects and neutralises competing attestation/keystore modules on install (see `config/conflicts.txt`); migrates an existing Specter without wiping your settings. |
 | 🩺 **Diagnostics self‑test** | One tap (“Проверить всё” on the Device tab) runs a read‑only stack self‑test — module, data, keystore engine, keybox health, security patch, PIF, TAKR & rawbin reachability, last integrity rite — as pass / warn / fail rows with a copyable, serial‑masked report. |
-| 🎨 **Masonic WebUI** | Overview · Keybox · Engine · Device tabs; dark AMOLED, light and Liquid Glass; RU / EN. |
+| 🪪 **Live status card** | The root‑manager module card reflects the real integrity state on its own — at boot and after any change, not only after the Action button — and shows `🏅 STRONG` when the keybox is strong‑ready. |
+| 🎨 **Masonic WebUI** | Overview · Keybox · Engine · Device tabs; dark AMOLED, light and Liquid Glass; RU / EN. The "Освятить устройство" rite plays a masonic consecration animation (igniting wards, a turning compass, a pulsing keystone) with a five‑degree progress track. |
 | 📱 **Root managers** | KernelSU and forks, APatch/FolkPatch, Magisk. 64‑bit (`arm64‑v8a` / `x86_64`); on 32‑bit the software‑TEE engine is skipped and the stack falls back to TrickyStoreOSS. |
 
 ## 📋 Checked on

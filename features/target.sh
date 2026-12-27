@@ -10,7 +10,7 @@ log_d "TARGET" "Starting target management"
 # The generation mode depends only on the argument, so announce it before
 # keystore detection and locking (list/set have their own fast paths below).
 case "${1:-}" in
-  --list|--list-raw|--set) ;;
+  --list|--list-raw|--set|--editor-list) ;;
   --merge-denylist)
     _mode="merge-denylist"
     log_i "TARGET" "Mode: merge-denylist"
@@ -37,6 +37,64 @@ case "${1:-}" in
   --list-raw)
     # Preserve !/? for the WebUI; drop [section] headers (not packages).
     ksm_read_targets_raw | grep -v '^[[:space:]]*\[' || true
+    exit 0
+    ;;
+  --editor-list)
+    # Feed the WebUI target editor: the full installed-app universe with each
+    # app's current target state. Labels are NOT embedded here — the WebUI reads
+    # app_labels.json (produced by app_info.sh) and merges by package, falling
+    # back to the package name. The universe is (installed 3rd-party) ∪ (current
+    # targets) ∪ (FIXED_TARGETS, the Google/GMS apps that stay protected always).
+    _ta_out="${SPECTER_TARGET_APPS:-$MODDIR/../webroot/json/target_apps.json}"
+    ensure_dir "$(dirname "$_ta_out")"
+    _ta_tgt="$SPECTER_DIR/.target_editor_tgt.$$"
+    ksm_read_targets 2>/dev/null | sort -u > "$_ta_tgt" || : > "$_ta_tgt"
+
+    _get_installed_packages | awk \
+      -v fixed_str="$FIXED_TARGETS" \
+      -v tgt_file="$_ta_tgt" '
+      function jesc(s) { gsub(/\\/, "\\\\", s); gsub(/"/, "\\\"", s); return s }
+      BEGIN {
+        n = split(fixed_str, fa, /[[:space:]]+/)
+        for (i = 1; i <= n; i++) if (fa[i] != "") { fixed[fa[i]] = 1; uni[fa[i]] = 1 }
+        while ((getline t < tgt_file) > 0) {
+          sub(/\r$/, "", t); sub(/^[[:space:]]+/, "", t); sub(/[[:space:]]+$/, "", t)
+          if (t != "") { on[t] = 1; uni[t] = 1 }
+        }
+        close(tgt_file)
+      }
+      {
+        sub(/\r$/, "", $0); sub(/^[[:space:]]+/, "", $0); sub(/[[:space:]]+$/, "", $0)
+        if ($0 != "") uni[$0] = 1
+      }
+      END {
+        printf "{\"ok\":true,\"fixed\":["
+        f = 1
+        for (i = 1; i <= n; i++) if (fa[i] != "") { printf "%s\"%s\"", (f ? "" : ","), jesc(fa[i]); f = 0 }
+        printf "],\"apps\":["
+        first = 1
+        for (p in uni) {
+          printf "%s{\"pkg\":\"%s\",\"on\":%d,\"fixed\":%d}", (first ? "" : ","), jesc(p), (p in on ? 1 : 0), (p in fixed ? 1 : 0)
+          first = 0
+        }
+        printf "]}\n"
+      }
+    ' > "$_ta_out"
+    rm -f "$_ta_tgt"
+
+    # Warm app labels for a friendlier picker next open, without blocking this
+    # call (dumpsys per app is slow): rebuild only when the cache is missing or
+    # older than a day, in the background.
+    _ta_lbl="$SPECTER_DIR/app_labels.json"
+    _ta_need=1
+    if [ -s "$_ta_lbl" ]; then
+      _ta_age=$(( $(date +%s) - $(stat -c %Y "$_ta_lbl" 2>/dev/null || echo 0) ))
+      [ "$_ta_age" -ge 0 ] && [ "$_ta_age" -lt 86400 ] && _ta_need=0
+    fi
+    [ "$_ta_need" = 1 ] && [ -f "$MODDIR/app_info.sh" ] && \
+      (sh "$MODDIR/app_info.sh" >/dev/null 2>&1 &)
+    log_i "TARGET" "Wrote editor app list"
+    echo ok
     exit 0
     ;;
 esac

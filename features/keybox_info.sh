@@ -268,7 +268,8 @@ _expires_json="null"
   _expires_json="\"$_esc_expires\""
 }
 
-cat <<EOF > "$INFO_PATH"
+_info_tmp="$INFO_PATH.tmp.$$"
+cat <<EOF > "$_info_tmp"
 {
   "installed": $_installed,
   "aosp": $_aosp,
@@ -298,6 +299,11 @@ cat <<EOF > "$INFO_PATH"
   "file_modified": "$_esc_file_modified"
 }
 EOF
+# Publish atomically: readers (desc.sh, write_webui_state) must never see a
+# half-written file. Several producers can race here (cfg toggle, bumpDesc,
+# scheduler keybox_watch, boot), so rename-into-place instead of truncating.
+mv -f "$_info_tmp" "$INFO_PATH" 2>/dev/null || rm -f "$_info_tmp" 2>/dev/null
+unset _info_tmp
 
 if [ "$_installed" = "true" ]; then
   if [ "$_revoked" = "true" ]; then

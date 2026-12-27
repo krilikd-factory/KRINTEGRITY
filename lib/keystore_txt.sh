@@ -31,6 +31,15 @@ _ksm_txt_merge() {
       if ((base in want) && !(base in seen)) {
         seen[base] = 1
         if (nsect > 0) sec_of[base] = nsect
+        # The WebUI editor Apply sends BARE package names. Preserve the per-app
+        # !/? (force / conditional) mode already on this target so re-selecting an
+        # app never silently downgrades its attestation mode. Only carry it over
+        # when the source gave no explicit suffix of its own.
+        if (want[base] == base) {
+          s = line
+          sub(/[[:space:]]*$/, "", s)
+          if (s ~ /[!?]$/) want[base] = base substr(s, length(s), 1)
+        }
       }
     }
     END {

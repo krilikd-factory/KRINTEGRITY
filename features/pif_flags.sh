@@ -1,0 +1,108 @@
+#!/system/bin/sh
+# shellcheck shell=ksh
+# KRINTEGRITY — PlayIntegrityFork advanced-flags editor feed + apply.
+#   pif_flags.sh list            -> webroot/json/pif_flags.json (current values)
+#   pif_flags.sh set <flag> <0|1>  -> write one flag, then refresh GMS to apply
+#
+# Six flags (spoofBuild/spoofProps/spoofSignature/spoofVendingFinger/
+# spoofVendingSdk/verboseLogs) live only in the active PIF .prop that the PIF
+# zygisk lib reads inside GMS. spoofProvider is DIFFERENT: KRINTEGRITY owns it
+# through cfg (pif_spoof_provider) + pif_enforce_provider, because a keystore
+# provider installed by PIF would override the engine's hardware (keybox) chain
+# and break DEVICE/STRONG. So spoofProvider is written via cfg, never sed'd into
+# the prop (pif_enforce_provider would revert a direct edit at next boot).
+set -e
+MODDIR=${0%/*}
+. "$MODDIR/../lib/common.sh"
+. "$MODDIR/../lib/constants.sh"
+
+OUT="${SPECTER_PIF_FLAGS:-$MODDIR/../webroot/json/pif_flags.json}"
+# Order matches the WebUI rows; spoofProvider is read from cfg, the rest from the prop.
+PIF_FLAG_NAMES="spoofBuild spoofProps spoofProvider spoofSignature spoofVendingFinger spoofVendingSdk verboseLogs"
+
+_pf_is_flag() {
+  for _n in $PIF_FLAG_NAMES; do
+    [ "$1" = "$_n" ] && { unset _n; return 0; }
+  done
+  unset _n
+  return 1
+}
+
+# The .prop the PIF zygisk lib actually reads: first existing *.prop candidate,
+# else the vendored Fork default (created on first write).
+_pf_active_prop() {
+  for _f in $(pif_prop_candidates 2>/dev/null); do
+    case "$_f" in
+      *.prop) [ -f "$_f" ] && { printf '%s' "$_f"; return 0; } ;;
+    esac
+  done
+  unset _f
+  printf '%s' "$PIF_DIR/custom.pif.prop"
+}
+
+_pf_read() {   # $1=flag -> raw value (empty if unset)
+  _pfr_f=$(_pf_active_prop)
+  if [ -f "$_pfr_f" ]; then
+    sed -n "s/^$1=//p" "$_pfr_f" 2>/dev/null | head -1
+  fi
+  unset _pfr_f
+}
+
+_cmd="${1:-list}"
+case "$_cmd" in
+  list)
+    ensure_dir "$(dirname "$OUT")"
+    _prov=$(cfg_get pif_spoof_provider 0 2>/dev/null) || _prov=0
+    case "$_prov" in 1) _prov=1 ;; *) _prov=0 ;; esac
+    {
+      printf '{"ok":true,"flags":{'
+      _first=1
+      for _fl in $PIF_FLAG_NAMES; do
+        if [ "$_fl" = spoofProvider ]; then
+          _v="$_prov"
+        else
+          _v=$(_pf_read "$_fl")
+          case "$_v" in ""|0) _v=0 ;; *) _v=1 ;; esac
+        fi
+        [ "$_first" = 1 ] || printf ','
+        printf '"%s":%s' "$_fl" "$_v"
+        _first=0
+      done
+      unset _fl _v _first
+      printf '}}\n'
+    } > "$OUT"
+    log_i "PIF_FLAGS" "Wrote flag state"
+    echo ok
+    ;;
+  set)
+    _flag="${2:-}"
+    _val="${3:-}"
+    _pf_is_flag "$_flag" || { log_e "PIF_FLAGS" "unknown flag: $_flag"; echo err; exit 1; }
+    case "$_val" in 0|1) ;; *) log_e "PIF_FLAGS" "bad value: $_val"; echo err; exit 1 ;; esac
+    if [ "$_flag" = spoofProvider ]; then
+      # cfg is the single source of truth; pif_enforce_provider writes the prop.
+      cfg_set pif_spoof_provider "$_val" 2>/dev/null || true
+      pif_enforce_provider >/dev/null 2>&1 || true
+    else
+      _pf_f=$(_pf_active_prop)
+      ensure_dir "$(dirname "$_pf_f")"
+      [ -f "$_pf_f" ] || : > "$_pf_f"
+      if grep -q "^$_flag=" "$_pf_f" 2>/dev/null; then
+        sed -i "s/^$_flag=.*/$_flag=$_val/" "$_pf_f" 2>/dev/null || true
+      else
+        printf '%s=%s\n' "$_flag" "$_val" >> "$_pf_f" 2>/dev/null || true
+      fi
+      unset _pf_f
+    fi
+    # Apply live: the PIF zygisk lib re-reads the prop when GMS restarts. This is
+    # the SAFE refresh (force-stop + cache only) — it never clears GMS data.
+    sh "$MODDIR/gms.sh" --refresh >/dev/null 2>&1 || true
+    log_i "PIF_FLAGS" "set $_flag=$_val"
+    echo ok
+    ;;
+  *)
+    echo "usage: pif_flags.sh list|set <flag> <0|1>"
+    exit 1
+    ;;
+esac
+exit 0
