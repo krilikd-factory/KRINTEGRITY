@@ -338,7 +338,7 @@ if [ -d "$OMK_SRC" ]; then
     rm -f "$_stale_spd" && ui_print "- Cleared stale patch snapshot (handed back to engine)"
   fi
   unset _stale_spd
-  ui_print "- KriKey engine vendored ($ABI_DIR); data in $OMK_DIR"
+  ui_print "- KriKey engine vendored ($ABI_DIR); keystore data staged"
 else
   abort "! OMK engine payload missing from package"
 fi
