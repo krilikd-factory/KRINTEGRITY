@@ -541,7 +541,7 @@ find_check() {
     c="$(node_center 'check_btn')"; [ -n "$c" ] && { echo "$c"; return 0; }
     # split into per-node lines and DROP overlay windows (ColorOS smart-sidebar edge handle, system UI)
     # so a text/clickable fallback can never tap the sidebar strip (x~1255) instead of the app's button.
-    tr '>' '>\n' < "$UIXML" 2>/dev/null | grep -v 'com.coloros.smartsidebar' | grep -v 'com.android.systemui' > "$UILINES" 2>/dev/null
+    tr '>' '\n' < "$UIXML" 2>/dev/null | grep -v 'com.coloros.smartsidebar' | grep -v 'com.android.systemui' > "$UILINES" 2>/dev/null
     node="$(grep -iE 'text="(check|проверить|проверка|prüfen|vérifier|verificar|comprobar|controlla|検査|チェック|확인|检查|检测)"' "$UILINES" 2>/dev/null | head -n1)"
     [ -z "$node" ] && node="$(grep 'clickable="true"' "$UILINES" 2>/dev/null | grep -E 'text="[^"]+"' | tail -n1)"
     [ -z "$node" ] && node="$(grep 'clickable="true"' "$UILINES" 2>/dev/null | tail -n1)"
@@ -728,7 +728,7 @@ check_pi() {
 ka_menu_tap() {
     as_shell "input keyevent 82" >/dev/null 2>&1    # KEYCODE_MENU opens the overflow
     sleep 1; dump_ui || return 1
-    tr '>' '>\n' < "$UIXML" > "$UILINES" 2>/dev/null
+    tr '>' '\n' < "$UIXML" > "$UILINES" 2>/dev/null
     node="$(grep -F "text=\"$1\"" "$UILINES" 2>/dev/null | head -n1)"
     [ -n "$node" ] || { as_shell "input keyevent 4" >/dev/null 2>&1; return 1; }
     c="$(bounds_center "$node")"; [ -n "$c" ] || return 1
@@ -1138,7 +1138,7 @@ if [ "$MODE" = "diag" ]; then
     c="$(find_check)"
     log "    find_check -> центр кнопки: ${c:-<ничего не нашёл>}"
     log "    кликабельные узлы в дампе (до 8):"
-    tr '>' '>\n' < "$UIXML" > "$UILINES" 2>/dev/null
+    tr '>' '\n' < "$UIXML" > "$UILINES" 2>/dev/null
     grep 'clickable="true"' "$UILINES" 2>/dev/null | head -n8 | while IFS= read -r ln; do
         rid="$(printf '%s' "$ln" | sed -n 's/.*\(resource-id="[^"]*"\).*/\1/p')"
         txt="$(printf '%s' "$ln" | sed -n 's/.*\(text="[^"]*"\).*/\1/p')"

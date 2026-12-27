@@ -112,6 +112,37 @@ MODULES_DIR=/data/adb/modules
 BK="$MODPATH/krintegrity_backends"
 TRICKY_DIR=/data/adb/tricky_store
 
+# --- Fail BEFORE the destructive purge, never after ---------------------------
+# The OMK engine ships arm64-v8a / x86_64 builds only, and its verification used
+# to run AFTER the purge below — so an unsupported ABI (armeabi-v7a / x86) or a
+# missing payload would abort only once the user's old keystore/PIF modules were
+# already deleted, leaving no engine and no fallback. Gate it up front instead.
+case "$ABI_DIR" in
+  arm64-v8a|x86_64) ;;
+  *) abort "! OMK ships arm64-v8a / x86_64 engine builds only (this device: $ABI_DIR)" ;;
+esac
+[ -f "$BK/omk/libs/$ABI_DIR/keymint" ] && [ -f "$BK/omk/libs/$ABI_DIR/inject" ] ||
+  abort "! OMK engine payload missing for $ABI_DIR"
+
+# --- Preserve an imported keybox across the purge ------------------------------
+# The purge wipes $TEESIM_DIR (/data/adb/teesim), which may hold a keybox the user
+# imported under a previous (TEESim-era) build. Migrate any pre-existing keybox
+# into the KriKey engine path FIRST — only when OMK has none yet, so a newer one is
+# never overwritten — and post-fs-data.sh's own "seed only if absent" guard keeps
+# it. Without this the user's keybox is deleted and silently replaced by the
+# bundled one, breaking DEVICE/STRONG until a manual re-import.
+if [ ! -f "$OMK_KEYBOX" ]; then
+  for _oldkb in "$TEESIM_KEYBOX" "$TARGET_FILE" "$BACKUP_FILE"; do
+    [ -f "$_oldkb" ] || continue
+    mkdir -p "$OMK_DIR" 2>/dev/null || true
+    if cp "$_oldkb" "$OMK_KEYBOX" 2>/dev/null; then
+      ui_print "- Imported keybox migrated to the KriKey engine"
+      break
+    fi
+  done
+  unset _oldkb
+fi
+
 # --- Purge conflicting modules and clean their foreign traces in /data/adb -----
 # KRINTEGRITY is a true all-in-one. A second keystore/TEE/PIF module fighting over
 # the same props, keybox or zygisk slot breaks attestation ("каши" из модулей их

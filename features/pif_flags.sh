@@ -90,6 +90,13 @@ case "$_cmd" in
       if grep -q "^$_flag=" "$_pf_f" 2>/dev/null; then
         sed -i "s/^$_flag=.*/$_flag=$_val/" "$_pf_f" 2>/dev/null || true
       else
+        # Guarantee the file ends in a newline before appending, else an imported
+        # .prop whose last line has no trailing LF would get the flag glued onto it
+        # (MODEL=Pixel 8spoofBuild=1), corrupting both lines. Command substitution
+        # strips the trailing LF, so [ -n "$(tail -c 1)" ] is true only when absent.
+        if [ -s "$_pf_f" ] && [ -n "$(tail -c 1 "$_pf_f" 2>/dev/null)" ]; then
+          printf '\n' >> "$_pf_f" 2>/dev/null || true
+        fi
         printf '%s=%s\n' "$_flag" "$_val" >> "$_pf_f" 2>/dev/null || true
       fi
       unset _pf_f

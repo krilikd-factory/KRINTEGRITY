@@ -28,8 +28,9 @@ migrate_data_dir() {
     # is authoritative, but copy across any files that exist ONLY in the old dir
     # (no-clobber) so nothing the user changed in that window is silently lost,
     # then drop the old folder.
-    cp -an "$_mdd_old/." "$SPECTER_DIR/" 2>/dev/null || true
-    rm -rf "$_mdd_old" 2>/dev/null || true
+    if cp -an "$_mdd_old/." "$SPECTER_DIR/" 2>/dev/null; then
+      rm -rf "$_mdd_old" 2>/dev/null || true
+    fi
   fi
   unset _mdd_old
   return 0

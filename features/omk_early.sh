@@ -12,7 +12,9 @@
 # It also seeds the OMK data dir (keystore uid 1017) with the bundled keybox +
 # injector so the keymint daemon has a config on the very first boot. The keymint
 # daemon itself generates config.toml; this script only REPLAYS the already-synced
-# [trust] values it finds there (gated by the snapshot the patch writer stamps).
+# [trust] values it finds there. The security_patch replay is gated by the snapshot
+# the patch writer stamps; the vb_hash replay has its own validation (hex, length,
+# skip-if-equal) and is intentionally not tied to that patch snapshot.
 #
 # Ported from KriKey's post-fs-data.sh (James Clef / ITxiao6666).
 # No `set -e`: every step is best-effort; boot must continue regardless.
@@ -66,7 +68,7 @@ _oe_find_resetprop() {
 _oe_resetprop_set() {
   if [ "$OE_RESETPROP_MODE" = ksud ] || [ "$OE_RESETPROP_MODE" = apd ]; then
     "$OE_RESETPROP_BIN" resetprop -n "$1" "$2" >/dev/null 2>&1
-    return 0
+    return                    # yield resetprop's real exit status, like the branch below
   fi
   "$OE_RESETPROP_BIN" -n "$1" "$2" >/dev/null 2>&1 ||
     "$OE_RESETPROP_BIN" "$1" "$2" >/dev/null 2>&1
