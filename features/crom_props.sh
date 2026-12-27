@@ -16,7 +16,11 @@ _cleaned=0
 # a deleted prop leaves an empty leaf (tombstone) in the system_prop area that
 # integrity detectors flag as a hard resetprop signature. An in-place patch keeps
 # the trie node (no hole) and still clears the ROM-identifying value.
-_props=$(resetprop 2>/dev/null | grep -iE "$_crom" | cut -d'[' -f2 | cut -d']' -f1 || true)
+# Match the prop NAME only (extract name first, THEN grep): grepping the whole
+# `resetprop` line also matches the VALUE field, so an unrelated prop whose value
+# merely contains a ROM word (a cursor theme "...rising...", a ringtone "Bliss.ogg")
+# would be wrongly blanked. Name-first keeps the sweep to genuine ROM-named props.
+_props=$(resetprop 2>/dev/null | cut -d'[' -f2 | cut -d']' -f1 | grep -iE "$_crom" || true)
 for _prop in $_props; do
   [ -z "$_prop" ] && continue
   [ -z "$(resetprop "$_prop" 2>/dev/null)" ] && continue

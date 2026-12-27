@@ -52,8 +52,24 @@ _kri_persist_prop() {
   [ -f "$_pp" ] || return 1
   strings -a "$_pp" 2>/dev/null | awk -v k="$1" 'f{print;exit} $0==k{f=1}'
 }
+# The user's ACTUAL language lives in the framework settings provider, not in any
+# prop: on this ROM persist.sys.locale is empty and ro.product.locale is the global
+# default (en-IN) even on a Russian device. `settings get system system_locales`
+# returns the real per-user locale list (confirmed "ru-ID" on the owner's device).
+# The installer runs as root with the framework up (flashed from the root manager),
+# so the provider is reachable; `cmd settings` is tried when the `settings` wrapper
+# is absent. A "null"/empty result just falls through to the prop chain below.
+_kri_settings_locale() {
+  _sl=$(settings get system system_locales 2>/dev/null || true)
+  if [ -z "$_sl" ] || [ "$_sl" = null ]; then
+    _sl=$(cmd settings get system system_locales 2>/dev/null || true)
+  fi
+  case "$_sl" in null|Null|NULL|"") return 1 ;; esac
+  printf '%s' "$_sl" | cut -d, -f1
+}
 _kri_lang() {
-  _l=$(_kri_getprop persist.sys.locale)
+  _l=$(_kri_settings_locale)
+  [ -z "$_l" ] && _l=$(_kri_getprop persist.sys.locale)
   [ -z "$_l" ] && _l=$(_kri_getprop ro.product.locale)
   [ -z "$_l" ] && _l=$(_kri_getprop persist.sys.language)
   [ -z "$_l" ] && _l=$(_kri_getprop ro.product.locale.language)

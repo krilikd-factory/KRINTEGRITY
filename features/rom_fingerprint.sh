@@ -32,7 +32,10 @@ if [ "$_rf_hexpatch" != "0" ]; then
     SlimRoms SpiceOS StagOS SuperiorOS SyberiaOS \
     TequilaOS TheAndroidProject titanium ValidusOS \
     ViperOS XOSP ZenithOS ZephyrusOS crDroidProject; do
-    _rf_props=$(resetprop 2>/dev/null | grep -i "$_rf_pattern" | cut -d'[' -f2 | cut -d']' -f1 || true)
+    # Match the prop NAME only (extract first, THEN grep): grepping the whole
+    # resetprop line also hits the VALUE and would blank unrelated props whose
+    # value merely contains a ROM word.
+    _rf_props=$(resetprop 2>/dev/null | cut -d'[' -f2 | cut -d']' -f1 | grep -i "$_rf_pattern" || true)
     for _rf_prop in $_rf_props; do
       [ -z "$_rf_prop" ] && continue
       # Neutralise in place rather than --delete: a deleted prop leaves an empty
@@ -88,7 +91,9 @@ fi
 
 # PIF props cleanup
 if [ "$_rf_pif" != "0" ]; then
-  _rf_pif_props=$(resetprop 2>/dev/null | grep -iE "pihook|pixelprops|spoof" | cut -d'[' -f2 | cut -d']' -f1 || true)
+  # Name-only match (extract name first, then grep) so a prop whose VALUE contains
+  # one of these words is not blanked by mistake.
+  _rf_pif_props=$(resetprop 2>/dev/null | cut -d'[' -f2 | cut -d']' -f1 | grep -iE "pihook|pixelprops|spoof" || true)
   for _rf_prop in $_rf_pif_props; do
     [ -z "$_rf_prop" ] && continue
     # Neutralise in place, not --delete: a deleted prop leaves an empty-leaf

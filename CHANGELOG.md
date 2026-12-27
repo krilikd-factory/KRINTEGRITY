@@ -15,6 +15,20 @@ fingerprint component (**KriPIF**) are vendored inside one module. The engine bu
 chain from the keybox itself, keeps the security patch synchronised across every layer, and re-certifies
 Google Play once. You consecrate the device once — DEVICE/STRONG is then restored on every boot by itself.
 
+### Правки после релиза / Post-release fixes
+- **Установщик — на языке системы.** Язык берётся из `settings get system system_locales` (реальный
+  выбор пользователя во фреймворке), а не только из prop: на ROM, где `persist.sys.locale` пуст, а
+  `ro.product.locale` глобальный (`en-IN`), русский телефон больше не получает английский установщик.
+  *(Installer localisation now reads the framework locale provider, not only props.)*
+- **Чистка ROM/spoof-свойств — строго по ИМЕНИ.** Раньше фильтр сопоставлял ключевое слово со всей
+  строкой `resetprop`, включая ЗНАЧЕНИЕ, и мог обнулить постороннее свойство, в значении которого
+  случайно встречалось слово-ROM (тема курсора, рингтон). Теперь имя извлекается первым, grep идёт по
+  имени. *(ROM/spoof prop sweeps match the prop NAME only, never the value.)*
+- **PIF-fallback подтверждает запись профиля.** Случайный Canary-fallback помечает успех и пишет
+  pin-маркер только после валидации итогового `custom.pif.prop` (непустые FINGERPRINT и MODEL) — как и
+  основной путь; иначе честно падает, не выдавая пустой профиль за успех. *(Random PIF fallback validates
+  the written profile before claiming success.)*
+
 ### Движок / Engine
 - **Единственный keystore-движок: KriKey, вендорен внутри модуля.** На разлоченном / Android 13+ RKP
   устройстве только он восстанавливает корректный RootOfTrust: keystore-демон ГЕНЕРИРУЕТ полную цепочку

@@ -71,19 +71,22 @@ _pif_apply_or_random() {
       if check_network; then
         _pif_out=$(sh "$PIF_DIR/autopif4.sh" -m 2>/dev/null) || log_w "PIF" "autopif4.sh random fallback failed"
         _pif_model=$(echo "$_pif_out" | grep '^MODEL=' | head -1 | sed 's/^MODEL=//')
-        # Only claim the fallback (and record the pin marker) when it actually
-        # produced a profile. A failed autopif4 -m that yields no MODEL must NOT
-        # look like success: writing the marker and reporting the step complete
-        # would mask a fingerprint that never landed. Fail honestly instead —
-        # same as the no-network branch below — so the one-time Play re-cert gate
-        # defers and Google accounts are never signed out for an empty profile.
-        if [ -n "$_pif_model" ]; then
+        # Confirm the profile actually LANDED in the file KriPIF reads before
+        # claiming success. autopif4 echoes MODEL= to stdout BEFORE it installs
+        # custom.pif.prop up to the module root, so a MODEL in stdout alone does
+        # not prove the read-file is valid. Validate the dest the same way
+        # pif_apply_device does (non-empty FINGERPRINT AND MODEL), and only then
+        # record the pin marker. Otherwise fail honestly — same as the no-network
+        # branch below — so the one-time Play re-cert gate defers and no Google
+        # account is signed out for an empty profile.
+        _pif_dest=$(pif_prop_dest "$_NAME")
+        if [ -n "$_pif_model" ] && pif_prop_valid "$_pif_dest"; then
           log_i "PIF" "Fallback device applied: $_pif_model"
           printf '%s\n' "$_pinned" > "$SPECTER_DIR/.pif_pin_fallback" 2>/dev/null || true
-          unset _pif_out _pif_model
+          unset _pif_out _pif_model _pif_dest
         else
-          log_e "PIF" "Random fallback produced no profile - device fingerprint unchanged"
-          unset _pif_out _pif_model _pin_model _pin_rc
+          log_e "PIF" "Random fallback produced no valid profile at ${_pif_dest:-dest} - device fingerprint unchanged"
+          unset _pif_out _pif_model _pif_dest _pin_model _pin_rc
           exit 1
         fi
       else

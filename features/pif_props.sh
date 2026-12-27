@@ -23,7 +23,10 @@ _cleaned=0
 # "resetprop --delete empty leaf"). An in-place value patch keeps the trie node
 # intact (no hole) and still clears the spoof. persist.sys.spoof.gms is managed just
 # below, so it is skipped here to avoid needless churn.
-_props=$(resetprop 2>/dev/null | grep -iE 'pihook|pixelprops|spoof|entryhooks' | cut -d'[' -f2 | cut -d']' -f1 || true)
+# Name-only match (extract name first, then grep): grepping the whole resetprop
+# line also matches the VALUE, so a prop whose value merely contains one of these
+# words would be wrongly blanked. Name-first keeps the sweep to real spoof props.
+_props=$(resetprop 2>/dev/null | cut -d'[' -f2 | cut -d']' -f1 | grep -iE 'pihook|pixelprops|spoof|entryhooks' || true)
 for _prop in $_props; do
   [ -z "$_prop" ] && continue
   [ "$_prop" = "persist.sys.spoof.gms" ] && continue
