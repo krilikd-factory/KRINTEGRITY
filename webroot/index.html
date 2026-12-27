@@ -336,6 +336,23 @@
           </div>
         </div>
       </div>
+
+      <div class="card">
+        <div class="card-head">
+          <svg class="ico" viewBox="0 0 24 24" fill="none"><use href="#i-shield"/></svg>
+          <h2 data-i18n="en_targets_title">Защищаемые приложения</h2>
+          <span class="tail" id="targets-count"></span>
+        </div>
+        <div class="card-rule"></div>
+        <div class="card-body">
+          <p class="note" data-i18n="en_targets_sub">Кому движок аттестации выдаёт keystore-аттестацию. Проверь, что твои банк/кошелёк в списке.</p>
+          <button class="btn ghost" id="btn-targets-list">
+            <svg class="btn-ico" viewBox="0 0 24 24" fill="none"><use href="#i-search"/></svg>
+            <span class="spin"></span><span data-i18n="en_targets_show">Показать список</span>
+          </button>
+          <pre id="targets-box" hidden style="max-height:240px;overflow:auto;white-space:pre-wrap;word-break:break-all;font:12px/1.6 monospace;margin:10px 0 0;opacity:.85"></pre>
+        </div>
+      </div>
     </section>
 
     <!-- ===================== DEVICE ===================== -->

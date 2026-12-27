@@ -100,6 +100,10 @@
       en_auto_target_sub: "Новые приложения берутся под защиту автоматически",
       en_autopif: "Авто-обновление отпечатка", en_autopif_sub: "Свежий профиль Pixel раз в сутки",
       en_scheduler: "Фоновый планировщик", en_scheduler_sub: "Следит за keybox, таргетами и отпечатком",
+      en_targets_title: "Защищаемые приложения",
+      en_targets_sub: "Кому движок аттестации выдаёт keystore-аттестацию. Проверь, что твои банк/кошелёк в списке.",
+      en_targets_show: "Показать список",
+      en_targets_none: "Список пуст — запусти «Освятить устройство».",
       dv_title: "Устройство", dv_android: "Android", dv_kernel: "Ядро", dv_root: "Root",
       dv_patch: "Патч безопасности", dv_profile: "Профиль PIF", dv_engine: "Движок", dv_module: "KRINTEGRITY",
       dv_diag: "Диагностика", dv_copy: "Копировать", dv_logs: "Журнал", dv_credits: "Братство авторов",
@@ -192,6 +196,10 @@
       en_auto_target_sub: "New apps are protected automatically",
       en_autopif: "Auto fingerprint refresh", en_autopif_sub: "Fresh Pixel profile once a day",
       en_scheduler: "Background scheduler", en_scheduler_sub: "Watches keybox, targets and fingerprint",
+      en_targets_title: "Protected apps",
+      en_targets_sub: "Apps the attestation engine serves keystore attestation to. Check your bank/wallet are listed.",
+      en_targets_show: "Show list",
+      en_targets_none: "List is empty — run \"Consecrate device\".",
       dv_title: "Device", dv_android: "Android", dv_kernel: "Kernel", dv_root: "Root",
       dv_patch: "Security patch", dv_profile: "PIF profile", dv_engine: "Engine", dv_module: "KRINTEGRITY",
       dv_diag: "Diagnostics", dv_copy: "Copy", dv_logs: "Logs", dv_credits: "Fellowship of authors",
@@ -1178,6 +1186,22 @@
       if (tg) tg.addEventListener("click", function (e) {
         e.preventDefault();
         run("am start -a android.intent.action.VIEW -d 'tg://resolve?domain=KRILIKD' >/dev/null 2>&1 || am start -a android.intent.action.VIEW -d 'https://t.me/KRILIKD' >/dev/null 2>&1");
+      });
+    })();
+    (function () {
+      var tbtn = $("btn-targets-list");
+      if (!tbtn) return;
+      tbtn.addEventListener("click", function () {
+        if (tbtn.classList.contains("busy")) return;
+        setBusy(tbtn, true);
+        run("sh " + MOD + "/features/target.sh --list 2>/dev/null").then(function (r) {
+          setBusy(tbtn, false);
+          var out = (r && r.stdout ? String(r.stdout) : "").replace(/\s+$/, "");
+          var lines = out ? out.split("\n").filter(function (x) { return x.trim() !== ""; }) : [];
+          var box = $("targets-box"), cnt = $("targets-count");
+          if (cnt) cnt.textContent = lines.length ? String(lines.length) : "";
+          if (box) { box.textContent = lines.length ? lines.join("\n") : t("en_targets_none"); box.hidden = false; }
+        });
       });
     })();
 

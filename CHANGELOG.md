@@ -1,5 +1,14 @@
 # KRINTEGRITY — Changelog
 
+## v2.2.13
+
+**Read-only list of protected apps on the Engine page.**
+
+### Added
+- **Protected-apps list + count.** A new "Защищаемые приложения" card (Engine tab) shows, on demand,
+  exactly which packages the active attestation engine serves keystore attestation to, with a count —
+  so you can confirm your bank / wallet / GMS are actually targeted. Read-only; reads `target.sh --list`.
+
 ## v2.2.12
 
 **Keybox-health warning on the main page + a Telegram button.**
