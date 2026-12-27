@@ -5,7 +5,7 @@
 MODDIR=${0%/*}
 DEX="${SPECTER_DEX:-$MODDIR/../deps/classes.dex}"
 OUT="${SPECTER_SETUP_INFO:-$MODDIR/../webroot/json/setup_info.json}"
-SPECTER_DATA="${SPECTER_DIR:-/data/adb/specter}"
+SPECTER_DATA="${SPECTER_DIR:-/data/adb/krintegrity}"
 # app_process can crash when the caller cwd was deleted (KSU installer).
 cd / 2>/dev/null || true
 

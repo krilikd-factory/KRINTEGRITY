@@ -90,7 +90,13 @@ refresh_module_description() {
       elif [ "$_kb_validity" != "valid" ]; then
         _new_desc="🔑 $_title · ⚠️ unknown | $_apps apps | 🛡️ $_patch"
       else
-        _new_desc="🔑 $_title · ✅${_kb_strong:+ 🏅 STRONG} | $_apps apps | 🛡️ $_patch"
+        # Honesty: strong_ready means the KEYBOX is STRONG-capable (hardware, valid,
+        # not revoked/expired) — NOT that the device currently PASSES STRONG. The real
+        # DEVICE/STRONG verdict depends on verified-boot / RootOfTrust and Google's live
+        # check (use diagnostics/integrity_tuner.sh for the ground truth). So the card
+        # says "STRONG-ready", never a bare "STRONG" that would contradict a BASIC-only
+        # verdict in the PI checker.
+        _new_desc="🔑 $_title · ✅${_kb_strong:+ 🏅 STRONG-ready} | $_apps apps | 🛡️ $_patch"
       fi
     else
       _new_desc="❌ No keybox | $_apps apps | 🛡️ $_patch"

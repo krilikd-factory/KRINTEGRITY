@@ -80,6 +80,11 @@ for _legacy in specter; do
 done
 unset _legacy _lp
 
+# Move an existing store off the legacy /data/adb/specter name BEFORE we create
+# the new data dir, so keybox/config/backup survive the upgrade and no "specter"
+# folder is left behind in /data/adb.
+. "$MODPATH/lib/migrate_data.sh" 2>/dev/null && migrate_data_dir 2>/dev/null || true
+
 mkdir -p "$SPECTER_DIR" "$SPECTER_DIR/config" "$SPECTER_DIR/backup"
 touch "$SPECTER_DIR/.first_boot_pending"
 mkdir -p "$MODPATH/webroot/json"

@@ -10,7 +10,7 @@
   };
 
   var MOD = "/data/adb/modules/krintegrity";
-  var DATA = "/data/adb/specter";
+  var DATA = "/data/adb/krintegrity";
   var CFG_SH = MOD + "/webroot/common/cfg.sh";
   var JSON_DIR = MOD + "/webroot/json";
 
@@ -298,10 +298,55 @@
       if (I18N[LANG] && I18N[LANG][k] != null) el.setAttribute("placeholder", I18N[LANG][k]);
     });
     render();
+    fitBrand();
   }
 
   /* ------------------------------------------------------------- bridge I/O */
   function run(cmd) { return exec(cmd); }
+  // The root-manager WebUI bridge runs exec() synchronously on the UI thread, so a
+  // spinner or animation set right before a long command is never painted until the
+  // command returns (it "flashes at the end"). Yield two frames + a macrotask first so
+  // the browser commits the busy/animation state to the compositor; compositor-driven
+  // CSS animations (transform/opacity) then keep running through the blocking call.
+  function nextPaint() {
+    return new Promise(function (r) {
+      var done = false; function go() { if (!done) { done = true; r(); } }
+      requestAnimationFrame(function () { requestAnimationFrame(function () { setTimeout(go, 0); }); });
+      window.setTimeout(go, 120);   // fallback: a throttled rAF (hidden WebView) must never hang the busy state
+    });
+  }
+  // Fit the brand title to the room beside it: the largest size at which the FULL word still
+  // fits the slot (actions cluster → brand-text left edge). On a narrow phone it floors so
+  // nothing is clipped ("буквы не хватает"); on a wide screen (Pixel Fold, tablet) it grows to
+  // fill the empty space instead of sitting tiny. The sub-line tracks it at ~0.56×.
+  function fitBrand() {
+    var n = document.querySelector(".brand-name");
+    var bt = document.querySelector(".brand-text");
+    var ha = document.querySelector(".header-actions");
+    if (!n || !bt || !ha) return;
+    var avail = ha.getBoundingClientRect().left - bt.getBoundingClientRect().left - 12;
+    if (avail < 30) return;
+    var cs = window.getComputedStyle(n);
+    var probe = document.createElement("span");
+    probe.style.cssText = "position:absolute;left:-9999px;top:-9999px;white-space:nowrap;" +
+      "visibility:hidden;font-size:100px;font-weight:" + cs.fontWeight +
+      ";letter-spacing:" + cs.letterSpacing + ";text-transform:" + cs.textTransform +
+      ";font-family:" + cs.fontFamily;
+    probe.textContent = n.textContent;
+    document.body.appendChild(probe);
+    var perPx = probe.getBoundingClientRect().width / 100;
+    document.body.removeChild(probe);
+    if (!perPx) return;
+    var size = Math.floor(avail / perPx);
+    if (size < 11) size = 11; else if (size > 26) size = 26;
+    n.style.fontSize = size + "px";
+    var sub = document.querySelector(".brand-sub");
+    if (sub) {
+      var ss = Math.round(size * 0.56);
+      if (ss < 8) ss = 8; else if (ss > 14) ss = 14;
+      sub.style.fontSize = ss + "px";
+    }
+  }
   function readFile(path) {
     return run("cat " + path + " 2>/dev/null").then(function (r) {
       return (r && r.code === 0) ? r.stdout : "";
@@ -697,25 +742,37 @@
       if (hd) hd.textContent = stages[si];
       if (bar) bar.setAttribute("data-step", String(Math.min(si + 1, 5)));
     }, 1500);
-    function stop() {
+    var started = Date.now();
+    var MIN_RITE_MS = 2600;                         // keep the aura lit long enough to be seen
+    function stopNow() {
       window.clearInterval(timer);
       if (bar) { bar.hidden = true; bar.setAttribute("data-step", "0"); }
       if (hero) hero.classList.remove("rite-active");
     }
+    function finish(after) {
+      var wait = MIN_RITE_MS - (Date.now() - started); if (wait < 0) wait = 0;
+      window.setTimeout(function () { stopNow(); after(); }, wait);
+    }
+    // Paint the ignited aura to the compositor BEFORE the synchronous bridge call,
+    // so the animation runs through the long exec instead of only flashing at the end.
+    nextPaint().then(function () {
     run("sh " + MOD + "/action.sh 2>&1").then(function (r) {
-      stop();
-      setBusy(btn, false);
-      if (r.code === 124) toast(t("rite_bg"));
-      else if (r.code === 0 || (r.stdout || "").indexOf("pipeline completed") >= 0) toast(t("rite_done"));
-      else toast(t("toast_err"), "err");
-      refresh();
-    }, function () { stop(); setBusy(btn, false); toast(t("toast_err"), "err"); });
+      finish(function () {
+        setBusy(btn, false);
+        if (r.code === 124) toast(t("rite_bg"));
+        else if (r.code === 0 || (r.stdout || "").indexOf("pipeline completed") >= 0) toast(t("rite_done"));
+        else toast(t("toast_err"), "err");
+        refresh();
+      });
+    }, function () { finish(function () { setBusy(btn, false); toast(t("toast_err"), "err"); }); });
+    });
   }
 
   function featureRun(btn, cmd, okMsg, opts) {
     opts = opts || {};
     if (btn.classList.contains("busy")) return;
     setBusy(btn, true);
+    nextPaint().then(function () {
     run(cmd).then(function (r) {
       setBusy(btn, false);
       if (opts.okCheck) { if (opts.okCheck(r)) toast(okMsg); else toast(opts.failMsg || t("toast_err"), "err"); }
@@ -724,6 +781,7 @@
       refresh();
       bumpDesc();
       if (typeof opts.then === "function") opts.then(r);
+    });
     });
   }
 
@@ -999,7 +1057,12 @@
     return readJSON(JSON_DIR + "/pif_devices.json").then(function (d) { S.devices = d; renderDevices(); });
   }
   function loadDevices(fresh) {
-    return run("sh " + MOD + "/features/pif_devices.sh list" + (fresh ? " --fresh" : "") + " 2>/dev/null")
+    var list = $("pif-device-sheet-list");
+    if (list) list.innerHTML = '<div class="note">' + t("toast_loading") + "</div>";
+    // Paint the loading note before the (blocking) list fetch, so the sheet never looks frozen.
+    return nextPaint().then(function () {
+      return run("sh " + MOD + "/features/pif_devices.sh list" + (fresh ? " --fresh" : "") + " 2>/dev/null");
+    })
       .then(function () { return readJSON(JSON_DIR + "/pif_devices.json"); })
       .then(function (d) { S.devices = d; renderDevices(); return d; });
   }
@@ -1031,9 +1094,11 @@
   function openDeviceSheet() {
     var sh = $("pif-device-sheet"); if (!sh) return;
     if (!S._devSeen) { S._devSeen = 1; }
-    if (!S.devices) loadDevicesCached().then(function () { if (!(S.devices && S.devices.devices && S.devices.devices.length)) loadDevices(true); });
+    // Open the sheet first so it is visible, then load the list (loadDevices paints its own
+    // loading note); otherwise the first open sits on a blocking fetch and looks frozen.
     if (typeof sh.showModal === "function") { try { sh.showModal(); } catch (e) { sh.setAttribute("open", ""); } }
     else sh.setAttribute("open", "");
+    if (!S.devices) loadDevicesCached().then(function () { if (!(S.devices && S.devices.devices && S.devices.devices.length)) loadDevices(true); }, function () { loadDevices(true); });
   }
   function applyDevice(product) {
     var sh = $("pif-device-sheet");
@@ -1360,8 +1425,8 @@
       b.addEventListener("click", function () { switchTo(b.getAttribute("data-view")); });
     });
     moveInd();
-    requestAnimationFrame(function () { var bar = document.querySelector(".tabbar"); if (bar) bar.classList.add("ind-anim"); });
-    window.addEventListener("resize", moveInd);
+    requestAnimationFrame(function () { var bar = document.querySelector(".tabbar"); if (bar) bar.classList.add("ind-anim"); fitBrand(); });
+    window.addEventListener("resize", function () { moveInd(); fitBrand(); });
 
     // overview
     $("btn-rite").addEventListener("click", doRite);

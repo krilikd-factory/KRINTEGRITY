@@ -83,7 +83,9 @@ fi
 # ---------------------------------------------------------------------------------------------
 MOD="/data/adb/modules/krintegrity"
 CFG="$MOD/webroot/common/cfg.sh"
-SPECTER="/data/adb/specter"
+# Data dir: v2.2.16+ uses /data/adb/krintegrity; older installs still have
+# /data/adb/specter. Auto-detect so the tuner works before and after the upgrade.
+SPECTER="/data/adb/krintegrity"; [ -d "$SPECTER" ] || { [ -d /data/adb/specter ] && SPECTER="/data/adb/specter"; }
 KM_VAL="$SPECTER/config/val/keystore_manager.val"
 TS_SECPAT="/data/adb/tricky_store/security_patch.txt"
 TS_KEYBOX="/data/adb/tricky_store/keybox.xml"
@@ -876,7 +878,7 @@ base=$(sed -n 's/^baseline_engine=//p' "$S" | head -n1)
 att=$(sed -n 's/^boot_attempts=//p' "$S" | head -n1); att=${att:-0}; att=$((att+1))
 if grep -q '^boot_attempts=' "$S"; then sed -i "s/^boot_attempts=.*/boot_attempts=$att/" "$S" 2>/dev/null; else echo "boot_attempts=$att" >> "$S"; fi
 if [ "$att" -ge 3 ]; then
-    [ -n "$base" ] && printf '%s' "$base" > /data/adb/specter/config/val/keystore_manager.val 2>/dev/null
+    [ -n "$base" ] && printf '%s' "$base" > /data/adb/krintegrity/config/val/keystore_manager.val 2>/dev/null
     echo "$(date 2>/dev/null) bootloop on '$pend' -> reverted engine to '$base' (attempt $att)" >> "$STATE/events.log" 2>/dev/null
     if grep -q '^status=' "$S"; then sed -i "s/^status=.*/status=aborted_bootloop/" "$S" 2>/dev/null; fi
     rm -f /data/adb/service.d/krintegrity_sweep_resume.sh /data/adb/post-fs-data.d/krintegrity_sweep_guard.sh 2>/dev/null

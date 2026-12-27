@@ -7,6 +7,10 @@ MODDIR=${0%/*}
 . "$MODDIR/lib/common.sh"
 export ROOT_SOL
 
+# Move state off the legacy /data/adb/specter name before anything reads it
+# (safety net in case post-fs-data.sh did not run this boot).
+. "$MODDIR/lib/migrate_data.sh" 2>/dev/null && migrate_data_dir 2>/dev/null || true
+
 # Remove first-boot token immediately on EVERY boot so it never
 # persists if we crash/hang before the first-boot block
 _specter_first_boot=0

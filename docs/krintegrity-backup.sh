@@ -24,7 +24,7 @@ copy() {
 # 1. keystore: keybox.xml, target.txt, security_patch.txt и пр.
 copy /data/adb/tricky_store
 # 2. пульт Specter/KRINTEGRITY (конфиг, тумблеры)
-copy /data/adb/specter
+copy /data/adb/krintegrity
 # 3. Play Integrity Fork — твой кастомный отпечаток и исключения
 mkdir -p "$STAGE/pif"
 for f in custom.pif.json custom.pif.prop custom.app_replace_list.txt \

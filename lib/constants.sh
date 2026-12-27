@@ -19,7 +19,7 @@ FALLBACK_KEYBOXES="Yuri/8"
 
 # -- Paths (defaults, overridable by env) --
 : "${MODULES_BASE:=/data/adb/modules}"
-: "${SPECTER_DIR:=/data/adb/specter}"
+: "${SPECTER_DIR:=/data/adb/krintegrity}"
 : "${CONFIG_DIR:=$SPECTER_DIR/config}"
 : "${TRICKY_DIR:=/data/adb/tricky_store}"
 # PIF location id: Fork renamed from playintegrityfix to playintegrityfork.

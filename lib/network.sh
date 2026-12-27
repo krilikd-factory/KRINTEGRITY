@@ -12,7 +12,7 @@ download() {
     _dl_url="$1" _dl_output="$2" _dl_sha256="$3" _dl_oldpath="$PATH"
     PATH="/data/adb/ap/bin:/data/adb/ksu/bin:/data/adb/magisk:/data/data/com.termux/files/usr/bin:$PATH"
     _dl_tmp="" _dl_code=1 _dl_try=0 _dl_ua="Specter/1.0"
-    _dl_tmp_dir="${SPECTER_DIR:-/data/adb/specter}/tmp"
+    _dl_tmp_dir="${SPECTER_DIR:-/data/adb/krintegrity}/tmp"
     mkdir -p "$_dl_tmp_dir" 2>/dev/null || true
     chmod 700 "$_dl_tmp_dir" 2>/dev/null || true
     _dl_err="$_dl_tmp_dir/.dl_err_$$"

@@ -1,5 +1,46 @@
 # KRINTEGRITY — Changelog
 
+## v2.2.16
+
+**No more Specter folder, a consecration that actually animates, an honest card, and a Google Play re-attestation that proves the fix.**
+
+### Changed
+- **The top brand title is now adaptive.** `KRINTEGRITY · Ложа аттестации` is sized to the room beside
+  it: large on a wide screen (Pixel Fold / tablet) where the bar used to show a lot of empty space, and
+  never clipped on a narrow phone (the whole word always fits). It re-fits on rotation / fold.
+- **The control-plane data dir moved off the "specter" name.** State now lives in
+  `/data/adb/krintegrity` (was `/data/adb/specter`), so there is no `specter` folder left in
+  `/data/adb`. Existing installs are migrated automatically on the first upgraded install/boot
+  (`lib/migrate_data.sh`, run from `customize.sh`, `post-fs-data.sh` and `service.sh`): the keybox,
+  config, backups and logs are moved across intact. The vendored native probe only ever carried
+  `/data/adb/specter` as an unused fallback default — it always receives the live dir as an argument,
+  so it never recreates the old folder.
+- **Honest module card.** The card now shows `🏅 STRONG-ready` (the keybox is STRONG-capable), never a
+  bare `🏅 STRONG` that read as "the device passes STRONG". The real DEVICE/STRONG verdict depends on
+  verified-boot / RootOfTrust and Google's live check — use the PI checker or
+  `diagnostics/integrity_tuner.sh` for the ground truth.
+
+### Fixed
+- **The consecration animation plays DURING the rite, not just at the end.** The root-manager WebUI
+  bridge runs `exec()` synchronously on the UI thread, so the aura/spinner set right before a long
+  command never got a frame to paint until the command returned ("flashed at the end"). The rite now
+  forces a committed paint frame before the blocking call (so the compositor-driven aura runs through
+  it) and holds the animation for a minimum visible duration.
+- **The PIF device / fingerprint picker no longer looks frozen.** Opening the picker shows the sheet
+  immediately with a loading row, and every feature button paints its busy spinner before its
+  (blocking) command runs — the multi-second "hang with no animation" is gone.
+
+### Added
+- **Google Play re-attestation + report at the end of the rite.** The final rite step reports the live
+  Play Store / GMS state (and which PIF config is in use, including `/data/adb/pif.json`) and, off
+  first boot, force-stops GMS/Play and clears Play Store data so the next Play open re-runs the
+  integrity check and asks to sign in again — the visible proof the fix took. Only Play Store data and
+  the GMS cache are cleared; the Google account and the Wear OS (Galaxy Watch) pairing are preserved.
+  Governed by `toggle_action_play_reattest` (default on).
+- Manual settings are remembered by the rite: a pinned Pixel profile, a healthy chosen keybox and
+  manual app targets are kept; the automatic variant runs only where an auto toggle is on
+  (`toggle_auto_target`, keybox `--if-needed`, device `Авто`).
+
 ## v2.2.15
 
 **WebUI editors, a presentable masonic consecration, and a module card that is honest by itself.**

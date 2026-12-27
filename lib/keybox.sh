@@ -8,7 +8,7 @@
 # on their dates, so an expired root does not condemn the chain.
 keybox_cert_validity() {
   (
-    _kv_tmp="${SPECTER_DIR:-/data/adb/specter}/tmp"
+    _kv_tmp="${SPECTER_DIR:-/data/adb/krintegrity}/tmp"
     mkdir -p "$_kv_tmp" 2>/dev/null || { echo unknown; exit; }
     chmod 700 "$_kv_tmp" 2>/dev/null || true
     _kv_dir=$(mktemp -d "$_kv_tmp/specter-cert.XXXXXX") || { echo unknown; exit; }
@@ -108,7 +108,7 @@ keybox_leaf_expiry() {
   (
     _ke_file="$1"
     [ -f "$_ke_file" ] || exit 0
-    _ke_tmp="${SPECTER_DIR:-/data/adb/specter}/tmp"
+    _ke_tmp="${SPECTER_DIR:-/data/adb/krintegrity}/tmp"
     mkdir -p "$_ke_tmp" 2>/dev/null || exit 0
     chmod 700 "$_ke_tmp" 2>/dev/null || true
     _ke_dir=$(mktemp -d "$_ke_tmp/specter-exp.XXXXXX") || exit 0
@@ -191,7 +191,7 @@ keybox_is_aosp() {
 
 decode_keybox_blob() {
   _dkb_in="$1" _dkb_out="$2"
-  _dkb_tmp_dir="${SPECTER_DIR:-/data/adb/specter}/tmp"
+  _dkb_tmp_dir="${SPECTER_DIR:-/data/adb/krintegrity}/tmp"
   mkdir -p "$_dkb_tmp_dir" 2>/dev/null || return 1
   chmod 700 "$_dkb_tmp_dir" 2>/dev/null || true
   _dkb_tmp="$_dkb_tmp_dir/_dkb_$$.tmp"

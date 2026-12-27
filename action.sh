@@ -153,6 +153,17 @@ _force_keybox=$(cfg_get toggle_action_force_keybox 0)
   fi
   unset _ki
 
+  # Google Play re-attestation + report (owner request): the final rite step
+  # reports the live Play/GMS state and, off first boot, force-stops GMS/Play and
+  # clears Play Store data so the next Play open re-runs the integrity check and
+  # asks to sign in again — the visible proof the fix took. Governed by
+  # toggle_action_play_reattest (default 1); account + Wear pairing are preserved.
+  if _feature_should_run "play_report" 1; then
+    log_u "ACTION" ""
+    log_u "ACTION" "-> Google Play:"
+    SPECTER_FIRST_BOOT=$_first_boot sh "$MODDIR/features/play_report.sh" || log_w "ACTION" "Play report failed"
+  fi
+
   write_webui_state
   # Build the setup snapshot in a detached background process; the WebUI
   # serves the previous copy immediately and replaces it when this finishes.
