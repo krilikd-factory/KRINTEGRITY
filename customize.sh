@@ -97,7 +97,7 @@ print_next_steps() {
     de) _T="Fertig — All-in-One installiert (ein Modul)"
         _S1="Starte dein Gerät neu"
         _S2="Öffne die KRINTEGRITY-WebUI im Root-Manager"
-        _S3="Tippe „Gerät weihen\" → DEVICE / STRONG"
+        _S3="Tippe „Gerät weihen" → DEVICE / STRONG"
         _S4="Erste Weihe: ein kurzer Auto-Neustart (~5s)"
         _M="Das Siegel des Großen Baumeisters ist wahr" ;;
     es) _T="Listo — All-in-One instalado (un módulo)"
@@ -343,7 +343,25 @@ if [ -d "$OMK_SRC" ]; then
     "$OMK_SRC/libs/$ABI_DIR/keymint" "$OMK_SRC/libs/$ABI_DIR/inject" 2>/dev/null || true
   # State dir for the daemons' restart protocol + hot-update symlink.
   mkdir -p "$OMK_RESTART_DIR"
-  [ -e "$OMK_RESTART_DIR/omkdata" ] || ln -s "$OMK_DIR" "$OMK_RESTART_DIR/omkdata" 2>/dev/null || true
+  # omkdata must be a SYMLINK to $OMK_DIR. A legacy oh_my_keymint install could
+  # leave it as a REAL directory — stale shadow data the daemons would resolve
+  # instead of the engine data dir. Move the stale dir aside (never delete
+  # blindly) and relink; a symlink with the right target is left alone.
+  if [ -L "$OMK_RESTART_DIR/omkdata" ]; then
+    _od_tgt=$(readlink "$OMK_RESTART_DIR/omkdata" 2>/dev/null)
+    if [ "$_od_tgt" != "$OMK_DIR" ]; then
+      rm -f "$OMK_RESTART_DIR/omkdata" 2>/dev/null || true
+      ln -s "$OMK_DIR" "$OMK_RESTART_DIR/omkdata" 2>/dev/null || true
+    fi
+    unset _od_tgt
+  elif [ -d "$OMK_RESTART_DIR/omkdata" ]; then
+    if mv "$OMK_RESTART_DIR/omkdata" "$OMK_RESTART_DIR/omkdata.legacy" 2>/dev/null; then
+      ui_print "- Legacy omkdata dir moved to omkdata.legacy; relinked to engine data"
+    fi
+    ln -s "$OMK_DIR" "$OMK_RESTART_DIR/omkdata" 2>/dev/null || true
+  else
+    ln -s "$OMK_DIR" "$OMK_RESTART_DIR/omkdata" 2>/dev/null || true
+  fi
   rm -f "$OMK_RESTART_DIR/restart.keymint" "$OMK_RESTART_DIR/restart.injector" \
         "$OMK_RESTART_DIR/restart.all" 2>/dev/null || true
   # Keystore data dir; the bundled keybox/injector are seeded (and chowned to
