@@ -28,8 +28,8 @@ A=$(mktemp -d)
   log_d() { :; }; log_i() { :; }; log_w() { :; }; log_e() { :; }
   cfg_get() { _v=""; [ -f "$CONFIG_DIR/val/$1.val" ] && IFS= read -r _v < "$CONFIG_DIR/val/$1.val" || true; printf '%s' "${_v:-$2}"; }
   cfg_set() { mkdir -p "$CONFIG_DIR/val"; printf '%s' "$2" > "$CONFIG_DIR/val/$1.val"; }
-  # Pull the contiguous pin-helper block (enabled..device_salt) straight from the lib.
-  eval "$(awk '/^keybox_pin_enabled\(\) \{/{f=1} f{print} /^keybox_device_salt\(\) \{/{g=1} g&&/^\}/{f=0;g=0}' "$ROOT/lib/keybox.sh")"
+  # Pull the contiguous pin-helper block (enabled..adopt_current) straight from the lib.
+  eval "$(awk '/^keybox_pin_enabled\(\) \{/{f=1} f{print} /^keybox_pin_adopt_current\(\) \{/{g=1} g&&/^\}/{f=0;g=0}' "$ROOT/lib/keybox.sh")"
 
   keybox_pin_enabled && echo "  ✓ pin enabled by default" || { echo "  ✗ pin not enabled by default"; exit 1; }
 
@@ -55,6 +55,25 @@ A=$(mktemp -d)
   cfg_set toggle_keybox_pin 0
   keybox_pin_write "SER-OFF" "TAKR" "2" "$A/kb.xml"
   [ -z "$(keybox_pinned_serial)" ] && echo "  ✓ disabled pin is a no-op" || echo "  ✗ wrote a pin while disabled"
+
+  # Adopt: bind an already-installed healthy keybox when nothing is pinned yet.
+  cfg_set toggle_keybox_pin 1
+  keybox_pin_clear
+  keybox_cert_validity() { echo valid; }
+  decode_keybox_serial() { echo "ADOPT-SER"; }
+  printf 'kb' > "$A/kb.xml"
+  keybox_pin_adopt_current "$A/kb.xml"
+  [ "$(keybox_pinned_serial)" = "ADOPT-SER" ] && echo "  ✓ adopt binds healthy current keybox" || echo "  ✗ adopt failed [$(keybox_pinned_serial)]"
+  # Adopt is a no-op once a pin already exists (never overwrites a live pin).
+  decode_keybox_serial() { echo "OTHER"; }
+  keybox_pin_adopt_current "$A/kb.xml"
+  [ "$(keybox_pinned_serial)" = "ADOPT-SER" ] && echo "  ✓ adopt no-op when already pinned" || echo "  ✗ adopt overwrote the pin"
+  # Adopt refuses an invalid-cert keybox (never binds a dead one).
+  keybox_pin_clear
+  keybox_cert_validity() { echo expired; }
+  decode_keybox_serial() { echo "EXP"; }
+  keybox_pin_adopt_current "$A/kb.xml"
+  [ -z "$(keybox_pinned_serial)" ] && echo "  ✓ adopt skips invalid-cert keybox" || echo "  ✗ adopted an invalid keybox"
 ) || fail=1
 rm -rf "$A"
 

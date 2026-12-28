@@ -81,6 +81,10 @@ if decode_keybox_blob "$TEMP_FILE" "$DECODE_FILE" 2>/dev/null && [ -s "$DECODE_F
   esac
 fi
 
+# Device-pin (#46 B): adopt an already-installed healthy keybox as the pin if none is
+# set yet (first run after adding the pin feature) — no reinstall, no rotation.
+keybox_pin_adopt_current "$KSM_KEYBOX"
+
 # Device-pin (#46 B): if the device is pinned to a keybox but the installed one was
 # LOST — missing, or reset to the AOSP placeholder (a manager "restore module", a wipe
 # of /data/misc/keystore, an OTA) — reinstall the exact pinned bytes saved at pin time

@@ -67,7 +67,9 @@ Google Play once. You consecrate the device once — DEVICE/STRONG is then resto
   browser and returns you to the Device tab — not Overview — right where you left off.)*
 - **Привязка keybox к устройству + сверка RootOfTrust.** Новый тумблер (Keybox → «Привязка keybox
   к устройству», ВКЛ по умолчанию) закрепляет один исправный keybox за устройством: его байты
-  сохраняются в `backup/keybox.pinned.xml`, а авто-выбор из каталога становится детерминированным
+  сохраняются в `backup/keybox.pinned.xml` (и восстанавливаются, если keybox потерян — сброс/AOSP),
+  уже установленный исправный keybox закрепляется автоматически при первом запуске (без переустановки),
+  а авто-выбор из каталога становится детерминированным
   (устойчивый per-device salt вместо случайного) — модуль больше не «перебирает» keybox от загрузки
   к загрузке, и это убирает заметную детекторам ротацию. Замена происходит ТОЛЬКО при реальном
   событии: отзыв Google, истечение сертификата/RKP или подкладка AOSP-заглушки; при
@@ -77,7 +79,9 @@ Google Play once. You consecrate the device once — DEVICE/STRONG is then resto
   system = vendor, `vbmeta.digest` = vb_hash) и честно помечает противоречие — ничего при этом
   не переписывая (verified_boot_state и device_locked остаются за движком). *(New Keybox toggle
   "Pin keybox to this device" (on by default) binds one healthy keybox to the device — its bytes are
-  kept in `backup/keybox.pinned.xml` and the catalog auto-pick becomes deterministic (a stable
+  kept in `backup/keybox.pinned.xml` (and restored if the keybox is lost — reset/AOSP), an
+  already-installed healthy keybox is adopted automatically on first run (no reinstall), and the
+  catalog auto-pick becomes deterministic (a stable
   per-device salt, not random), so the module stops churning keyboxes across boots and removes a
   detectable rotation tell. It rotates ONLY on a real event — Google revocation, cert/RKP expiry
   or an AOSP-placeholder fallback — and keeps the pinned keybox when offline/unknown

@@ -459,6 +459,28 @@ keybox_device_salt() {
   unset _kds_f _kds_v _kds_hex
 }
 
+# One-time pin adoption (#46 B): when pinning is on but nothing is pinned yet and the
+# installed keybox is healthy (valid cert, not the AOSP placeholder), bind THAT keybox
+# to the device. This lets an already-good keybox — one installed before the pin
+# feature existed — become the device pin on the next boot with no user action and
+# without re-downloading/rotating it. Cert validity is checked live from the file, so
+# it works even before keybox_info.json is refreshed. A dead/AOSP keybox is left alone.
+keybox_pin_adopt_current() {  # <active-keybox-path>
+  _kpa_box="$1"
+  if ! keybox_pin_enabled; then unset _kpa_box; return 0; fi
+  if [ -n "$(keybox_pinned_serial)" ]; then unset _kpa_box; return 0; fi
+  if [ -z "$_kpa_box" ] || [ ! -f "$_kpa_box" ] || keybox_is_aosp "$_kpa_box" 2>/dev/null; then
+    unset _kpa_box; return 0; fi
+  if [ "$(keybox_cert_validity "$_kpa_box" 2>/dev/null || echo unknown)" != "valid" ]; then
+    unset _kpa_box; return 0; fi
+  _kpa_ser=$(decode_keybox_serial "$_kpa_box" 2>/dev/null || echo "")
+  if [ -n "$_kpa_ser" ]; then
+    keybox_pin_write "$_kpa_ser" "" "" "$_kpa_box"
+    log_i "KEYBOX" "Adopted installed keybox as the device pin"
+  fi
+  unset _kpa_box _kpa_ser
+}
+
 find_kmInstallKeybox() {
   _fk_abi=$(getprop ro.product.cpu.abi 2>/dev/null || echo "arm64")
   _fk_lib_dir="/vendor/lib64"
