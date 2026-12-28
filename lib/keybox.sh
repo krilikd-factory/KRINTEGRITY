@@ -633,3 +633,105 @@ keybox_latest_for_provider() {
   echo "$_klp_ver"
   unset _klp_hist _klp_prov _klp_entries _klp_ver
 }
+
+# keybox_rkp_provisioning <keybox-file>
+# Reads the RKP provisioning extension (OID 1.3.6.1.4.1.11129.2.1.30) from the
+# first certificate in the chain that carries it and prints "brand|vb_state"
+# (e.g. "nubia|orange"). Both are recorded INSIDE the Google-signed chain at
+# provisioning time, so they cannot be patched — a keybox provisioned on an
+# unlocked (orange) or foreign-brand donor is what detectors flag as the
+# "VB KEY MISMATCH" / RKP-manufacturer contradiction. Prints nothing and
+# returns 1 when no provisioning metadata is found (never guesses).
+keybox_rkp_provisioning() {
+  _krp_file="$1"
+  [ -f "$_krp_file" ] || return 1
+  _krp_dir="${TMPDIR:-/data/local/tmp}/.krp.$$"
+  rm -rf "$_krp_dir" 2>/dev/null
+  mkdir -p "$_krp_dir" 2>/dev/null || { unset _krp_file _krp_dir; return 1; }
+  sed 's/-----BEGIN CERTIFICATE-----/\n-----BEGIN CERTIFICATE-----\
+/g; s/-----END CERTIFICATE-----/\n-----END CERTIFICATE-----\
+/g' "$_krp_file" |
+    awk -v d="$_krp_dir" '
+      /-----BEGIN CERTIFICATE-----/ { inside=1; n++; next }
+      /-----END CERTIFICATE-----/ { inside=0; next }
+      inside { print > (d "/cert" n ".pem") }
+    '
+  _krp_out=""
+  for _krp_c in "$_krp_dir"/cert*.pem; do
+    [ -f "$_krp_c" ] || continue
+    _krp_hex=$(sed 's/^[[:space:]]*//' "$_krp_c" | grep -v 'CERTIFICATE' | tr -d '\n' |
+      base64 -d 2>/dev/null | od -v -tx1 | awk 'BEGIN{ORS=""} {for(i=2;i<=NF;i++) printf "%s", $i}')
+    [ -n "$_krp_hex" ] || continue
+    case "$_krp_hex" in
+      *2b06010401d67902011e*) ;;
+      *) continue ;;
+    esac
+    _krp_out=$(awk '
+      function bval(pos) { return strtonum_hex(substr(h, pos, 2)) }
+      function strtonum_hex(s,   i, d, v) {
+        v = 0
+        for (i = 1; i <= length(s); i++) { d = index("0123456789abcdef", substr(s, i, 1)) - 1; if (d < 0) return -1; v = v * 16 + d }
+        return v
+      }
+      function cbor_head(pos,   ib) {
+        ib = bval(pos); pos += 2
+        c_major = int(ib / 32); c_ai = ib % 32
+        if (c_ai < 24) { c_len = c_ai }
+        else if (c_ai == 24) { c_len = bval(pos); pos += 2 }
+        else if (c_ai == 25) { c_len = strtonum_hex(substr(h, pos, 4)); pos += 4 }
+        else if (c_ai == 26) { c_len = strtonum_hex(substr(h, pos, 8)); pos += 8 }
+        else if (c_ai == 27) { c_len = strtonum_hex(substr(h, pos, 16)); pos += 16 }
+        else { c_len = -1 }
+        c_next = pos
+      }
+      function cbor_skip(pos,   i, n, m) {
+        cbor_head(pos); pos = c_next
+        m = c_major; n = c_len
+        if (m == 0 || m == 1) return pos
+        if (m == 7) return pos
+        if (m == 2 || m == 3) return pos + n * 2
+        if (m == 6) return cbor_skip(pos)
+        if (m == 4) { for (i = 0; i < n; i++) pos = cbor_skip(pos); return pos }
+        if (m == 5) { for (i = 0; i < n * 2; i++) pos = cbor_skip(pos); return pos }
+        return -1
+      }
+      function cbor_text(pos,   i) {
+        cbor_head(pos)
+        if (c_major != 3 || c_len < 0 || c_len > 64) { r_ok = 0; return }
+        r_text = ""
+        for (i = 0; i < c_len; i++) r_text = r_text sprintf("%c", bval(c_next + i * 2))
+        r_ok = 1
+      }
+      BEGIN {
+        h = ARGV[1]; ARGV[1] = ""
+        p = index(h, "2b06010401d67902011e")
+        if (p == 0) exit 1
+        pos = p + 20
+        if (bval(pos) != 4) exit 1
+        pos += 2
+        lb = bval(pos); pos += 2
+        if (lb >= 128) pos += (lb - 128) * 2
+        cbor_head(pos)
+        if (c_major != 5) exit 1
+        n = c_len; pos = c_next
+        brand = ""; vb = ""
+        for (i = 0; i < n; i++) {
+          cbor_head(pos)
+          key = (c_major == 0) ? c_len : -1
+          pos = c_next
+          if (key == 3 || key == 8) {
+            cbor_text(pos)
+            if (r_ok) { if (key == 3) brand = r_text; else vb = r_text }
+          }
+          pos = cbor_skip(pos)
+        }
+        printf "%s|%s", brand, vb
+      }
+    ' "$_krp_hex")
+    [ -n "$_krp_out" ] && break
+  done
+  rm -rf "$_krp_dir" 2>/dev/null
+  [ -n "$_krp_out" ] || { unset _krp_file _krp_dir _krp_c _krp_hex _krp_out; return 1; }
+  printf '%s\n' "$_krp_out"
+  unset _krp_file _krp_dir _krp_c _krp_hex _krp_out
+}
