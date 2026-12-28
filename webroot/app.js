@@ -1820,14 +1820,17 @@
     // Swipe left/right between tabs (like AutoSystemBoost): overview ↔ keybox ↔ engine ↔ device.
     (function () {
       var ORDER = ["overview", "keybox", "engine", "device"];
-      var x0 = null, y0 = null, t0 = 0, tracking = false, onBar = false, swiped = false;
+      var x0 = null, y0 = null, t0 = 0, tracking = false, swiped = false;
       function cur() { var i = ORDER.indexOf(document.documentElement.getAttribute("data-view")); return i < 0 ? 0 : i; }
       document.addEventListener("touchstart", function (e) {
+        // Clear any stale suppression FIRST. A swipe past the touch slop makes Chromium drop the
+        // trailing click, so `swiped` set on the last swipe may never have been consumed; without
+        // this reset it would swallow this new, deliberate tap (a "tap twice" bug on the tab bar).
+        swiped = false;
         if (e.touches && e.touches.length > 1) { tracking = false; return; }
         if (document.querySelector("dialog[open]")) { tracking = false; x0 = null; return; }
         var tg = e.target;
         if (tg && tg.closest && tg.closest("input,select,textarea,[type=range],iframe,.picker-list")) { tracking = false; x0 = null; return; }
-        onBar = !!(tg && tg.closest && tg.closest(".tabbar"));
         var t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; t0 = Date.now(); tracking = true;
       }, { passive: true });
       document.addEventListener("touchend", function (e) {
@@ -1836,11 +1839,14 @@
         var dx = t.clientX - x0, dy = t.clientY - y0, dt = Date.now() - t0; x0 = y0 = null;
         if (dt > 800 || Math.abs(dx) < 55 || Math.abs(dy) > Math.abs(dx) * 0.6) return;
         var i = cur(), ni = dx < 0 ? Math.min(ORDER.length - 1, i + 1) : Math.max(0, i - 1);
-        if (ni !== i) { if (onBar) swiped = true; clearTab(); switchTo(ORDER[ni]); }
+        // Arm suppression on ANY tab-changing swipe (bar or content): if the WebView then
+        // synthesizes one trailing click it must not fall through onto a control in the view we
+        // just swapped in (e.g. a toggle or the rite button). touchstart above re-arms per gesture.
+        if (ni !== i) { swiped = true; clearTab(); switchTo(ORDER[ni]); }
       }, { passive: true });
       document.addEventListener("click", function (e) {
-        if (!swiped) return; swiped = false;
-        if (e.target && e.target.closest && e.target.closest(".tabbar")) { e.stopPropagation(); e.preventDefault(); }
+        if (!swiped) return; swiped = false;   // swallow only the single trailing click of the swipe
+        e.stopPropagation(); e.preventDefault();
       }, true);
     })();
 
