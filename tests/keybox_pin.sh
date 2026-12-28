@@ -128,15 +128,17 @@ expect() { # label expected  sysP venP vbs ds fl dig trustP trustH pifP
 H=abcdef01abcdef01
 expect "coherent"        pass "2025-11-05" "2025-11-05" green  locked   1 "$H" "2025-11-05" "$H" "2025-11-05"
 expect "unlocked boot"   fail "2025-11-05" "2025-11-05" orange unlocked 0 "$H" "2025-11-05" "$H" "2025-11-05"
-expect "boot-hash drift" fail "2025-11-05" "2025-11-05" green  locked   1 "DEADBEEF00000000" "2025-11-05" "$H" "2025-11-05"
 expect "first boot"      warn "" "" "" "" "" "" "" "" ""
-expect "pif patch drift" warn "2025-11-05" "2025-11-05" green  locked   1 "$H" "2025-11-05" "$H" "2025-10-05"
+# PIF-profile patch vs system patch is an internal config, not a detector-observable
+# prop, and drifts benignly (profile older than a freshly-patched build) -> NOT flagged.
+expect "pif drift ignored" pass "2025-11-05" "2025-11-05" green  locked   1 "$H" "2025-11-05" "$H" "2025-10-05"
 # sys!=vendor is a normal OEM state -> soft drift (warn), never a hard contradiction.
 expect "sys!=vendor"     warn "2025-11-05" "2025-09-05" green  locked   1 "$H" "2025-11-05" "$H" "2025-11-05"
-# boot-hash case/0x normalisation: uppercase+0x vs lowercase bare, same value -> coherent.
-expect "hash case-fold"  pass "2025-11-05" "2025-11-05" green  locked   1 "0xABCDEF01ABCDEF01" "2025-11-05" "abcdef01abcdef01" "2025-11-05"
-# [trust].security_patch = token 'latest' must NOT warn against a real date.
-expect "engine auto tok" pass "2025-11-05" "2025-11-05" green  locked   1 "$H" "latest" "$H" "2025-11-05"
+# vb_hash != vbmeta.digest must NOT fail: the engine owns vb_hash; a live detector
+# confirmed the attested boot hash matches the prop, so the check is gone entirely.
+expect "vbhash differs"  pass "2025-11-05" "2025-11-05" green  locked   1 "DEADBEEF00000000" "2025-11-05" "$H" "2025-11-05"
+# [trust].security_patch drift from system is internal, not observable -> NOT flagged.
+expect "engine patch ignored" pass "2025-11-05" "2025-11-05" green  locked   1 "$H" "2099-01-01" "$H" "2025-11-05"
 # prop handler OFF: module does not own boot-state -> raw unlocked values are NOT a fail.
 C_PH=0 expect "prop-handler off" pass "2025-11-05" "2025-11-05" orange unlocked 0 "$H" "2025-11-05" "$H" "2025-11-05"
 rm -rf "$B"

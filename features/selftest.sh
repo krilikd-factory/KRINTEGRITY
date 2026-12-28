@@ -110,28 +110,18 @@ else
   add rite warn "no action log yet"
 fi
 
-# 10 — RootOfTrust <-> profile coherence (#46 A). FLAG-ONLY: compares the identity
-# KRINTEGRITY feeds the engine ([trust] in config.toml) and the boot props it sets
-# against each other — NOT against the real unlocked hardware, since a forged
-# green/locked RootOfTrust is the whole point on an unlocked/RKP device. It never
-# rewrites anything (verified_boot_state/device_locked are engine-owned). Every
-# probe is guarded so set -e cannot abort the run; unreadable fields warn, never fail.
-detect_keystore_manager 2>/dev/null || true
-_c_tp=$(ksm_get_trust_field security_patch 2>/dev/null || echo "")
-_c_th=$(ksm_get_trust_field vb_hash 2>/dev/null || echo "")
+# 10 — RootOfTrust <-> profile coherence (#46 A). FLAG-ONLY: checks that the boot-state
+# KRINTEGRITY presents is a self-consistent green/locked WHEN the module owns those props,
+# and that the two live security-patch props agree. It does NOT measure against the real
+# unlocked hardware (a forged green/locked RootOfTrust is the whole point on an
+# unlocked/RKP device) and never rewrites anything (verified_boot_state/device_locked are
+# engine-owned). Every probe is guarded so set -e cannot abort the run; unreadable
+# boot-state warns, never fails.
 _c_sp=$(getprop ro.build.version.security_patch 2>/dev/null || echo "")
 _c_vp=$(getprop ro.vendor.build.security_patch 2>/dev/null || echo "")
 _c_vbs=$(getprop ro.boot.verifiedbootstate 2>/dev/null || echo "")
 _c_ds=$(getprop ro.boot.vbmeta.device_state 2>/dev/null || echo "")
 _c_fl=$(getprop ro.boot.flash.locked 2>/dev/null || echo "")
-_c_dig=$(getprop ro.boot.vbmeta.digest 2>/dev/null || echo "")
-_c_pifp=""
-for _c_pf in $(pif_prop_candidates 2>/dev/null); do
-  if [ -f "$_c_pf" ]; then
-    case "$_c_pf" in *.prop) _c_pifp=$(sed -n 's/^SECURITY_PATCH=//p' "$_c_pf" 2>/dev/null | head -1) ;; esac
-    if [ -n "$_c_pifp" ]; then break; fi
-  fi
-done
 # Boot-state props are only KRINTEGRITY's to answer for when it is set to write them.
 # With the prop handler or the boot-state step turned off, verifiedbootstate /
 # device_state / flash.locked are the user's own config (the engine still forges the
@@ -146,23 +136,14 @@ if [ "$_c_pown" = "1" ]; then
   if [ -n "$_c_fl" ]  && [ "$_c_fl" != "1" ]; then _c_bad="$_c_bad flash.locked=$_c_fl"; fi
   if [ -z "$_c_vbs$_c_ds$_c_fl" ]; then _c_warn="$_c_warn bootstate-unreadable"; fi
 fi
-# vb_hash vs vbmeta.digest: normalise an 0x/0X prefix and letter-case on BOTH sides
-# first, so a pure representation difference is not mistaken for a real mismatch
-# (boot_hash.sh lower-cases the prop side, but the engine's vb_hash case is not fixed).
-_c_th2=$(printf '%s' "$_c_th" | sed 's/^0[xX]//' | tr 'ABCDEF' 'abcdef')
-_c_dig2=$(printf '%s' "$_c_dig" | sed 's/^0[xX]//' | tr 'ABCDEF' 'abcdef')
-if [ -n "$_c_th2" ] && [ -n "$_c_dig2" ] && [ "$_c_th2" != "$_c_dig2" ]; then _c_bad="$_c_bad vbmeta.digest!=vb_hash"; fi
-# system vs vendor security-patch legitimately differ on many OEMs and until the rite's
-# snapshot-gated replay fires; the engine attests from [trust].security_patch, not these
-# raw props — so a divergence is a soft drift, never a RootOfTrust contradiction.
+# Only flag inputs a real attestation detector can actually read. The engine owns the
+# RootOfTrust it attests (vb_hash, [trust].security_patch) and need not mirror raw device
+# props — on a working STRONG device those "mismatches" are expected, and a live detector
+# confirmed the attested boot hash already matches ro.boot.vbmeta.digest — so they are NOT
+# compared here (comparing them produced false contradictions, and nothing in the shell
+# layer could reconcile them anyway). system vs vendor security-patch are both live,
+# readable props that legitimately differ on many OEMs, so a divergence is a soft drift.
 if [ -n "$_c_sp" ] && [ -n "$_c_vp" ] && [ "$_c_sp" != "$_c_vp" ]; then _c_warn="$_c_warn sys!=vendor-patch"; fi
-if [ -n "$_c_pifp" ] && [ -n "$_c_sp" ] && [ "$_c_pifp" != "$_c_sp" ]; then _c_warn="$_c_warn pif-patch!=sys"; fi
-# [trust].security_patch may legitimately be the token auto/latest (resolved by the
-# engine), which never equals a YYYY-MM-DD date — compare only when it IS a real date.
-case "${_c_tp%% *}" in
-  [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9])
-    if [ -n "$_c_sp" ] && [ "${_c_tp%% *}" != "$_c_sp" ]; then _c_warn="$_c_warn engine-patch!=sys"; fi ;;
-esac
 if [ -n "$_c_bad" ]; then add rot_pif fail "contradiction:$_c_bad"
 elif [ -n "$_c_warn" ]; then add rot_pif warn "soft drift:$_c_warn"
 else add rot_pif pass "attestation inputs coherent"
