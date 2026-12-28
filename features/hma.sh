@@ -153,6 +153,19 @@ fi
 _hma_appconfig_json > "$_hma_default"
 _hma_appconfig_json no-detectors > "$_hma_default6"
 
+# Generation mode (owner cfg hma_scope_mode):
+#   detectors (default) — only apps that can actually complain about root:
+#     the detector_apps preset from HMA-OSS' own preset cache, plus optional
+#     owner additions in $SPECTER_DIR/hma_targets.txt. Blanket-hiding every
+#     user app breaks file saving in managers (Solid Explorer) for apps that
+#     never check root — that is what the old default produced.
+#   all — legacy blanket: every user app becomes a hiding target.
+# In both modes existing scope entries (the owner's curation) are kept by the
+# merge; only ADDITIONS differ. Optional cleanup of the legacy blanket lives
+# behind cfg hma_prune_non_detectors (default 0).
+_hma_gen_mode=$(cfg_get hma_scope_mode detectors)
+case "$_hma_gen_mode" in detectors|all) ;; *) _hma_gen_mode=detectors ;; esac
+
 _hma_scope_mode="merge"
 if [ -n "${_hma_custom_file:-}" ]; then
   _hua_bl=""
@@ -189,8 +202,35 @@ if [ -n "${_hma_custom_file:-}" ]; then
   ' "$_hma_custom_file" > "$_hma_user"
   rm -f "$_hma_custom_file" 2>/dev/null || true
   _hma_scope_mode="replace"
-else
+elif [ "$_hma_gen_mode" = "all" ]; then
   _hma_user_apps "$_hma_exclude" > "$_hma_user"
+else
+  { cat "$_hma_detectors" 2>/dev/null
+    if [ -f "$SPECTER_DIR/hma_targets.txt" ]; then
+      cat "$SPECTER_DIR/hma_targets.txt" 2>/dev/null
+    fi
+  } | awk -v hma="$HMAOSS_PKG" -v exclude_file="$_hma_exclude" '
+    BEGIN {
+      if (exclude_file != "") {
+        while ((getline ex < exclude_file) > 0) {
+          gsub(/\r/, "", ex); gsub(/^[ \t]+/, "", ex); gsub(/[ \t]+$/, "", ex)
+          sub(/[ \t].*$/, "", ex)
+          if (ex != "" && ex !~ /^#/) excluded[ex] = 1
+        }
+        close(exclude_file)
+      }
+    }
+    {
+      gsub(/\r/, ""); gsub(/^[ \t]+/, ""); gsub(/[ \t]+$/, ""); sub(/[ \t].*$/, "")
+      if ($0 == "" || $0 ~ /^#/ || $0 == hma) next
+      if ($0 in excluded) next
+      if (seen[$0]++) next
+      print
+    }
+  ' > "$_hma_user"
+  if [ "$(cfg_get hma_prune_non_detectors 0)" = "1" ]; then
+    _hma_scope_mode="replace"
+  fi
 fi
 
 _hma_build_scope "$_hma_user" "$_hma_scope" "$_hma_default" "$_hma_default6" "$_hma_detectors"
@@ -206,12 +246,30 @@ if [ "$_hmc_rc" -ne 0 ]; then
   exit 1
 fi
 
+# No-op skip: never rewrite a config whose merged result is byte-identical to
+# the last one we installed. Every write fires HMA's FileObserver and bumps
+# mtimes, and HMA re-saves the file afterwards (re-adding configVersion), so
+# the live file can never be compared directly — compare hashes of OUR output.
+_hma_last_sha="$SPECTER_DIR/hma_last_installed.sha256"
+_hma_new_sha=""
+if command -v sha256sum >/dev/null 2>&1; then
+  _hma_new_sha=$(sha256sum "$_hma_merged" 2>/dev/null | awk '{print $1}')
+fi
+if [ -n "$_hma_new_sha" ] && [ -f "$_hma_last_sha" ] && [ "$_hma_new_sha" = "$(cat "$_hma_last_sha" 2>/dev/null)" ]; then
+  log_i "HMA" "merged config identical to last install — live config left untouched"
+  exit 0
+fi
+
 HMAOSS_CMD_TIMEOUT=$(_hma_budget 20)
 _hma_backup "$_hma_cfg"
 if ! _hma_install_config "$_hma_merged" "$_hma_cfg" "$_hma_dir"; then
   log_e "HMA" "failed to install config (root required)"
   exit 1
 fi
+if [ -n "$_hma_new_sha" ]; then
+  printf '%s' "$_hma_new_sha" > "$_hma_last_sha" 2>/dev/null || true
+fi
+unset _hma_last_sha _hma_new_sha
 
 _hma_preset_n=$(wc -l < "$_hma_preset_apps" 2>/dev/null)
 _hma_preset_n=${_hma_preset_n##* }
@@ -219,6 +277,6 @@ _hma_det_n=$(wc -l < "$_hma_detectors" 2>/dev/null)
 _hma_det_n=${_hma_det_n##* }
 _hma_added_n=$(wc -l < "$_hma_scope" 2>/dev/null)
 _hma_added_n=${_hma_added_n##* }
-log_i "HMA" "Preset exclusions: $_hma_preset_n | detector targets: $_hma_det_n | scope targets: $_hma_added_n"
+log_i "HMA" "Mode: $_hma_gen_mode/$_hma_scope_mode | Preset exclusions: $_hma_preset_n | detector targets: $_hma_det_n | scope targets: $_hma_added_n"
 log_i "HMA" "Config written; HMA-OSS applies it automatically on oss-175+"
 exit 0
