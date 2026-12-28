@@ -22,6 +22,7 @@
   <a href="https://github.com/krilikd-factory/KRINTEGRITY/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/krilikd-factory/KRINTEGRITY/ci.yml?branch=main&style=for-the-badge&logo=github&label=CI" alt="CI"></a>
   <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/📝_История_изменений-334155?style=for-the-badge" alt="Changelog"></a>
   <a href="https://t.me/KRILIKD"><img src="https://img.shields.io/badge/Telegram-229ED9?style=for-the-badge&logo=telegram&logoColor=white" alt="Telegram"></a>
+  <a href="#-поддержать-проект"><img src="https://img.shields.io/badge/Поддержать%20KRINTEGRITY-DB2777?style=for-the-badge&logo=githubsponsors&logoColor=white" alt="Поддержать разработку KRINTEGRITY"></a>
 </p>
 
 ---
@@ -125,6 +126,38 @@ KRINTEGRITY — это не очередной набор модулей атт�
 ## 🔑 Благодарности и апстримы
 
 KRINTEGRITY упакован **krilikd**. Он построен на открытом коде и вендорит его, каждый компонент под своей лицензией. Полная атрибуция — из какого апстрима каждый движок и кто автор — ведётся в [CREDITS.md](CREDITS.md), [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), [NOTICE](NOTICE) и покомпонентных уведомлениях в [`LICENSES/`](LICENSES/).
+
+## ⭐ Поддержать проект
+
+**Если KRINTEGRITY держит ваше устройство аттестованным, а приложения — довольными, подумайте о поддержке разработки.** Добровольные взносы помогают оплачивать время разработки, тестирование на устройствах, отладку, документацию и сопровождение релизов. Любой вклад ценен, независимо от размера.
+
+KRINTEGRITY остаётся бесплатным и открытым. Донаты не открывают функции и не дают приоритетной поддержки. Если возможности задонатить нет — тестирование, конструктивная обратная связь и репосты проекта так же приветствуются.
+
+Разовый взнос — через PayPal или Revolut ниже; криптовалюта — в разворачиваемом разделе.
+
+- 💬 [Telegram](https://t.me/KRILIKD)
+- 🐛 [Сообщить об ошибке на GitHub](https://github.com/krilikd-factory/KRINTEGRITY/issues)
+- ⭐ Поставьте звезду репозиторию
+
+<p align="center">
+  <a href="https://paypal.me/lugaru46"><img src="https://img.shields.io/badge/PayPal-Support-00457C?style=for-the-badge&logo=paypal&logoColor=white" alt="PayPal"></a>
+  <a href="https://revolut.me/dmytroa6f7"><img src="https://img.shields.io/badge/Revolut-Support-191C1F?style=for-the-badge&logo=revolut&logoColor=white" alt="Revolut"></a>
+</p>
+
+<details>
+<summary><b>🪙 Криптовалюта</b> — BTC · ETH · USDT · USDC · SOL · GRAM</summary>
+
+| Актив | Сеть | Адрес |
+|:--|:--|:--|
+| <img src="https://img.shields.io/badge/BTC-F7931A?style=flat-square&logo=bitcoin&logoColor=white" alt="BTC"> | Bitcoin | `3FFogzCGvtJJN4dpxE9QVh1LXJmfFW76ij` |
+| <img src="https://img.shields.io/badge/ETH-627EEA?style=flat-square&logo=ethereum&logoColor=white" alt="ETH"> | Ethereum | `0x7ecB66B9F29919D05f602Ba849AB7fAacbe8787e` |
+| <img src="https://img.shields.io/badge/USDT-26A17B?style=flat-square&logo=tether&logoColor=white" alt="USDT"> | TRON · TRC-20 | `TWfAxWvU5MRjm87Qsy8uXep7Z3AFAiATuo` |
+| <img src="https://img.shields.io/badge/USDC-2775CA?style=flat-square&logo=circle&logoColor=white" alt="USDC"> | Solana | `Epvu3PZR3AVqKYpJeHzQm1WUnn22uM2bEkgmqePMX6tN` |
+| <img src="https://img.shields.io/badge/SOL-9945FF?style=flat-square&logo=solana&logoColor=white" alt="SOL"> | Solana | `Epvu3PZR3AVqKYpJeHzQm1WUnn22uM2bEkgmqePMX6tN` |
+| <img src="https://img.shields.io/badge/GRAM-0098EA?style=flat-square&logo=ton&logoColor=white" alt="GRAM"> | TON | `UQBj9WmZLqZA7kVU3prBM9gxrbr8d569RrrFD7qLe6FblONc` |
+
+<sub>Отправляйте только указанный актив в указанной сети — перевод в другой сети не дойдёт.</sub>
+</details>
 
 ## 📜 Лицензия
 
