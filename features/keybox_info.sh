@@ -57,6 +57,8 @@ _revocation_checked_at=""
 _file_path=""
 _file_size="0"
 _file_modified=""
+_rkp_brand=""
+_rkp_vb_state=""
 
 _apply_google_revocation() {
   _agr_info=$(google_revocation_info "$1" 2>/dev/null || true)
@@ -82,6 +84,20 @@ if [ -f "$KEYBOX_FILE" ]; then
   _file_path="$KEYBOX_FILE"
   _file_size=$(wc -c < "$KEYBOX_FILE" 2>/dev/null | tr -d ' ' || echo 0)
   _file_modified=$(date -u -r "$KEYBOX_FILE" +"%Y-%m-%dT%H:%M:%SZ" 2>/dev/null || echo "")
+
+  # RKP provisioning extension (Google-signed, inside cert[0]): the brand and
+  # the verified-boot state recorded when this keybox was provisioned. A keybox
+  # provisioned on an unlocked ("orange") device contradicts an attested
+  # locked/VERIFIED state, and detectors flag that as a VB key mismatch. The
+  # extension sits under Google's signature, so it cannot be edited — the only
+  # fix is picking a keybox that was provisioned on a locked matching-brand
+  # donor. Surface the fields so the user can make that choice.
+  _rkp_prov=$(keybox_rkp_provisioning "$KEYBOX_FILE" 2>/dev/null || true)
+  if [ -n "$_rkp_prov" ]; then
+    _rkp_brand="${_rkp_prov%%|*}"
+    _rkp_vb_state="${_rkp_prov#*|}"
+    [ "$_rkp_vb_state" = "$_rkp_prov" ] && _rkp_vb_state=""
+  fi
 
   _is_private_val=$(cat "$CONFIG_DIR/val/keybox_private.val" 2>/dev/null || echo "false")
   [ -z "$_is_private_val" ] && _is_private_val="false"
@@ -271,6 +287,8 @@ _esc_rev_checked=$_revocation_checked_at; _esc_rev_checked=${_esc_rev_checked//\
 _esc_file_path=$_file_path; _esc_file_path=${_esc_file_path//\\/\\\\}; _esc_file_path=${_esc_file_path//\"/\\\"}
 _esc_file_modified=$_file_modified; _esc_file_modified=${_esc_file_modified//\\/\\\\}; _esc_file_modified=${_esc_file_modified//\"/\\\"}
 _esc_reason=$_strong_reason; _esc_reason=${_esc_reason//\\/\\\\}; _esc_reason=${_esc_reason//\"/\\\"}
+_esc_rkp_brand=$_rkp_brand; _esc_rkp_brand=${_esc_rkp_brand//\\/\\\\}; _esc_rkp_brand=${_esc_rkp_brand//\"/\\\"}
+_esc_rkp_vb=$_rkp_vb_state; _esc_rkp_vb=${_esc_rkp_vb//\\/\\\\}; _esc_rkp_vb=${_esc_rkp_vb//\"/\\\"}
 
 _expires_json="null"
 [ -n "$_expires_at" ] && {
@@ -308,7 +326,9 @@ cat <<EOF > "$_info_tmp"
   "revocation_checked_at": "$_esc_rev_checked",
   "file_path": "$_esc_file_path",
   "file_size": ${_file_size:-0},
-  "file_modified": "$_esc_file_modified"
+  "file_modified": "$_esc_file_modified",
+  "rkp_brand": "$_esc_rkp_brand",
+  "rkp_vb_state": "$_esc_rkp_vb"
 }
 EOF
 # Publish atomically: readers (desc.sh, write_webui_state) must never see a
@@ -336,9 +356,23 @@ if [ "$_installed" = "true" ]; then
   else
     log_w "KEYBOX_INFO" "STRONG readiness: NOT READY - $_strong_reason"
   fi
+  if [ -n "$_rkp_vb_state" ]; then
+    _manufacturer=$(getprop ro.product.manufacturer 2>/dev/null | tr '[:upper:]' '[:lower:]' 2>/dev/null || echo "")
+    _rkp_brand_lc=$(printf '%s' "$_rkp_brand" | tr '[:upper:]' '[:lower:]' 2>/dev/null || echo "")
+    if [ "$_rkp_vb_state" != "green" ]; then
+      log_w "KEYBOX_INFO" "RKP provisioning recorded vb_state=$_rkp_vb_state - contradicts locked/VERIFIED, detectors will flag this keybox (VB key mismatch); try another keybox from the catalog"
+    fi
+    if [ -n "$_manufacturer" ] && [ -n "$_rkp_brand_lc" ] && [ "$_rkp_brand_lc" != "$_manufacturer" ]; then
+      log_w "KEYBOX_INFO" "RKP provisioning brand '$_rkp_brand' != device manufacturer '$_manufacturer' - detectors will flag this keybox; try another keybox from the catalog"
+    fi
+    if [ "$_rkp_vb_state" = "green" ] && { [ -z "$_manufacturer" ] || [ -z "$_rkp_brand_lc" ] || [ "$_rkp_brand_lc" = "$_manufacturer" ]; }; then
+      log_i "KEYBOX_INFO" "RKP provisioning consistent (brand=${_rkp_brand:-unknown}, vb_state=green)"
+    fi
+    unset _manufacturer _rkp_brand_lc
+  fi
   [ "$_expires_soon" = "true" ] && log_w "KEYBOX_INFO" "Keybox expires soon: $_expires_at"
 fi
-unset _installed _aosp _source _source_version _text _up_to_date _latest_version _revoked _softbanned _rkp _expires_at _expires_json _expired _serial _serial_dec _history_json _entry _provider _latest_for_source _is_private_val _checked_at _revocation_status _revocation_reason _revocation_source _revocation_checked_at _file_path _file_size _file_modified _cat_rev_status _esc_source _esc_source_version _esc_text _esc_latest _esc_serial _esc_checked _esc_rev_status _esc_rev_reason _esc_rev_source _esc_rev_checked _esc_file_path _esc_file_modified _esc_expires _expires_soon _strong_ready _strong_reason _esc_reason
+unset _installed _aosp _source _source_version _text _up_to_date _latest_version _revoked _softbanned _rkp _expires_at _expires_json _expired _serial _serial_dec _history_json _entry _provider _latest_for_source _is_private_val _checked_at _revocation_status _revocation_reason _revocation_source _revocation_checked_at _file_path _file_size _file_modified _cat_rev_status _esc_source _esc_source_version _esc_text _esc_latest _esc_serial _esc_checked _esc_rev_status _esc_rev_reason _esc_rev_source _esc_rev_checked _esc_file_path _esc_file_modified _esc_expires _expires_soon _strong_ready _strong_reason _esc_reason _rkp_prov _rkp_brand _rkp_vb_state _esc_rkp_brand _esc_rkp_vb
 log_i "KEYBOX_INFO" "Keybox info check complete"
 write_webui_state
 exit 0

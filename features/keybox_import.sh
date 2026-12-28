@@ -100,5 +100,35 @@ printf '%s' "${_serial:-}" > "$CONFIG_DIR/val/keybox_import_serial.val" 2>/dev/n
 # one. From here the rite keeps it until it is genuinely revoked/expired.
 keybox_pin_write "${_serial:-}" "${2:-Imported}" "${3:-}" "$KSM_KEYBOX"
 
+# RKP provisioning verdict. The extension (Google-signed, inside cert[0]) records
+# the brand and verified-boot state of the donor device this keybox was
+# provisioned on. Detectors compare it against the attested boot state, so a
+# keybox provisioned on an unlocked ("orange") or different-brand donor shows up
+# as a VB key mismatch. It cannot be edited — it sits under Google's signature —
+# so surface a loud warning and let the user pick another entry from the catalog.
+_rkp_prov=$(keybox_rkp_provisioning "$KSM_KEYBOX" 2>/dev/null || true)
+if [ -n "$_rkp_prov" ]; then
+  _rkp_brand="${_rkp_prov%%|*}"
+  _rkp_vb="${_rkp_prov#*|}"
+  [ "$_rkp_vb" = "$_rkp_prov" ] && _rkp_vb=""
+  _manufacturer=$(getprop ro.product.manufacturer 2>/dev/null | tr '[:upper:]' '[:lower:]' 2>/dev/null || echo "")
+  _rkp_brand_lc=$(printf '%s' "$_rkp_brand" | tr '[:upper:]' '[:lower:]' 2>/dev/null || echo "")
+  _rkp_bad=""
+  if [ -n "$_rkp_vb" ] && [ "$_rkp_vb" != "green" ]; then
+    _rkp_bad="vb_state=$_rkp_vb (expected green)"
+  fi
+  if [ -n "$_manufacturer" ] && [ -n "$_rkp_brand_lc" ] && [ "$_rkp_brand_lc" != "$_manufacturer" ]; then
+    _rkp_bad="${_rkp_bad:+$_rkp_bad, }brand=$_rkp_brand (device is $_manufacturer)"
+  fi
+  if [ -n "$_rkp_bad" ]; then
+    log_w "KEYBOX" "RKP provisioning mismatch ($_rkp_bad) - detectors will flag this keybox; try another one from the catalog"
+  else
+    log_i "KEYBOX" "RKP provisioning consistent (brand=${_rkp_brand:-unknown}, vb_state=${_rkp_vb:-unknown})"
+  fi
+  unset _rkp_prov _rkp_brand _rkp_vb _manufacturer _rkp_brand_lc _rkp_bad
+else
+  log_d "KEYBOX" "No RKP provisioning extension in the imported keybox"
+fi
+
 log_i "KEYBOX" "Keybox imported and installed (source ${2:-Imported})"
 echo "ok"
