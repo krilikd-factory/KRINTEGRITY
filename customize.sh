@@ -97,7 +97,7 @@ print_next_steps() {
     de) _T="Fertig — All-in-One installiert (ein Modul)"
         _S1="Starte dein Gerät neu"
         _S2="Öffne die KRINTEGRITY-WebUI im Root-Manager"
-        _S3="Tippe „Gerät weihen" → DEVICE / STRONG"
+        _S3="Tippe „Gerät weihen“ → DEVICE / STRONG"
         _S4="Erste Weihe: ein kurzer Auto-Neustart (~5s)"
         _M="Das Siegel des Großen Baumeisters ist wahr" ;;
     es) _T="Listo — All-in-One instalado (un módulo)"
@@ -432,7 +432,7 @@ rm -f "$PIF_DST/remove" "$PIF_DST/disable" 2>/dev/null || true
 if [ -d "$PIF_HOLD" ]; then
   _pif_restored=0
   for _f in $PIF_CFG_FILES; do
-    if [ -f "$PIF_HOLD/$_f" ]; then
+    [ -f "$PIF_HOLD/$_f" ]; then
       cp -af "$PIF_HOLD/$_f" "$PIF_DST/$_f" 2>/dev/null && _pif_restored=1
     fi
   done
