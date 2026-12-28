@@ -224,7 +224,7 @@ toggle_auto_target:1 toggle_keybox_info:1 toggle_keybox_auto_replace:1 toggle_au
 toggle_keybox_pin:1
 keystore_manager:auto
 tee_broken:1
-toggle_mask_strongbox:0
+toggle_mask_strongbox:1
 pif_spoof_provider:0
 "
 
