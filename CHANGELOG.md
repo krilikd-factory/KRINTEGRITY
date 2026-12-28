@@ -58,6 +58,13 @@ Google Play once. You consecrate the device once — DEVICE/STRONG is then resto
   геометрия бара сохранены. Раньше «стекло» рисовалось прямоугольником-окном — теперь это капля, как
   в KriZygisk. *(Top-bar icon glyphs matched to KriZygisk — moon/sun/droplet/refresh — keeping
   KRINTEGRITY's own emerald accent; the glass theme is now a droplet, not a window.)*
+- **Свайпы между вкладками + «Братство» открывается наружу.** Вкладки Обзор · Keybox · Движок ·
+  Устройство теперь переключаются свайпом влево/вправо (как в AutoSystemBoost). Ссылки на профили
+  в разделе «Братство авторов» открывают GitHub в системном браузере и возвращают назад на
+  «Устройство» (а не на «Обзор»): WebUI больше не уходит со своей страницы, а если менеджер его
+  перезагрузил на возврате — восстанавливает оставленную вкладку. *(Swipe left/right between the
+  Overview · Keybox · Engine · Device tabs; a tap on a Brotherhood author opens GitHub in the system
+  browser and returns you to the Device tab — not Overview — right where you left off.)*
 
 ### Движок / Engine
 - **Единственный keystore-движок: KriKey, вендорен внутри модуля.** На разлоченном / Android 13+ RKP

@@ -71,7 +71,7 @@ It all lives in one honest **masonic WebUI** — the attestation verdict, keybox
 | ⏱️ **Your refresh interval** | The proactive keybox‑refresh timer is yours to set — presets (1 / 6 / 12 / 24 / 48 h) or any custom hour value — from the Keybox tab. |
 | 🩺 **Diagnostics self‑test** | One tap (“Проверить всё” on the Device tab) runs a read‑only stack self‑test — module, data, keystore engine, keybox health, security patch, KriPIF, TAKR & rawbin reachability, last integrity rite — as pass / warn / fail rows with a copyable, serial‑masked report. |
 | 🪪 **Live status card** | The root‑manager module card reflects the real integrity state on its own — at boot and after any change, not only after the Action button — and shows `🏅 STRONG-ready` when the keybox is strong‑capable (readiness, not a claim the device already passes STRONG — the ground truth is the PI checker / `diagnostics/integrity_tuner.sh`). |
-| 🎨 **Masonic WebUI** | Overview · Keybox · Engine · Device tabs; dark AMOLED, light and Liquid Glass; RU / EN. The "Освятить устройство" rite plays a masonic consecration animation (igniting wards, a turning compass, a pulsing keystone) with a five‑degree progress track. |
+| 🎨 **Masonic WebUI** | Overview · Keybox · Engine · Device tabs — **swipe left/right to move between them**; dark AMOLED, light and Liquid Glass; RU / EN. The "Освятить устройство" rite plays a masonic consecration animation (igniting wards, a turning compass, a pulsing keystone) with a five‑degree progress track. |
 | 📱 **Root managers** | KernelSU and forks, APatch/FolkPatch, Magisk. The vendored engine is **arm64‑v8a**. |
 
 ## 📋 Checked on
@@ -118,7 +118,7 @@ Everything lives in the **KRINTEGRITY WebUI** — open it from your root manager
 2. **Read the verdict.** The Overview hero shows the live integrity state with **BASIC · DEVICE · STRONG** chips; the status card lists keybox, engine, fingerprint and patch at a glance. It all fits on one screen, no scrolling, on any screen size.
 3. **Keybox tab** — check keybox health, turn on **auto‑replace** of an unhealthy keybox, pick a fresh hardware keybox from the live **TAKR** list, and set **how often** KRINTEGRITY proactively re‑checks it (presets or your own hours).
 4. **Engine tab** — pick a Pixel **device profile** (or enable the daily fingerprint refresh), edit the **protected‑apps** list, and tune the KriPIF flags.
-5. **Device tab** — one tap **«Проверить всё» / Run self‑test** (read‑only diagnostics), see the **authors' brotherhood** (credits), and copy a serial‑masked report.
+5. **Device tab** — one tap **«Проверить всё» / Run self‑test** (read‑only diagnostics), see the **authors' brotherhood** (credits), and copy a serial‑masked report. Tapping an author opens their GitHub profile in your browser and brings you back to the Device tab, right where you left off.
 
 > **Verify it works:** run any Play Integrity checker (or a hard native detector). With the engine active you should see **DEVICE / STRONG**; remove KRINTEGRITY and the same checker fails — that's the attestation doing the work.
 

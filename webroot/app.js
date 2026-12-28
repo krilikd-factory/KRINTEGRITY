@@ -319,6 +319,11 @@
 
   /* ------------------------------------------------------------- bridge I/O */
   function run(cmd) { return exec(cmd); }
+  // A tap on a "Brotherhood" profile opens the system browser, which can make some root
+  // managers reload this WebUI on resume. Leave a short-lived hint so init restores the tab
+  // the user left (Device) instead of the default overview; any deliberate tab change clears it.
+  function rememberTab(v) { try { localStorage.setItem("krintegrity.returnTab", JSON.stringify({ v: v, t: Date.now() })); } catch (e) {} }
+  function clearTab() { try { localStorage.removeItem("krintegrity.returnTab"); } catch (e) {} }
   // The root-manager WebUI bridge runs exec() synchronously on the UI thread, so a
   // spinner or animation set right before a long command is never painted until the
   // command returns (it "flashes at the end"). Yield two frames + a macrotask first so
@@ -1606,7 +1611,7 @@
 
     // tabs
     $$(".tabbar button").forEach(function (b) {
-      b.addEventListener("click", function () { switchTo(b.getAttribute("data-view")); });
+      b.addEventListener("click", function () { clearTab(); switchTo(b.getAttribute("data-view")); });
     });
     moveInd();
     requestAnimationFrame(function () { var bar = document.querySelector(".tabbar"); if (bar) bar.classList.add("ind-anim"); fitBrand(); });
@@ -1788,6 +1793,56 @@
         showLog(t("logs_title"), txt || "—");
       });
     });
+
+    // Brotherhood links open the GitHub profile in the system browser (like the Telegram
+    // button), instead of navigating this WebView off "Device". A back/swipe-back from the
+    // browser then returns here still on "Device" — and if the manager reloaded us, the
+    // remembered tab below restores it.
+    (function () {
+      var cb = $("credits-body");
+      if (cb) cb.addEventListener("click", function (e) {
+        var a = e.target && e.target.closest ? e.target.closest("a[href^='http']") : null;
+        if (!a) return;
+        e.preventDefault();
+        rememberTab("device");
+        run("am start -a android.intent.action.VIEW -d '" + a.getAttribute("href").replace(/'/g, "") + "' >/dev/null 2>&1");
+      });
+    })();
+
+    // Returned from an external profile and the WebUI was reloaded? Restore the tab the user
+    // left (fresh hint only), not the default overview.
+    try {
+      var _rt = JSON.parse(localStorage.getItem("krintegrity.returnTab") || "null");
+      clearTab();
+      if (_rt && _rt.v && (Date.now() - (_rt.t || 0)) < 600000 && document.getElementById("v-" + _rt.v)) switchTo(_rt.v);
+    } catch (e) {}
+
+    // Swipe left/right between tabs (like AutoSystemBoost): overview ↔ keybox ↔ engine ↔ device.
+    (function () {
+      var ORDER = ["overview", "keybox", "engine", "device"];
+      var x0 = null, y0 = null, t0 = 0, tracking = false, onBar = false, swiped = false;
+      function cur() { var i = ORDER.indexOf(document.documentElement.getAttribute("data-view")); return i < 0 ? 0 : i; }
+      document.addEventListener("touchstart", function (e) {
+        if (e.touches && e.touches.length > 1) { tracking = false; return; }
+        if (document.querySelector("dialog[open]")) { tracking = false; x0 = null; return; }
+        var tg = e.target;
+        if (tg && tg.closest && tg.closest("input,select,textarea,[type=range],iframe,.picker-list")) { tracking = false; x0 = null; return; }
+        onBar = !!(tg && tg.closest && tg.closest(".tabbar"));
+        var t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; t0 = Date.now(); tracking = true;
+      }, { passive: true });
+      document.addEventListener("touchend", function (e) {
+        if (!tracking || x0 === null) return; tracking = false;
+        var t = (e.changedTouches && e.changedTouches[0]) || e;
+        var dx = t.clientX - x0, dy = t.clientY - y0, dt = Date.now() - t0; x0 = y0 = null;
+        if (dt > 800 || Math.abs(dx) < 55 || Math.abs(dy) > Math.abs(dx) * 0.6) return;
+        var i = cur(), ni = dx < 0 ? Math.min(ORDER.length - 1, i + 1) : Math.max(0, i - 1);
+        if (ni !== i) { if (onBar) swiped = true; clearTab(); switchTo(ORDER[ni]); }
+      }, { passive: true });
+      document.addEventListener("click", function (e) {
+        if (!swiped) return; swiped = false;
+        if (e.target && e.target.closest && e.target.closest(".tabbar")) { e.stopPropagation(); e.preventDefault(); }
+      }, true);
+    })();
 
     applyI18n();
     // first paint: probe bridge, then load the state snapshot
