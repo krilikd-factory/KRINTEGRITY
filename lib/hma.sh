@@ -693,11 +693,15 @@ _hma_copy_config() {
   unset _hcc_src _hcc_dst
 }
 
+# Backup is written next to the live config as config.json.krintegrity.bak
+# (legacy name: config.json.specter.bak — Specter is this module's former
+# codename; the rollback path below still understands the legacy name so a
+# backup written by an older build remains usable).
 _hma_backup() {
   _hb_cfg="$1"
   if [ -f "$_hb_cfg" ]; then
-    cp -f "$_hb_cfg" "$_hb_cfg.specter.bak" 2>/dev/null || \
-      _hma_timeout "$HMAOSS_CMD_TIMEOUT" su -c "cp -f '$_hb_cfg' '$_hb_cfg.specter.bak'" 2>/dev/null || true
+    cp -f "$_hb_cfg" "$_hb_cfg.krintegrity.bak" 2>/dev/null || \
+      _hma_timeout "$HMAOSS_CMD_TIMEOUT" su -c "cp -f '$_hb_cfg' '$_hb_cfg.krintegrity.bak'" 2>/dev/null || true
   fi
   unset _hb_cfg
   return 0
@@ -709,7 +713,7 @@ _hma_backup() {
 # it with mv orphans that watcher, so write through the existing inode.
 _hma_install_config() {
   _hic_src="$1" _hic_dst="$2" _hic_dir="$3"
-  _hic_new="$_hic_dst.specter.new"
+  _hic_new="$_hic_dst.krintegrity.new"
   _hic_ok=0
   rm -f "$_hic_new" 2>/dev/null || true
   if cp -f "$_hic_src" "$_hic_new" 2>/dev/null &&
@@ -725,9 +729,15 @@ _hma_install_config() {
     _hma_timeout "$HMAOSS_CMD_TIMEOUT" su -c "cp -f '$_hic_src' '$_hic_new' && chown $HMAOSS_UID:$HMAOSS_UID '$_hic_new' && chmod 600 '$_hic_new' && cat '$_hic_new' > '$_hic_dst' && chown $HMAOSS_UID:$HMAOSS_UID '$_hic_dst' && chmod 600 '$_hic_dst'" 2>/dev/null && _hic_ok=1
   fi
   rm -f "$_hic_new" 2>/dev/null || true
-  if [ "$_hic_ok" != "1" ] && [ -f "$_hic_dst.specter.bak" ]; then
-    cat "$_hic_dst.specter.bak" > "$_hic_dst" 2>/dev/null || \
-      _hma_timeout "$HMAOSS_CMD_TIMEOUT" su -c "cat '$_hic_dst.specter.bak' > '$_hic_dst'" 2>/dev/null || true
+  if [ "$_hic_ok" != "1" ]; then
+    # Rollback: prefer the current-name backup, fall back to the legacy one.
+    for _hic_bak in "$_hic_dst.krintegrity.bak" "$_hic_dst.specter.bak"; do
+      [ -f "$_hic_bak" ] || continue
+      cat "$_hic_bak" > "$_hic_dst" 2>/dev/null || \
+        _hma_timeout "$HMAOSS_CMD_TIMEOUT" su -c "cat '$_hic_bak' > '$_hic_dst'" 2>/dev/null || true
+      break
+    done
+    unset _hic_bak
   fi
   if [ "$_hic_ok" = "1" ]; then
     chown "$HMAOSS_UID:$HMAOSS_UID" "$_hic_dir" 2>/dev/null || \
