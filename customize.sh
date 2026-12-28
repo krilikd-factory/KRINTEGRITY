@@ -432,7 +432,7 @@ rm -f "$PIF_DST/remove" "$PIF_DST/disable" 2>/dev/null || true
 if [ -d "$PIF_HOLD" ]; then
   _pif_restored=0
   for _f in $PIF_CFG_FILES; do
-    [ -f "$PIF_HOLD/$_f" ]; then
+    if [ -f "$PIF_HOLD/$_f" ]; then
       cp -af "$PIF_HOLD/$_f" "$PIF_DST/$_f" 2>/dev/null && _pif_restored=1
     fi
   done
