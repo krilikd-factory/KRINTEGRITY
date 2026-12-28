@@ -392,6 +392,95 @@ check_google_revocation() {
   [ -n "$(google_revocation_info "$1")" ]
 }
 
+# -- Device-pin (#46 B) ------------------------------------------------------
+# Bind ONE keybox to this device so refreshes and the integrity rite KEEP it,
+# and only a genuine Google revocation or a real cert/RKP expiry rotates it —
+# instead of re-rolling a random catalog keybox every run (a detectable churn).
+# Pin state lives in CONFIG_DIR (survives a module reinstall) plus a durable copy
+# of the keybox bytes: a TAKR download URL is one-time, so the file itself must
+# be kept, never re-fetched. All helpers fail safe and never abort under set -e.
+keybox_pin_enabled() { [ "$(cfg_get toggle_keybox_pin 1)" = "1" ]; }
+
+keybox_pinned_serial() {
+  cat "$CONFIG_DIR/val/keybox_pin_serial.val" 2>/dev/null || true
+}
+
+# keybox_pin_write <serial> <source> <version> <active-keybox-path>
+# Records the pin for the keybox just installed. A no-op when pinning is off or
+# the file is the AOSP/software placeholder (which can never be a device keybox).
+keybox_pin_write() {
+  _kpw_ser="$1" _kpw_src="$2" _kpw_ver="$3" _kpw_box="$4"
+  if ! keybox_pin_enabled; then unset _kpw_ser _kpw_src _kpw_ver _kpw_box; return 0; fi
+  if [ -z "$_kpw_box" ] || [ ! -f "$_kpw_box" ] || keybox_is_aosp "$_kpw_box" 2>/dev/null; then
+    unset _kpw_ser _kpw_src _kpw_ver _kpw_box; return 0
+  fi
+  mkdir -p "$CONFIG_DIR/val" 2>/dev/null || true
+  printf '%s' "${_kpw_ser:-}" > "$CONFIG_DIR/val/keybox_pin_serial.val" 2>/dev/null || true
+  printf '%s' "${_kpw_src:-}" > "$CONFIG_DIR/val/keybox_pin_source.val" 2>/dev/null || true
+  printf '%s' "${_kpw_ver:-}" > "$CONFIG_DIR/val/keybox_pin_version.val" 2>/dev/null || true
+  ensure_dir "$BACKUP_DIR" 2>/dev/null || true
+  cat "$_kpw_box" > "$BACKUP_DIR/keybox.pinned.xml" 2>/dev/null || true
+  unset _kpw_ser _kpw_src _kpw_ver _kpw_box
+}
+
+# Forget the pin — call only when the pinned keybox is genuinely dead
+# (revoked / expired / AOSP), so a fresh one can be chosen and re-pinned.
+keybox_pin_clear() {
+  for _kpc_k in keybox_pin_serial keybox_pin_source keybox_pin_version; do
+    printf '%s' "" > "$CONFIG_DIR/val/$_kpc_k.val" 2>/dev/null || true
+  done
+  rm -f "$BACKUP_DIR/keybox.pinned.xml" 2>/dev/null || true
+  unset _kpc_k
+}
+
+# A persistent per-device number used to make the auto keybox pick DETERMINISTIC
+# (a device that must choose — no pin yet, or the pin died — lands on the same
+# entry every run instead of a fresh random one). Generated once from urandom,
+# then reused; still device-specific, never shared across devices.
+keybox_device_salt() {
+  _kds_f="$CONFIG_DIR/val/device_salt.val"
+  _kds_v=""
+  if [ -f "$_kds_f" ]; then IFS= read -r _kds_v < "$_kds_f" 2>/dev/null || true; fi
+  case "${_kds_v:-}" in ''|*[!0-9]*) _kds_v="" ;; esac
+  if [ -z "$_kds_v" ]; then
+    # Prefer the kernel UUID (present on every Android, no external tool); fall back to
+    # urandom via hexdump, then to the PID. Whichever is used, the value is persisted
+    # once and reused forever, so the per-device pick stays stable across boots.
+    _kds_hex=$(cat /proc/sys/kernel/random/uuid 2>/dev/null | tr -d '-' | cut -c1-8)
+    case "${_kds_hex:-}" in ''|*[!0-9A-Fa-f]*) _kds_hex="" ;; esac
+    [ -n "$_kds_hex" ] || _kds_hex=$(hexdump -n 4 -e '4/4 "%08X"' /dev/urandom 2>/dev/null || true)
+    case "${_kds_hex:-}" in ''|*[!0-9A-Fa-f]*) _kds_hex="" ;; esac
+    if [ -n "$_kds_hex" ]; then _kds_v=$(( 0x${_kds_hex} )) 2>/dev/null || _kds_v=""; fi
+    case "${_kds_v:-}" in ''|*[!0-9]*) _kds_v=$(( $$ + 1 )) ;; esac
+    mkdir -p "$CONFIG_DIR/val" 2>/dev/null || true
+    printf '%s' "$_kds_v" > "$_kds_f" 2>/dev/null || true
+  fi
+  printf '%s' "$_kds_v"
+  unset _kds_f _kds_v _kds_hex
+}
+
+# One-time pin adoption (#46 B): when pinning is on but nothing is pinned yet and the
+# installed keybox is healthy (valid cert, not the AOSP placeholder), bind THAT keybox
+# to the device. This lets an already-good keybox — one installed before the pin
+# feature existed — become the device pin on the next boot with no user action and
+# without re-downloading/rotating it. Cert validity is checked live from the file, so
+# it works even before keybox_info.json is refreshed. A dead/AOSP keybox is left alone.
+keybox_pin_adopt_current() {  # <active-keybox-path>
+  _kpa_box="$1"
+  if ! keybox_pin_enabled; then unset _kpa_box; return 0; fi
+  if [ -n "$(keybox_pinned_serial)" ]; then unset _kpa_box; return 0; fi
+  if [ -z "$_kpa_box" ] || [ ! -f "$_kpa_box" ] || keybox_is_aosp "$_kpa_box" 2>/dev/null; then
+    unset _kpa_box; return 0; fi
+  if [ "$(keybox_cert_validity "$_kpa_box" 2>/dev/null || echo unknown)" != "valid" ]; then
+    unset _kpa_box; return 0; fi
+  _kpa_ser=$(decode_keybox_serial "$_kpa_box" 2>/dev/null || echo "")
+  if [ -n "$_kpa_ser" ]; then
+    keybox_pin_write "$_kpa_ser" "" "" "$_kpa_box"
+    log_i "KEYBOX" "Adopted installed keybox as the device pin"
+  fi
+  unset _kpa_box _kpa_ser
+}
+
 find_kmInstallKeybox() {
   _fk_abi=$(getprop ro.product.cpu.abi 2>/dev/null || echo "arm64")
   _fk_lib_dir="/vendor/lib64"

@@ -110,5 +110,44 @@ else
   add rite warn "no action log yet"
 fi
 
+# 10 — RootOfTrust <-> profile coherence (#46 A). FLAG-ONLY: checks that the boot-state
+# KRINTEGRITY presents is a self-consistent green/locked WHEN the module owns those props,
+# and that the two live security-patch props agree. It does NOT measure against the real
+# unlocked hardware (a forged green/locked RootOfTrust is the whole point on an
+# unlocked/RKP device) and never rewrites anything (verified_boot_state/device_locked are
+# engine-owned). Every probe is guarded so set -e cannot abort the run; unreadable
+# boot-state warns, never fails.
+_c_sp=$(getprop ro.build.version.security_patch 2>/dev/null || echo "")
+_c_vp=$(getprop ro.vendor.build.security_patch 2>/dev/null || echo "")
+_c_vbs=$(getprop ro.boot.verifiedbootstate 2>/dev/null || echo "")
+_c_ds=$(getprop ro.boot.vbmeta.device_state 2>/dev/null || echo "")
+_c_fl=$(getprop ro.boot.flash.locked 2>/dev/null || echo "")
+# Boot-state props are only KRINTEGRITY's to answer for when it is set to write them.
+# With the prop handler or the boot-state step turned off, verifiedbootstate /
+# device_state / flash.locked are the user's own config (the engine still forges the
+# RootOfTrust it attests regardless), so raw values there are NOT a contradiction.
+_c_pown=1
+[ "$(cfg_get toggle_prop_handler 1)" = "0" ] && _c_pown=0
+[ "$(cfg_get toggle_boot_state_props 1)" = "0" ] && _c_pown=0
+_c_bad=""; _c_warn=""
+if [ "$_c_pown" = "1" ]; then
+  if [ -n "$_c_vbs" ] && [ "$_c_vbs" != "green" ]; then _c_bad="$_c_bad verifiedbootstate=$_c_vbs"; fi
+  if [ -n "$_c_ds" ]  && [ "$_c_ds" != "locked" ]; then _c_bad="$_c_bad device_state=$_c_ds"; fi
+  if [ -n "$_c_fl" ]  && [ "$_c_fl" != "1" ]; then _c_bad="$_c_bad flash.locked=$_c_fl"; fi
+  if [ -z "$_c_vbs$_c_ds$_c_fl" ]; then _c_warn="$_c_warn bootstate-unreadable"; fi
+fi
+# Only flag inputs a real attestation detector can actually read. The engine owns the
+# RootOfTrust it attests (vb_hash, [trust].security_patch) and need not mirror raw device
+# props — on a working STRONG device those "mismatches" are expected, and a live detector
+# confirmed the attested boot hash already matches ro.boot.vbmeta.digest — so they are NOT
+# compared here (comparing them produced false contradictions, and nothing in the shell
+# layer could reconcile them anyway). system vs vendor security-patch are both live,
+# readable props that legitimately differ on many OEMs, so a divergence is a soft drift.
+if [ -n "$_c_sp" ] && [ -n "$_c_vp" ] && [ "$_c_sp" != "$_c_vp" ]; then _c_warn="$_c_warn sys!=vendor-patch"; fi
+if [ -n "$_c_bad" ]; then add rot_pif fail "contradiction:$_c_bad"
+elif [ -n "$_c_warn" ]; then add rot_pif warn "soft drift:$_c_warn"
+else add rot_pif pass "attestation inputs coherent"
+fi
+
 printf '{"ok":true,"summary":{"pass":%s,"warn":%s,"fail":%s},"checks":[%s]}\n' "$PASS" "$WARN" "$FAIL" "$CHECKS" > "$OUT"
 log_i "SELFTEST" "done: $PASS pass, $WARN warn, $FAIL fail"

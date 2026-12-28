@@ -22,6 +22,7 @@
   <a href="https://github.com/krilikd-factory/KRINTEGRITY/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/krilikd-factory/KRINTEGRITY/ci.yml?branch=main&style=for-the-badge&logo=github&label=CI" alt="CI"></a>
   <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/📝_Changelog-334155?style=for-the-badge" alt="Changelog"></a>
   <a href="https://t.me/KRILIKD"><img src="https://img.shields.io/badge/Telegram-229ED9?style=for-the-badge&logo=telegram&logoColor=white" alt="Telegram"></a>
+  <a href="#-support-the-project"><img src="https://img.shields.io/badge/Support%20KRINTEGRITY-DB2777?style=for-the-badge&logo=githubsponsors&logoColor=white" alt="Support KRINTEGRITY development"></a>
 </p>
 
 ---
@@ -61,6 +62,7 @@ It all lives in one honest **masonic WebUI** — the attestation verdict, keybox
 | 🩹 **Security patch** | Spoof the Android security‑patch level from the device (`build.prop`), the latest Pixel bulletin or a synthetic current‑month value — or pin a custom date — straight from the WebUI (off by default: the device's real patch is used). |
 | 🎯 **Protected‑apps editor** | A per‑app target editor on the Engine tab: search, select‑all / clear‑all and a per‑app toggle over every installed app (with labels), applied in one write. The Google/GMS core apps stay protected and are shown locked. |
 | 🎚️ **KriPIF flags editor** | Toggle the seven device‑fingerprint flags live (`spoofBuild`, `spoofProps`, `spoofProvider`, `spoofSignature`, `spoofVendingFinger`, `spoofVendingSdk`, `verboseLogs`); `spoofProvider` is guarded to stay **off** so the engine keeps the hardware chain. |
+| 🛡️ **StrongBox level** | An optional Engine‑tab toggle masks the StrongBox KeyMint so attestation reports **TEE‑only** — dropping the shared/absent StrongBox‑intermediate findings that arise when a single keybox serves both levels. STRONG still rests on TEE. Off by default; applied on the rite. |
 | ♻️ **Safe Play/GMS refresh** | One tap force‑stops GMS/Play and clears **only** their cache so Play Integrity re‑attests — never `pm clear`, so Google accounts and a paired Wear OS watch survive. |
 | 🧩 **One self‑contained module** | KriKey and KriPIF are vendored and driven centrally — no multi‑module wiring, no conflicting writers. |
 | 🧷 **Conflict auto‑purge** | On install it removes competing keystore / TEE / Play‑Integrity modules — known ids **and** a name/id heuristic that catches renamed variants — and cleans their foreign traces in `/data/adb`, while **never** touching the data KRINTEGRITY reuses (your keybox, fingerprint, engine). Nothing to uninstall by hand. |
@@ -69,7 +71,7 @@ It all lives in one honest **masonic WebUI** — the attestation verdict, keybox
 | ⏱️ **Your refresh interval** | The proactive keybox‑refresh timer is yours to set — presets (1 / 6 / 12 / 24 / 48 h) or any custom hour value — from the Keybox tab. |
 | 🩺 **Diagnostics self‑test** | One tap (“Проверить всё” on the Device tab) runs a read‑only stack self‑test — module, data, keystore engine, keybox health, security patch, KriPIF, TAKR & rawbin reachability, last integrity rite — as pass / warn / fail rows with a copyable, serial‑masked report. |
 | 🪪 **Live status card** | The root‑manager module card reflects the real integrity state on its own — at boot and after any change, not only after the Action button — and shows `🏅 STRONG-ready` when the keybox is strong‑capable (readiness, not a claim the device already passes STRONG — the ground truth is the PI checker / `diagnostics/integrity_tuner.sh`). |
-| 🎨 **Masonic WebUI** | Overview · Keybox · Engine · Device tabs; dark AMOLED, light and Liquid Glass; RU / EN. The "Освятить устройство" rite plays a masonic consecration animation (igniting wards, a turning compass, a pulsing keystone) with a five‑degree progress track. |
+| 🎨 **Masonic WebUI** | Overview · Keybox · Engine · Device tabs — **swipe left/right to move between them**; dark AMOLED, light and Liquid Glass; RU / EN. The "Освятить устройство" rite plays a masonic consecration animation (igniting wards, a turning compass, a pulsing keystone) with a five‑degree progress track. |
 | 📱 **Root managers** | KernelSU and forks, APatch/FolkPatch, Magisk. The vendored engine is **arm64‑v8a**. |
 
 ## 📋 Checked on
@@ -116,7 +118,7 @@ Everything lives in the **KRINTEGRITY WebUI** — open it from your root manager
 2. **Read the verdict.** The Overview hero shows the live integrity state with **BASIC · DEVICE · STRONG** chips; the status card lists keybox, engine, fingerprint and patch at a glance. It all fits on one screen, no scrolling, on any screen size.
 3. **Keybox tab** — check keybox health, turn on **auto‑replace** of an unhealthy keybox, pick a fresh hardware keybox from the live **TAKR** list, and set **how often** KRINTEGRITY proactively re‑checks it (presets or your own hours).
 4. **Engine tab** — pick a Pixel **device profile** (or enable the daily fingerprint refresh), edit the **protected‑apps** list, and tune the KriPIF flags.
-5. **Device tab** — one tap **«Проверить всё» / Run self‑test** (read‑only diagnostics), see the **authors' brotherhood** (credits), and copy a serial‑masked report.
+5. **Device tab** — one tap **«Проверить всё» / Run self‑test** (read‑only diagnostics), see the **authors' brotherhood** (credits), and copy a serial‑masked report. Tapping an author opens their GitHub profile in your browser and brings you back to the Device tab, right where you left off.
 
 > **Verify it works:** run any Play Integrity checker (or a hard native detector). With the engine active you should see **DEVICE / STRONG**; remove KRINTEGRITY and the same checker fails — that's the attestation doing the work.
 
@@ -125,6 +127,38 @@ Your keybox, target lists and device profile live in `/data/adb` and survive the
 ## 🔑 Credits & upstreams
 
 KRINTEGRITY is packaged by **krilikd**. It builds on and vendors open‑source work, each component under its own license. The full attribution — which upstream project each engine comes from and who authored it — is kept in [CREDITS.md](CREDITS.md), [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), [NOTICE](NOTICE) and the per‑component notices in [`LICENSES/`](LICENSES/).
+
+## ⭐ Support the project
+
+**If KRINTEGRITY keeps your device attested and your apps happy, consider supporting its development.** Voluntary contributions help sustain development time, device testing, debugging, documentation and release maintenance. Every contribution is appreciated, regardless of size.
+
+KRINTEGRITY remains free and open source. Donations do not unlock features or guarantee priority support. If you cannot donate, testing, constructive feedback and sharing the project are equally welcome.
+
+Choose a one-time contribution via PayPal or Revolut below; cryptocurrency options are available in the expandable section.
+
+- 💬 [Telegram](https://t.me/KRILIKD)
+- 🐛 [Report an issue on GitHub](https://github.com/krilikd-factory/KRINTEGRITY/issues)
+- ⭐ Star the repository
+
+<p align="center">
+  <a href="https://paypal.me/lugaru46"><img src="https://img.shields.io/badge/PayPal-Support-00457C?style=for-the-badge&logo=paypal&logoColor=white" alt="PayPal"></a>
+  <a href="https://revolut.me/dmytroa6f7"><img src="https://img.shields.io/badge/Revolut-Support-191C1F?style=for-the-badge&logo=revolut&logoColor=white" alt="Revolut"></a>
+</p>
+
+<details>
+<summary><b>🪙 Crypto</b> — BTC · ETH · USDT · USDC · SOL · GRAM</summary>
+
+| Asset | Network | Address |
+|:--|:--|:--|
+| <img src="https://img.shields.io/badge/BTC-F7931A?style=flat-square&logo=bitcoin&logoColor=white" alt="BTC"> | Bitcoin | `3FFogzCGvtJJN4dpxE9QVh1LXJmfFW76ij` |
+| <img src="https://img.shields.io/badge/ETH-627EEA?style=flat-square&logo=ethereum&logoColor=white" alt="ETH"> | Ethereum | `0x7ecB66B9F29919D05f602Ba849AB7fAacbe8787e` |
+| <img src="https://img.shields.io/badge/USDT-26A17B?style=flat-square&logo=tether&logoColor=white" alt="USDT"> | TRON · TRC-20 | `TWfAxWvU5MRjm87Qsy8uXep7Z3AFAiATuo` |
+| <img src="https://img.shields.io/badge/USDC-2775CA?style=flat-square&logo=circle&logoColor=white" alt="USDC"> | Solana | `Epvu3PZR3AVqKYpJeHzQm1WUnn22uM2bEkgmqePMX6tN` |
+| <img src="https://img.shields.io/badge/SOL-9945FF?style=flat-square&logo=solana&logoColor=white" alt="SOL"> | Solana | `Epvu3PZR3AVqKYpJeHzQm1WUnn22uM2bEkgmqePMX6tN` |
+| <img src="https://img.shields.io/badge/GRAM-0098EA?style=flat-square&logo=ton&logoColor=white" alt="GRAM"> | TON | `UQBj9WmZLqZA7kVU3prBM9gxrbr8d569RrrFD7qLe6FblONc` |
+
+<sub>Send only the listed asset on the listed network — a transfer on another network will not arrive.</sub>
+</details>
 
 ## 📜 License
 

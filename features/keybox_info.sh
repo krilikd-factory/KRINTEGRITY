@@ -246,6 +246,16 @@ else
   _strong_reason="valid keybox, not revoked - STRONG ready"
 fi
 
+# Device-pin (#46 B): true when the installed keybox is the exact one bound to
+# this device (its stored pin serial matches the installed leaf serial). Lets the
+# WebUI show "pinned to this device" and the self-test confirm the binding.
+_pin_serial=$(cat "$CONFIG_DIR/val/keybox_pin_serial.val" 2>/dev/null || echo "")
+_pinned=false
+if [ -n "$_pin_serial" ] && [ -n "${_serial:-}" ] && [ "$_pin_serial" = "$_serial" ]; then
+  _pinned=true
+fi
+_esc_pin_serial=$_pin_serial; _esc_pin_serial=${_esc_pin_serial//\\/\\\\}; _esc_pin_serial=${_esc_pin_serial//\"/\\\"}
+
 # Escape only once per field; command substitution would fork a shell per
 # value and dominates the runtime on-device.
 _esc_source=$_source; _esc_source=${_esc_source//\\/\\\\}; _esc_source=${_esc_source//\"/\\\"}
@@ -288,6 +298,8 @@ cat <<EOF > "$_info_tmp"
   "strong_reason": "$_esc_reason",
   "expires_soon": $_expires_soon,
   "serial": "$_esc_serial",
+  "pinned": $_pinned,
+  "pinned_serial": "$_esc_pin_serial",
   "is_private": $_is_private_val,
   "checked_at": "$_esc_checked",
   "revocation_status": "$_esc_rev_status",

@@ -487,6 +487,16 @@ ksm_set_trust_field() {
             return 1
           }
           ;;
+        mask_strongbox_feature)
+          # Bare TOML bool. When true the engine skips the optional StrongBox
+          # KeyMint and reports TEE-only (removes the duplicate/absent StrongBox
+          # intermediate that a single reused keybox produces).
+          case "$_kst_val" in true) _kst_val=true ;; *) _kst_val=false ;; esac
+          _toml_set_trust_key "$KSM_CONFIG" "mask_strongbox_feature" "$_kst_val" || {
+            unset _kst_key _kst_val
+            return 1
+          }
+          ;;
         *)
           unset _kst_key _kst_val
           return 1

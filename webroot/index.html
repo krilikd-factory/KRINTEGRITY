@@ -178,6 +178,7 @@
           <div class="kv"><span class="k" data-i18n="kb_validity">Сертификат</span><span class="v sk" id="kb-validity">—</span></div>
           <div class="kv" id="kb-expires-row" hidden><span class="k" data-i18n="kb_expires">Истекает</span><span class="v" id="kb-expires">—</span></div>
           <div class="kv"><span class="k" data-i18n="kb_serial">Серийный №</span><span class="v mono" id="kb-serial">—</span></div>
+          <div class="kv"><span class="k" data-i18n="kb_pinned">Привязка</span><span class="v" id="kb-pinned"><span class="badge mute sk">—</span></span></div>
           <div class="note" id="kb-note" hidden></div>
           <div class="btn-row">
             <button class="btn" id="btn-kb-check">
@@ -195,7 +196,7 @@
           <div class="card-rule" style="margin:16px 0 12px"></div>
           <div class="kb-sub-head">
             <span data-i18n="kb_fresh_title">Свежие keybox</span>
-            <span class="tail" data-i18n="takr_tag">TAKR</span>
+            <span class="tail" data-i18n="takr_tag">Каталог</span>
           </div>
           <div class="note" data-i18n="kb_fresh_sub" style="margin-bottom:10px">До 5 самых свежих hardware-кейбоксов — нажмите, чтобы применить.</div>
           <div id="kb-store-list" class="store-list" style="display:flex;flex-direction:column;gap:8px;max-height:42vh;overflow:auto">
@@ -215,6 +216,13 @@
         </div>
         <div class="card-rule"></div>
         <div class="card-body">
+          <div class="row">
+            <div class="row-main">
+              <div class="row-title" data-i18n="kb_pin_title">Привязка keybox к устройству</div>
+              <div class="row-sub" data-i18n="kb_pin_sub">Держать один keybox; менять только при реальном отзыве/истечении</div>
+            </div>
+            <button class="switch" id="sw-kb-pin" role="switch" aria-checked="false"></button>
+          </div>
           <div class="row">
             <div class="row-main">
               <div class="row-title" data-i18n="kb_auto_replace">Автозамена нездорового keybox</div>
@@ -279,6 +287,24 @@
           <div class="eng-name">KRILIKD&nbsp;FACTORY</div>
           <div class="eng-caption" data-i18n="en_lodge_caption">Аттестация KRILIKD FACTORY</div>
           <div class="eng-sub note hint-eye" id="en-note" data-i18n="en_note">Горнило аттестации: здесь куётся цепочка доверия и выдаётся вердикт DEVICE / STRONG. Движок несменяем — он всегда на страже.</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <svg class="ico" viewBox="0 0 24 24" fill="none"><use href="#i-lock"/></svg>
+          <h2 data-i18n="sb_title">Уровень StrongBox</h2>
+        </div>
+        <div class="card-rule"></div>
+        <div class="card-body">
+          <div class="row">
+            <div class="row-main">
+              <div class="row-title" data-i18n="sb_mask">Маскировать StrongBox</div>
+              <div class="row-sub" data-i18n="sb_mask_sub">Движок рапортует только TEE. Применяется при ритуале</div>
+            </div>
+            <button class="switch" id="sw-sb-mask" role="switch" aria-checked="false"></button>
+          </div>
+          <div class="note hint-eye" data-i18n="sb_mask_note" style="margin-top:10px">Убирает двойной вердикт StrongBox у детекторов, когда keybox один. STRONG держится на TEE. По умолчанию выкл.</div>
         </div>
       </div>
 
@@ -374,7 +400,7 @@
 
       <div class="card">
         <div class="card-head">
-          <svg class="ico" viewBox="0 0 24 24" fill="none"><use href="#i-shield"/></svg>
+          <svg class="ico" viewBox="0 0 24 24" fill="none"><use href="#i-calendar"/></svg>
           <h2 data-i18n="patch_title">Патч безопасности</h2>
           <span class="tail" id="patch-cur"></span>
         </div>
@@ -408,7 +434,7 @@
 
       <div class="card">
         <div class="card-head">
-          <svg class="ico" viewBox="0 0 24 24" fill="none"><use href="#i-sliders"/></svg>
+          <svg class="ico" viewBox="0 0 24 24" fill="none"><use href="#i-bolt"/></svg>
           <h2 data-i18n="en_auto_title">Автоматика</h2>
         </div>
         <div class="card-rule"></div>
@@ -439,7 +465,7 @@
 
       <div class="card">
         <div class="card-head">
-          <svg class="ico" viewBox="0 0 24 24" fill="none"><use href="#i-shield"/></svg>
+          <svg class="ico" viewBox="0 0 24 24" fill="none"><use href="#i-apps"/></svg>
           <h2 data-i18n="en_targets_title">Защищаемые приложения</h2>
           <span class="tail" id="targets-count"></span>
         </div>
@@ -492,7 +518,7 @@
 
       <div class="card" id="credits-card">
         <div class="card-head">
-          <svg class="ico" viewBox="0 0 24 24" fill="none"><use href="#i-key"/></svg>
+          <svg class="ico" viewBox="0 0 24 24" fill="none"><use href="#i-users"/></svg>
           <h2 data-i18n="dv_credits">Братство авторов</h2>
         </div>
         <div class="card-rule"></div>
@@ -610,6 +636,11 @@
     <path d="M24 18.6 V24" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
   </symbol>
   <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 2.5 20 5.5v6c0 5-3.4 8.6-8 10.5-4.6-1.9-8-5.5-8-10.5v-6Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m8.5 12 2.5 2.5L16 9.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="9.5" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="15" r="1.5" fill="currentColor"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="15" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 9.5h16M8 3.5v4M16 3.5v4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="m9 14.5 2 2 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2.5 5 13.5h6l-1 8 8-11h-6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+  <symbol id="i-apps" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/></g></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.3"/><path d="M3.5 19.5c0-3 2.5-5 5.5-5s5.5 2 5.5 5"/><path d="M16 5.2a3.3 3.3 0 0 1 0 6.1"/><path d="M17.5 14.6c2 .6 3.5 2.4 3.5 4.9"/></g></symbol>
   <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="8" r="4.3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m11 11 9 9M17 17l2-2M15 15l2.5-2.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
   <symbol id="i-chip" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="9.5" y="9.5" width="5" height="5" rx="1" fill="currentColor" opacity=".5"/><g stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 6V3M15 6V3M9 21v-3M15 21v-3M6 9H3M6 15H3M21 9h-3M21 15h-3"/></g></symbol>
   <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="2.8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10 18.5h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
@@ -640,9 +671,9 @@
 </dialog>
 
 <dialog class="sheet takr-sheet" id="takr-sheet">
-  <h3 data-i18n="takr_title">Свежий keybox (TAKR)</h3>
+  <h3 data-i18n="takr_title">Свежий keybox</h3>
   <p class="note" id="takr-status" data-i18n="takr_loading">Загрузка репозитория…</p>
-  <iframe id="takr-frame" title="TAKR" allow="clipboard-read *; clipboard-write *"
+  <iframe id="takr-frame" title="Каталог keybox" allow="clipboard-read *; clipboard-write *"
     style="width:100%;height:66vh;border:0;border-radius:12px;background:#fff"></iframe>
   <div class="btn-row"><button class="btn ghost" id="takr-close" data-i18n="close">Закрыть</button></div>
 </dialog>

@@ -16,6 +16,23 @@ chain from the keybox itself, keeps the security patch synchronised across every
 Google Play once. You consecrate the device once — DEVICE/STRONG is then restored on every boot by itself.
 
 ### Правки после релиза / Post-release fixes
+- **Обновление ≠ первая установка.** Установщик взводит флаг первого запуска
+  (`.first_boot_pending`) только на СВЕЖЕЙ установке. При обновлении/переустановке всё состояние
+  в `/data/adb/krintegrity` сохраняется (менеджер не запускает старый `uninstall.sh` при апдейте:
+  keybox, PIF-профиль, конфиг и маркеры на месте), и модуль больше не считает себя
+  свежеустановленным — повторное «Освятить» не прогоняет first-run-шаги и не запускает одноразовую
+  полную переаттестацию Play, выкидывающую из Google-аккаунтов (она и так под персистентным
+  маркером `.gms_firstclear_done`). *(The installer arms the first-boot flag only on a genuinely
+  fresh install; an update keeps all state in `/data/adb/krintegrity` and is no longer treated as a
+  first run, so a repeat "Consecrate" never redoes first-run work or the one-time Play re-cert that
+  signs Google accounts out.)*
+- **StrongBox: ручной TEE-only режим.** Новый тумблер (Движок → «Уровень StrongBox») пишет
+  `mask_strongbox_feature` в движок: устройство рапортует только TEE, и у детекторов пропадают вердикты
+  «общий StrongBox-intermediate» / «нет StrongBox-intermediate», которые возникают, когда один keybox
+  обслуживает и TEE, и StrongBox. STRONG держится на TEE. По умолчанию ВЫКЛ — поведение не меняется;
+  включается и применяется при ритуале. *(New Engine toggle masks the optional StrongBox level (TEE-only)
+  to drop the shared/absent StrongBox-intermediate findings a single reused keybox produces; STRONG still
+  rests on TEE. Off by default, applied on the rite.)*
 - **Установщик — на языке системы.** Язык берётся из `settings get system system_locales` (реальный
   выбор пользователя во фреймворке), а не только из prop: на ROM, где `persist.sys.locale` пуст, а
   `ro.product.locale` глобальный (`en-IN`), русский телефон больше не получает английский установщик.
@@ -41,6 +58,36 @@ Google Play once. You consecrate the device once — DEVICE/STRONG is then resto
   геометрия бара сохранены. Раньше «стекло» рисовалось прямоугольником-окном — теперь это капля, как
   в KriZygisk. *(Top-bar icon glyphs matched to KriZygisk — moon/sun/droplet/refresh — keeping
   KRINTEGRITY's own emerald accent; the glass theme is now a droplet, not a window.)*
+- **Свайпы между вкладками + «Братство» открывается наружу.** Вкладки Обзор · Keybox · Движок ·
+  Устройство теперь переключаются свайпом влево/вправо (как в AutoSystemBoost). Ссылки на профили
+  в разделе «Братство авторов» открывают GitHub в системном браузере и возвращают назад на
+  «Устройство» (а не на «Обзор»): WebUI больше не уходит со своей страницы, а если менеджер его
+  перезагрузил на возврате — восстанавливает оставленную вкладку. *(Swipe left/right between the
+  Overview · Keybox · Engine · Device tabs; a tap on a Brotherhood author opens GitHub in the system
+  browser and returns you to the Device tab — not Overview — right where you left off.)*
+- **Привязка keybox к устройству + сверка RootOfTrust.** Новый тумблер (Keybox → «Привязка keybox
+  к устройству», ВКЛ по умолчанию) закрепляет один исправный keybox за устройством: его байты
+  сохраняются в `backup/keybox.pinned.xml` (и восстанавливаются, если keybox потерян — сброс/AOSP),
+  уже установленный исправный keybox закрепляется автоматически при первом запуске (без переустановки),
+  а авто-выбор из каталога становится детерминированным
+  (устойчивый per-device salt вместо случайного) — модуль больше не «перебирает» keybox от загрузки
+  к загрузке, и это убирает заметную детекторам ротацию. Замена происходит ТОЛЬКО при реальном
+  событии: отзыв Google, истечение сертификата/RKP или подкладка AOSP-заглушки; при
+  оффлайне и статусе «не знаю» закреплённый keybox сохраняется (fail-safe). Карточка Keybox
+  показывает статус привязки, а самотест получил проверку «RootOfTrust ↔ профиль»: сверяет
+  boot-state / патч / boot-hash, которые модуль отдаёт движку, между собой (green+locked, патч
+  system = vendor, `vbmeta.digest` = vb_hash) и честно помечает противоречие — ничего при этом
+  не переписывая (verified_boot_state и device_locked остаются за движком). *(New Keybox toggle
+  "Pin keybox to this device" (on by default) binds one healthy keybox to the device — its bytes are
+  kept in `backup/keybox.pinned.xml` (and restored if the keybox is lost — reset/AOSP), an
+  already-installed healthy keybox is adopted automatically on first run (no reinstall), and the
+  catalog auto-pick becomes deterministic (a stable
+  per-device salt, not random), so the module stops churning keyboxes across boots and removes a
+  detectable rotation tell. It rotates ONLY on a real event — Google revocation, cert/RKP expiry
+  or an AOSP-placeholder fallback — and keeps the pinned keybox when offline/unknown
+  (fail-safe). The Keybox card shows the pin status, and the self-test gained a flag-only
+  "RootOfTrust ↔ profile" check that compares the boot-state / patch / boot-hash the module feeds
+  the engine against each other and flags a contradiction without rewriting anything.)*
 
 ### Движок / Engine
 - **Единственный keystore-движок: KriKey, вендорен внутри модуля.** На разлоченном / Android 13+ RKP
