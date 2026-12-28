@@ -218,7 +218,30 @@ unset _legacy _lp
 . "$MODPATH/lib/migrate_data.sh" 2>/dev/null && migrate_data_dir 2>/dev/null || true
 
 mkdir -p "$SPECTER_DIR" "$SPECTER_DIR/config" "$SPECTER_DIR/backup"
-touch "$SPECTER_DIR/.first_boot_pending"
+
+# Fresh install vs update/re-install. All control-plane state lives in
+# $SPECTER_DIR, which a module UPDATE never wipes (the manager does not run the
+# old uninstall.sh on an update) and which migrate_data_dir just carried across
+# from any legacy store. Arm the one-time first-boot flag ONLY on a genuinely
+# fresh install: on an update the device is already consecrated, so re-arming it
+# would make the rite redo first-run-only work. The destructive one-time Play
+# re-cert (features/gms_firstclear.sh, signs Google accounts out) is separately
+# guarded by $SPECTER_DIR/.gms_firstclear_done — also kept across updates — so
+# this is belt-and-suspenders: keep the state AND never pretend an update is a
+# first run. Prior-state signals: any one-time marker or a saved WebUI setting.
+_kri_fresh=1
+for _kri_m in .consecrated .gms_firstclear_done .hw_reboot_done config/val; do
+  [ -e "$SPECTER_DIR/$_kri_m" ] && { _kri_fresh=0; break; }
+done
+unset _kri_m
+if [ "$_kri_fresh" = "1" ]; then
+  touch "$SPECTER_DIR/.first_boot_pending"
+  ui_print "  - Свежая установка: первое «Освятить» проведёт первичную настройку."
+else
+  rm -f "$SPECTER_DIR/.first_boot_pending" 2>/dev/null || true
+  ui_print "  - Обновление: состояние сохранено; повторное «Освятить» не выйдет из аккаунтов."
+fi
+unset _kri_fresh
 mkdir -p "$MODPATH/webroot/json"
 echo "{\"MODDIR\": \"$MODPATH\", \"SPECTER_DIR\": \"$SPECTER_DIR\"}" > "$MODPATH/webroot/json/module_paths.json"
 cp "$MODPATH/module.prop" "$MODPATH/module.prop.bak"

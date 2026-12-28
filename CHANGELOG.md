@@ -16,6 +16,16 @@ chain from the keybox itself, keeps the security patch synchronised across every
 Google Play once. You consecrate the device once — DEVICE/STRONG is then restored on every boot by itself.
 
 ### Правки после релиза / Post-release fixes
+- **Обновление ≠ первая установка.** Установщик взводит флаг первого запуска
+  (`.first_boot_pending`) только на СВЕЖЕЙ установке. При обновлении/переустановке всё состояние
+  в `/data/adb/krintegrity` сохраняется (менеджер не запускает старый `uninstall.sh` при апдейте:
+  keybox, PIF-профиль, конфиг и маркеры на месте), и модуль больше не считает себя
+  свежеустановленным — повторное «Освятить» не прогоняет first-run-шаги и не запускает одноразовую
+  полную переаттестацию Play, выкидывающую из Google-аккаунтов (она и так под персистентным
+  маркером `.gms_firstclear_done`). *(The installer arms the first-boot flag only on a genuinely
+  fresh install; an update keeps all state in `/data/adb/krintegrity` and is no longer treated as a
+  first run, so a repeat "Consecrate" never redoes first-run work or the one-time Play re-cert that
+  signs Google accounts out.)*
 - **StrongBox: ручной TEE-only режим.** Новый тумблер (Движок → «Уровень StrongBox») пишет
   `mask_strongbox_feature` в движок: устройство рапортует только TEE, и у детекторов пропадают вердикты
   «общий StrongBox-intermediate» / «нет StrongBox-intermediate», которые возникают, когда один keybox
