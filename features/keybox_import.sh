@@ -130,5 +130,36 @@ else
   log_d "KEYBOX" "No RKP provisioning extension in the imported keybox"
 fi
 
+# Per-chain verdict: TEE and StrongBox chains living in ONE keybox must not
+# share an intermediate — real devices are always provisioned in separate
+# batches, so a shared intermediate is the hard "single keybox reuse" tell
+# (Honeypot A2). The user just installed this file, so say it at once.
+_rkp_chains=$(keybox_rkp_chains "$KSM_KEYBOX" 2>/dev/null || true)
+if [ -n "$_rkp_chains" ]; then
+  _rc_see_tee=false; _rc_see_sb=false; _rc_im_first=""; _rc_shared=false
+  while IFS='|' read -r _rc_type _rc_brand _rc_vb _rc_im; do
+    [ -n "$_rc_type" ] || continue
+    case "$_rc_type" in
+      strongbox) _rc_see_sb=true ;;
+      tee)       _rc_see_tee=true ;;
+    esac
+    if [ -n "$_rc_im" ]; then
+      if [ -z "$_rc_im_first" ]; then _rc_im_first="$_rc_im"
+      elif [ "$_rc_im" = "$_rc_im_first" ]; then _rc_shared=true; fi
+    fi
+  done <<_KRCIEOF
+$_rkp_chains
+_KRCIEOF
+  if [ "$_rc_see_tee" = "true" ] && [ "$_rc_see_sb" = "true" ]; then
+    if [ "$_rc_shared" = "true" ]; then
+      log_w "KEYBOX" "RKP: TEE and StrongBox chains share ONE intermediate (single keybox reuse) - detectors flag this; prefer a keybox with separate SB chains or mask StrongBox"
+    else
+      log_i "KEYBOX" "RKP: TEE and StrongBox chains have separate intermediates"
+    fi
+  fi
+  unset _rc_type _rc_brand _rc_vb _rc_im _rc_see_tee _rc_see_sb _rc_im_first _rc_shared
+fi
+unset _rkp_chains
+
 log_i "KEYBOX" "Keybox imported and installed (source ${2:-Imported})"
 echo "ok"
