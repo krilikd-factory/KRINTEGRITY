@@ -48,6 +48,8 @@ if [ -n "$_custom_type" ] && [ -n "$_custom_value" ]; then
     file|path)
       if [ -f "$_custom_value" ]; then
         ksm_install_keybox "$_custom_value" copy || die "Failed to copy custom keybox"
+        _cu_ser=$(decode_keybox_serial "$KSM_KEYBOX" 2>/dev/null || echo "")
+        keybox_pin_write "$_cu_ser" "Custom" "" "$KSM_KEYBOX"; unset _cu_ser
         log_i "KEYBOX" "Custom keybox installed from $_custom_value"
         _clear_custom
         exit 0
@@ -66,6 +68,8 @@ download "$_custom_value" "$TEMP_FILE" || {
 }
 if decode_keybox_blob "$TEMP_FILE" "$DECODE_FILE" 2>/dev/null && [ -s "$DECODE_FILE" ]; then
         ksm_install_keybox "$DECODE_FILE" || die "Failed to move decoded keybox"
+        _cu_ser=$(decode_keybox_serial "$KSM_KEYBOX" 2>/dev/null || echo "")
+        keybox_pin_write "$_cu_ser" "Custom" "" "$KSM_KEYBOX"; unset _cu_ser
         log_i "KEYBOX" "Custom keybox installed from URL"
         _clear_custom
         exit 0
@@ -75,6 +79,58 @@ if decode_keybox_blob "$TEMP_FILE" "$DECODE_FILE" 2>/dev/null && [ -s "$DECODE_F
       exit 1
       ;;
   esac
+fi
+
+# Device-pin (#46 B): if the device is pinned to a keybox but the installed one was
+# LOST — missing, or reset to the AOSP placeholder (a manager "restore module", a wipe
+# of /data/misc/keystore, an OTA) — reinstall the exact pinned bytes saved at pin time
+# instead of churning to a different catalog keybox. This is the only way back for an
+# imported / one-time-URL keybox that cannot be re-fetched. Only a still-valid, non-AOSP
+# copy whose serial matches the pin is restored; then the gates below judge health as
+# usual, so a pinned keybox that has since died is still rotated out, not forced back.
+if [ "$_if_needed" = "1" ] && keybox_pin_enabled; then
+  _rp_ser=$(keybox_pinned_serial)
+  _rp_bak="$BACKUP_DIR/keybox.pinned.xml"
+  _rp_need=0
+  if [ ! -f "$KSM_KEYBOX" ]; then _rp_need=1
+  elif keybox_is_aosp "$KSM_KEYBOX"; then _rp_need=1
+  fi
+  if [ "$_rp_need" = "1" ] && [ -n "$_rp_ser" ] && [ -s "$_rp_bak" ] && ! keybox_is_aosp "$_rp_bak"; then
+    _rp_bser=$(decode_keybox_serial "$_rp_bak" 2>/dev/null || echo "")
+    _rp_bcv=$(keybox_cert_validity "$_rp_bak" 2>/dev/null || echo "unknown")
+    if [ "$_rp_bser" = "$_rp_ser" ] && [ "$_rp_bcv" = "valid" ]; then
+      if ksm_install_keybox "$_rp_bak" copy; then
+        log_i "KEYBOX" "Restored device-pinned keybox from backup"
+      fi
+    fi
+    unset _rp_bser _rp_bcv
+  fi
+  unset _rp_ser _rp_bak _rp_need
+fi
+
+# Device-pin (#46 B): on an automatic refresh, keep the keybox this device is
+# pinned to as long as it is still installed and NOT genuinely dead. A softban, or
+# "a newer keybox exists", is NOT a rotation reason under a pin — only a real
+# Google revocation or a real cert/RKP expiry is. Unreadable/offline state fails
+# SAFE to keeping the pinned keybox (never churn it off on a transient outage).
+if [ "$_if_needed" = "1" ] && keybox_pin_enabled; then
+  _pin_ser=$(keybox_pinned_serial)
+  if [ -n "$_pin_ser" ] && [ -f "$KSM_KEYBOX" ] && ! keybox_is_aosp "$KSM_KEYBOX"; then
+    _cur_ser=$(decode_keybox_serial "$KSM_KEYBOX" 2>/dev/null || echo "")
+    _cur_cv=$(keybox_cert_validity "$KSM_KEYBOX" 2>/dev/null || echo "unknown")
+    _pk_info="${SPECTER_KEYBOX_INFO:-$MODDIR/../webroot/json/keybox_info.json}"
+    _pk_json=""
+    [ -f "$_pk_info" ] && _pk_json=$(tr -d '\n' < "$_pk_info" 2>/dev/null || true)
+    if [ "$_cur_ser" = "$_pin_ser" ] &&
+       [ "$_cur_cv" != "expired" ] && [ "$_cur_cv" != "not_yet_valid" ] &&
+       { [ -z "$_pk_json" ] || { ! printf '%s' "$_pk_json" | grep -q '"revoked": true' &&
+         ! printf '%s' "$_pk_json" | grep -q '"expired": true'; }; } &&
+       ! keybox_rkp_expired "$_pk_json"; then
+      log_i "KEYBOX" "Pinned keybox is installed and not revoked/expired; keeping it"
+      exit 0
+    fi
+  fi
+  unset _pin_ser _cur_ser _cur_cv _pk_info _pk_json
 fi
 
 if [ "$_if_needed" = "1" ]; then
@@ -99,6 +155,8 @@ fi
 _try_keybox_url() {
   _kt_url=$1
   _kt_fallback=${2:-}
+  _kt_src=${3:-}
+  _kt_ver=${4:-}
   rm -f "$TEMP_FILE" "$DECODE_FILE"
   log_i "KEYBOX" "Downloading keybox..."
   if ! download "$_kt_url" "$TEMP_FILE"; then
@@ -154,6 +212,7 @@ _try_keybox_url() {
 
   ksm_install_keybox "$DECODE_FILE" || die "Failed to move decoded keybox to $KSM_KEYBOX"
   printf '%s' "" > "$CONFIG_DIR/val/keybox_private.val" 2>/dev/null || true
+  keybox_pin_write "$_serial" "$_kt_src" "$_kt_ver" "$KSM_KEYBOX"
   log_i "KEYBOX" "Keybox installed successfully"
   log_i "KEYBOX" "Keybox install complete"
   exit 0
@@ -192,7 +251,7 @@ if [ -z "$_history" ]; then
   log_w "KEYBOX" "Catalog fetch failed, trying fallback keyboxes..."
   for _pair in $FALLBACK_KEYBOXES; do
     log_i "KEYBOX" "Fallback selected: $_pair"
-    _try_keybox_url "${KEYBOX_URL}/${_pair}" "${KEYBOX_URL_FALLBACK}/${_pair}" || true
+    _try_keybox_url "${KEYBOX_URL}/${_pair}" "${KEYBOX_URL_FALLBACK}/${_pair}" "${_pair%%/*}" "${_pair#*/}" || true
   done
   _keep_current_or_die "No working keybox available (all revoked/expired?)"
 fi
@@ -207,7 +266,7 @@ if [ -n "$_select_source" ] && [ -n "$_select_version" ]; then
   [ -n "$_sel_text" ] || _sel_text=$_select_version
   log_i "KEYBOX" "Installing selected keybox: $_select_source $_sel_text"
   _clear_selection
-  _try_keybox_url "${KEYBOX_URL}/${_select_source}/${_select_version}" "${KEYBOX_URL_FALLBACK}/${_select_source}/${_select_version}" || die "Failed to install selected keybox"
+  _try_keybox_url "${KEYBOX_URL}/${_select_source}/${_select_version}" "${KEYBOX_URL_FALLBACK}/${_select_source}/${_select_version}" "$_select_source" "$_select_version" || die "Failed to install selected keybox"
   exit 0
 fi
 
@@ -235,7 +294,15 @@ _count=$(printf '%s\n' "$_pool" | grep -c '"source":' || true)
 
 _start=0
 if [ "$_provider" = "auto" ] && [ "$_count" -gt 1 ]; then
-  _rand_hex=$(hexdump -n 4 -e '4/4 "%08X"' /dev/urandom 2>/dev/null) && _start=$(( 0x${_rand_hex} % _count )) || _start=$(( $$ % _count ))
+  if keybox_pin_enabled; then
+    # Deterministic per-device pick: a device that must choose (no pin yet, or the
+    # pinned keybox died) lands on the SAME entry every run, so there is no churn.
+    _salt=$(keybox_device_salt)
+    case "${_salt:-}" in ''|*[!0-9]*) _salt=0 ;; esac
+    _start=$(( _salt % _count ))
+  else
+    _rand_hex=$(hexdump -n 4 -e '4/4 "%08X"' /dev/urandom 2>/dev/null) && _start=$(( 0x${_rand_hex} % _count )) || _start=$(( $$ % _count ))
+  fi
 fi
 
 _n=0
@@ -253,7 +320,7 @@ while [ "$_n" -lt "$_count" ]; do
   else
     log_i "KEYBOX" "Trying next: $_src $_text (entry $_pos of $_count)"
   fi
-  _try_keybox_url "${KEYBOX_URL}/${_src}/${_ver}" "${KEYBOX_URL_FALLBACK}/${_src}/${_ver}" || true
+  _try_keybox_url "${KEYBOX_URL}/${_src}/${_ver}" "${KEYBOX_URL_FALLBACK}/${_src}/${_ver}" "$_src" "$_ver" || true
   _n=$((_n + 1))
 done
 

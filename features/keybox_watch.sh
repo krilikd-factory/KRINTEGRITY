@@ -65,6 +65,11 @@ ensure_dir "$SPECTER_DIR/cache"
 printf '%s' "$_now" > "$GUARD" 2>/dev/null || true
 
 log_w "KEYBOX_WATCH" "Revoked/expired/AOSP keybox detected; attempting automatic replacement"
+# The pinned keybox is genuinely dead (this watcher fires ONLY on revoked/expired/
+# AOSP), so forget the pin before replacing: keybox.sh then picks a fresh keybox
+# deterministically and re-pins the device to it. Rotating here is the one case
+# the device-pin yields to — a known-revoked serial must never keep being served.
+keybox_pin_clear 2>/dev/null || true
 if sh "$KEYBOX_SCRIPT" >>"$WATCH_LOG" 2>&1; then
   log_i "KEYBOX_WATCH" "Replacement installed"
 else

@@ -65,6 +65,25 @@ Google Play once. You consecrate the device once — DEVICE/STRONG is then resto
   перезагрузил на возврате — восстанавливает оставленную вкладку. *(Swipe left/right between the
   Overview · Keybox · Engine · Device tabs; a tap on a Brotherhood author opens GitHub in the system
   browser and returns you to the Device tab — not Overview — right where you left off.)*
+- **Привязка keybox к устройству + сверка RootOfTrust.** Новый тумблер (Keybox → «Привязка keybox
+  к устройству», ВКЛ по умолчанию) закрепляет один исправный keybox за устройством: его байты
+  сохраняются в `backup/keybox.pinned.xml`, а авто-выбор из каталога становится детерминированным
+  (устойчивый per-device salt вместо случайного) — модуль больше не «перебирает» keybox от загрузки
+  к загрузке, и это убирает заметную детекторам ротацию. Замена происходит ТОЛЬКО при реальном
+  событии: отзыв Google, истечение сертификата/RKP или подкладка AOSP-заглушки; при
+  оффлайне и статусе «не знаю» закреплённый keybox сохраняется (fail-safe). Карточка Keybox
+  показывает статус привязки, а самотест получил проверку «RootOfTrust ↔ профиль»: сверяет
+  boot-state / патч / boot-hash, которые модуль отдаёт движку, между собой (green+locked, патч
+  system = vendor, `vbmeta.digest` = vb_hash) и честно помечает противоречие — ничего при этом
+  не переписывая (verified_boot_state и device_locked остаются за движком). *(New Keybox toggle
+  "Pin keybox to this device" (on by default) binds one healthy keybox to the device — its bytes are
+  kept in `backup/keybox.pinned.xml` and the catalog auto-pick becomes deterministic (a stable
+  per-device salt, not random), so the module stops churning keyboxes across boots and removes a
+  detectable rotation tell. It rotates ONLY on a real event — Google revocation, cert/RKP expiry
+  or an AOSP-placeholder fallback — and keeps the pinned keybox when offline/unknown
+  (fail-safe). The Keybox card shows the pin status, and the self-test gained a flag-only
+  "RootOfTrust ↔ profile" check that compares the boot-state / patch / boot-hash the module feeds
+  the engine against each other and flags a contradiction without rewriting anything.)*
 
 ### Движок / Engine
 - **Единственный keystore-движок: KriKey, вендорен внутри модуля.** На разлоченном / Android 13+ RKP

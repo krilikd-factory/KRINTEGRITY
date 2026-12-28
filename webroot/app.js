@@ -64,6 +64,8 @@
       ov_pif: "Отпечаток (KriPIF)", ov_patch: "Патч безопасности", ov_updated: "обновлено",
       kb_title: "Keybox аттестации", kb_state: "Статус", kb_source: "Источник", kb_version: "Версия",
       kb_validity: "Сертификат", kb_expires: "Истекает", kb_serial: "Серийный №",
+      kb_pinned: "Привязка", kb_pin_on: "Закреплён", kb_pin_off: "Выкл", kb_pin_none: "Не закреплён",
+      kb_pin_title: "Привязка keybox к устройству", kb_pin_sub: "Держать один keybox; менять только при реальном отзыве/истечении",
       kb_check: "Проверить", kb_update: "Обновить keybox",
       kb_auto_title: "Автоматика keybox",
       kb_auto_replace: "Автозамена нездорового keybox",
@@ -118,6 +120,7 @@
       dv_run: "Проверить всё", st_pass: "ок", st_warn: "вним.", st_fail: "сбой",
       st_module: "Модуль", st_data: "Данные и конфиг", st_engine: "Движок keystore", st_keybox: "Keybox",
       st_patch: "Патч безопасности", st_pif: "Профиль KriPIF", st_net_takr: "Сеть · каталог", st_net_rawbin: "Сеть · rawbin", st_rite: "Обряд целостности",
+      st_rot_pif: "RootOfTrust ↔ профиль",
       st_timeout: "Проверка не завершилась — нажмите ещё раз",
       cancel: "Отмена", confirm: "Подтвердить", close: "Закрыть", run: "Запустить",
       foot_by: "Скреплено Печатью Великого Архитектора · KRILIKD FACTORY",
@@ -188,6 +191,8 @@
       ov_pif: "Fingerprint (KriPIF)", ov_patch: "Security patch", ov_updated: "updated",
       kb_title: "Attestation keybox", kb_state: "Status", kb_source: "Source", kb_version: "Version",
       kb_validity: "Certificate", kb_expires: "Expires", kb_serial: "Serial №",
+      kb_pinned: "Pinning", kb_pin_on: "Pinned", kb_pin_off: "Off", kb_pin_none: "Not pinned",
+      kb_pin_title: "Pin keybox to this device", kb_pin_sub: "Keep one keybox; rotate only on a real revocation/expiry",
       kb_check: "Check", kb_update: "Update keybox",
       kb_auto_title: "Keybox automation",
       kb_auto_replace: "Auto-replace unhealthy keybox",
@@ -242,6 +247,7 @@
       dv_run: "Run all checks", st_pass: "ok", st_warn: "warn", st_fail: "fail",
       st_module: "Module", st_data: "Data & config", st_engine: "Keystore engine", st_keybox: "Keybox",
       st_patch: "Security patch", st_pif: "KriPIF profile", st_net_takr: "Network · catalog", st_net_rawbin: "Network · rawbin", st_rite: "Integrity rite",
+      st_rot_pif: "RootOfTrust ↔ profile",
       st_timeout: "Check didn't finish — tap again",
       cancel: "Cancel", confirm: "Confirm", close: "Close", run: "Run",
       foot_by: "Sealed by the Great Architect's Seal · KRILIKD FACTORY",
@@ -665,6 +671,7 @@
     if (kb.expires_at) { exRow.hidden = false; setText("kb-expires", fmtDate(kb.expires_at), kb.expired ? "bad" : ""); }
     else exRow.hidden = true;
     setText("kb-serial", kb.serial ? maskSerial(kb.serial) : "—");
+    var kbPin = $("kb-pinned"); if (kbPin) kbPin.innerHTML = keyboxPinBadge(kb);
     $("kb-source-tail").textContent = kb.up_to_date ? "latest" : (kb.latest_version && kb.source_version && kb.latest_version !== kb.source_version ? "→ " + kb.latest_version : "");
     var kbNote = $("kb-note");
     var noteMsg = keyboxNote(kb, ver);
@@ -672,6 +679,7 @@
     kbNote.className = "note" + (noteMsg ? " warn" : "");
 
     // keybox switches
+    setSwitch("sw-kb-pin", cfgBool("toggle_keybox_pin", true));
     setSwitch("sw-force-keybox", cfgBool("toggle_keybox_auto_replace", true));
     setSwitch("sw-kb-watch", cfgBool("toggle_keybox_info", true));
     renderKbInterval();
@@ -746,6 +754,13 @@
     if (kb.softbanned) return '<span class="badge warn">' + t("st_softban") + "</span>";
     if (kb.aosp) return '<span class="badge warn">' + t("st_aosp") + "</span>";
     return '<span class="badge good">' + t("st_valid") + "</span>";
+  }
+  function keyboxPinBadge(kb) {
+    // #46 B: show whether the installed keybox is the one bound to this device.
+    if (!kb || kb.installed !== true) return '<span class="badge mute">' + t("st_missing") + "</span>";
+    if (kb.pinned === true) return '<span class="badge good">' + t("kb_pin_on") + "</span>";
+    if (!cfgBool("toggle_keybox_pin", true)) return '<span class="badge mute">' + t("kb_pin_off") + "</span>";
+    return '<span class="badge mute">' + t("kb_pin_none") + "</span>";
   }
   function keyboxNote(kb, ver) {
     if (!kb || kb.installed !== true) return t("d_none");
@@ -1654,6 +1669,7 @@
     // opens the TAKR picker to fetch a fresh one. They used to be duplicated by a
     // separate "Обновить keybox" button that also opened the picker — removed, so
     // the keybox status + fresh catalog now live in one card with no overlap.
+    var swKbPin = $("sw-kb-pin"); if (swKbPin) swKbPin.addEventListener("click", function () { onSwitch(this, "toggle_keybox_pin"); });
     $("sw-force-keybox").addEventListener("click", function () { onSwitch(this, "toggle_keybox_auto_replace"); });
     $("sw-kb-watch").addEventListener("click", function () { onSwitch(this, "toggle_keybox_info"); renderKbInterval(); });
     $$("#seg-kb-interval button").forEach(function (b) {

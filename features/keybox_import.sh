@@ -94,5 +94,11 @@ printf '%s' "${2:-Imported}" > "$CONFIG_DIR/val/keybox_import_source.val" 2>/dev
 printf '%s' "${3:-}" > "$CONFIG_DIR/val/keybox_import_version.val" 2>/dev/null || true
 printf '%s' "${_serial:-}" > "$CONFIG_DIR/val/keybox_import_serial.val" 2>/dev/null || true
 
+# Device-pin (#46 B): bind this imported keybox to the device and keep a durable
+# copy of its bytes. A TAKR download URL is one-time, so the file itself is what
+# lets a later rite/reinstall reuse the SAME keybox instead of churning to a new
+# one. From here the rite keeps it until it is genuinely revoked/expired.
+keybox_pin_write "${_serial:-}" "${2:-Imported}" "${3:-}" "$KSM_KEYBOX"
+
 log_i "KEYBOX" "Keybox imported and installed (source ${2:-Imported})"
 echo "ok"

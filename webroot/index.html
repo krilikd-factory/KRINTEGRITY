@@ -178,6 +178,7 @@
           <div class="kv"><span class="k" data-i18n="kb_validity">Сертификат</span><span class="v sk" id="kb-validity">—</span></div>
           <div class="kv" id="kb-expires-row" hidden><span class="k" data-i18n="kb_expires">Истекает</span><span class="v" id="kb-expires">—</span></div>
           <div class="kv"><span class="k" data-i18n="kb_serial">Серийный №</span><span class="v mono" id="kb-serial">—</span></div>
+          <div class="kv"><span class="k" data-i18n="kb_pinned">Привязка</span><span class="v" id="kb-pinned"><span class="badge mute sk">—</span></span></div>
           <div class="note" id="kb-note" hidden></div>
           <div class="btn-row">
             <button class="btn" id="btn-kb-check">
@@ -215,6 +216,13 @@
         </div>
         <div class="card-rule"></div>
         <div class="card-body">
+          <div class="row">
+            <div class="row-main">
+              <div class="row-title" data-i18n="kb_pin_title">Привязка keybox к устройству</div>
+              <div class="row-sub" data-i18n="kb_pin_sub">Держать один keybox; менять только при реальном отзыве/истечении</div>
+            </div>
+            <button class="switch" id="sw-kb-pin" role="switch" aria-checked="false"></button>
+          </div>
           <div class="row">
             <div class="row-main">
               <div class="row-title" data-i18n="kb_auto_replace">Автозамена нездорового keybox</div>
