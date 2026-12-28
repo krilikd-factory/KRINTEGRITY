@@ -77,6 +77,13 @@ _force_keybox=$(cfg_get toggle_action_force_keybox 0)
     fi
   }
 
+  # StrongBox feature mask (owner toggle; default off -> no change). TEE-only
+  # when on, to drop the duplicate/absent StrongBox intermediate a single reused
+  # keybox produces. Runs after the engine + keybox so config.toml is present.
+  log_u "ACTION" ""
+  log_u "ACTION" "-> StrongBox level:"
+  sh "$MODDIR/features/strongbox_mask.sh" || log_w "ACTION" "StrongBox mask step skipped/failed"
+
   if _feature_should_run "pif"; then
     log_u "ACTION" ""
     log_u "ACTION" "-> KriPIF:"

@@ -222,6 +222,7 @@ toggle_auto_hma:0
 toggle_auto_target:1 toggle_keybox_info:1 toggle_keybox_auto_replace:1 toggle_autopif:0
 keystore_manager:auto
 tee_broken:1
+toggle_mask_strongbox:0
 pif_spoof_provider:0
 "
 

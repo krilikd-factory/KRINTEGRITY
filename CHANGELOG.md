@@ -16,6 +16,13 @@ chain from the keybox itself, keeps the security patch synchronised across every
 Google Play once. You consecrate the device once — DEVICE/STRONG is then restored on every boot by itself.
 
 ### Правки после релиза / Post-release fixes
+- **StrongBox: ручной TEE-only режим.** Новый тумблер (Движок → «Уровень StrongBox») пишет
+  `mask_strongbox_feature` в движок: устройство рапортует только TEE, и у детекторов пропадают вердикты
+  «общий StrongBox-intermediate» / «нет StrongBox-intermediate», которые возникают, когда один keybox
+  обслуживает и TEE, и StrongBox. STRONG держится на TEE. По умолчанию ВЫКЛ — поведение не меняется;
+  включается и применяется при ритуале. *(New Engine toggle masks the optional StrongBox level (TEE-only)
+  to drop the shared/absent StrongBox-intermediate findings a single reused keybox produces; STRONG still
+  rests on TEE. Off by default, applied on the rite.)*
 - **Установщик — на языке системы.** Язык берётся из `settings get system system_locales` (реальный
   выбор пользователя во фреймворке), а не только из prop: на ROM, где `persist.sys.locale` пуст, а
   `ro.product.locale` глобальный (`en-IN`), русский телефон больше не получает английский установщик.

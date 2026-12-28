@@ -284,6 +284,24 @@
 
       <div class="card">
         <div class="card-head">
+          <svg class="ico" viewBox="0 0 24 24" fill="none"><use href="#i-chip"/></svg>
+          <h2 data-i18n="sb_title">Уровень StrongBox</h2>
+        </div>
+        <div class="card-rule"></div>
+        <div class="card-body">
+          <div class="row">
+            <div class="row-main">
+              <div class="row-title" data-i18n="sb_mask">Маскировать StrongBox</div>
+              <div class="row-sub" data-i18n="sb_mask_sub">Движок рапортует только TEE. Применяется при ритуале</div>
+            </div>
+            <button class="switch" id="sw-sb-mask" role="switch" aria-checked="false"></button>
+          </div>
+          <div class="note hint-eye" data-i18n="sb_mask_note" style="margin-top:10px">Убирает двойной вердикт StrongBox у детекторов, когда keybox один. STRONG держится на TEE. По умолчанию выкл.</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
           <svg class="ico" viewBox="0 0 24 24" fill="none"><use href="#i-fingerprint"/></svg>
           <h2 data-i18n="en_pif_title">Отпечаток устройства</h2>
           <span class="tail" data-i18n="en_pif_tag">KriPIF</span>

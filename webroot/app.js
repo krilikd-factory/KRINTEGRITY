@@ -97,6 +97,7 @@
       en_teesim_sub: "программный TEE", en_ts_sub: "аппаратный",
       en_engine_name: "Движок keystore",
       en_note: "Горнило аттестации: здесь куётся цепочка доверия и выдаётся вердикт DEVICE / STRONG. Движок несменяем — он всегда на страже.",
+      sb_title: "Уровень StrongBox", sb_mask: "Маскировать StrongBox", sb_mask_sub: "Движок рапортует только TEE. Применяется при ритуале", sb_mask_note: "Убирает двойной вердикт StrongBox у детекторов, когда keybox один. STRONG держится на TEE. По умолчанию выкл.",
       lodge_engine: "KRILIKD FACTORY", en_lodge_caption: "Аттестация KRILIKD FACTORY",
       en_active_on: "активна", en_active_off: "не активна",
       en_pif_title: "Отпечаток устройства", en_pif_tag: "KriPIF", en_pif_list: "Список Pixel", takr_tag: "Каталог",
@@ -220,6 +221,7 @@
       en_teesim_sub: "software TEE", en_ts_sub: "hardware",
       en_engine_name: "Keystore engine",
       en_note: "The attestation forge: the chain of trust is wrought here and yields a DEVICE / STRONG verdict. The engine is fixed — always on guard.",
+      sb_title: "StrongBox level", sb_mask: "Mask StrongBox", sb_mask_sub: "Engine reports TEE-only. Applied on the rite", sb_mask_note: "Drops the duplicate StrongBox verdict detectors raise when the keybox is shared. STRONG still rests on TEE. Off by default.",
       lodge_engine: "KRILIKD FACTORY", en_lodge_caption: "KRILIKD FACTORY attestation",
       en_active_on: "active", en_active_off: "inactive",
       en_pif_title: "Device fingerprint", en_pif_tag: "KriPIF", en_pif_list: "Pixel list", takr_tag: "Catalog",
@@ -677,6 +679,7 @@
     setSwitch("sw-auto-target", cfgBool("toggle_auto_target", true));
     setSwitch("sw-autopif", cfgBool("toggle_autopif", false));
     setSwitch("sw-scheduler", cfgBool("toggle_scheduler", true));
+    setSwitch("sw-sb-mask", cfgBool("toggle_mask_strongbox", false));
 
     // ---- security patch
     setSwitch("sw-patch", cfgBool("toggle_action_security_patch", false));
@@ -1736,6 +1739,8 @@
     $("sw-auto-target").addEventListener("click", function () { onSwitch(this, "toggle_auto_target"); });
     $("sw-autopif").addEventListener("click", function () { onSwitch(this, "toggle_autopif"); });
     $("sw-scheduler").addEventListener("click", function () { onSwitch(this, "toggle_scheduler"); });
+    var swSbMask = $("sw-sb-mask");
+    if (swSbMask) swSbMask.addEventListener("click", function () { onSwitch(this, "toggle_mask_strongbox"); });
 
     // security patch
     var swPatch = $("sw-patch");
