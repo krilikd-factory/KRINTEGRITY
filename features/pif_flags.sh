@@ -45,6 +45,45 @@ _pf_active_prop() {
   printf '%s' "$PIF_DIR/custom.pif.prop"
 }
 
+# Exclusive lock for "set": a directory created atomically, owned by our pid.
+# A lock left by a dead process is reclaimed; a live owner is waited for.
+_PF_LOCK="$SPECTER_DIR/.lock/pif_flags"
+_pf_lock_take() {
+  mkdir -p "$SPECTER_DIR/.lock" 2>/dev/null || return 1
+  _pfl_n=0
+  _pfl_empty=0
+  while ! mkdir "$_PF_LOCK" 2>/dev/null; do
+    _pfl_pid=$(cat "$_PF_LOCK/pid" 2>/dev/null || true)
+    if [ -n "$_pfl_pid" ] && ! kill -0 "$_pfl_pid" 2>/dev/null; then
+      rm -rf "$_PF_LOCK" 2>/dev/null || true
+      continue
+    fi
+    # An owner writes its pid right after mkdir. A lock that stays without a pid
+    # was left by a process killed in between and would otherwise block forever.
+    if [ -z "$_pfl_pid" ]; then
+      _pfl_empty=$((_pfl_empty + 1))
+      [ "$_pfl_empty" -ge 3 ] && { rm -rf "$_PF_LOCK" 2>/dev/null || true; _pfl_empty=0; continue; }
+    else
+      _pfl_empty=0
+    fi
+    _pfl_n=$((_pfl_n + 1))
+    [ "$_pfl_n" -ge 30 ] && { unset _pfl_n _pfl_pid _pfl_empty; return 1; }
+    sleep 1
+  done
+  printf '%s' "$$" > "$_PF_LOCK/pid" 2>/dev/null || true
+  unset _pfl_n _pfl_pid _pfl_empty
+}
+_pf_lock_release() {
+  [ "$(cat "$_PF_LOCK/pid" 2>/dev/null || true)" = "$$" ] && rm -rf "$_PF_LOCK" 2>/dev/null
+  return 0
+}
+
+# Undo a provider cfg change when a later step of the same "set" fails.
+_pf_restore_provider() {
+  [ -n "${1:-}" ] || return 0
+  cfg_set pif_spoof_provider "$1" 2>/dev/null || true
+}
+
 _pf_read() {   # $1=flag -> raw value (empty if unset)
   _pfr_f=$(_pf_active_prop)
   if [ -f "$_pfr_f" ]; then
@@ -89,17 +128,43 @@ case "$_cmd" in
       echo err
       exit 1
     fi
+    # Serialize the whole read-modify-write. The WebUI can toggle different flags
+    # concurrently; without this, two candidates copied from the same old prop
+    # would each publish one change and the later rename would drop the other.
+    _pf_lock_take || {
+      log_e "PIF_FLAGS" "timed out waiting for the PIF flag lock"
+      echo err
+      exit 1
+    }
+    trap '_pf_lock_release' EXIT
+
+    # spoofProvider is owned by cfg and mirrored into the prop only by
+    # pif_enforce_provider. Persist cfg first and verify it; a failed write must
+    # not report ok or let enforcement re-publish the previous value afterwards.
+    _pf_prov_prev=""
+    if [ "$_flag" = spoofProvider ]; then
+      _pf_prov_prev=$(cfg_get pif_spoof_provider 0 2>/dev/null) || _pf_prov_prev=0
+      if ! cfg_set pif_spoof_provider "$_val" 2>/dev/null ||
+         [ "$(cfg_get pif_spoof_provider "" 2>/dev/null || true)" != "$_val" ]; then
+        log_e "PIF_FLAGS" "could not persist pif_spoof_provider=$_val; nothing changed"
+        echo err
+        exit 1
+      fi
+    fi
+
     _pf_f=$(_pf_active_prop)
     ensure_dir "$(dirname "$_pf_f")"
     _pf_tmp="${_pf_f}.new.$$.prop"
     if [ -f "$_pf_f" ]; then
       if ! cp "$_pf_f" "$_pf_tmp" 2>/dev/null; then
         rm -f "$_pf_tmp"
+        _pf_restore_provider "$_pf_prov_prev"
         unset _pf_f _pf_tmp
         echo err
         exit 1
       fi
     elif ! : > "$_pf_tmp"; then
+      _pf_restore_provider "$_pf_prov_prev"
       unset _pf_f _pf_tmp
       echo err
       exit 1
@@ -107,7 +172,11 @@ case "$_cmd" in
 
     # Edit a candidate, never the active profile. A rejected OMK import therefore
     # leaves both the on-disk prop and the running OMK profile unchanged.
-    if grep -q "^$_flag=" "$_pf_tmp" 2>/dev/null; then
+    # spoofProvider is never sed'd here (see header); the import copy forces it to
+    # 0 and pif_enforce_provider mirrors the verified cfg value afterwards.
+    if [ "$_flag" = spoofProvider ]; then
+      :
+    elif grep -q "^$_flag=" "$_pf_tmp" 2>/dev/null; then
       if ! sed -i "s/^$_flag=.*/$_flag=$_val/" "$_pf_tmp" 2>/dev/null; then
         rm -f "$_pf_tmp"
         unset _pf_f _pf_tmp
@@ -129,6 +198,7 @@ case "$_cmd" in
     # Do not also restart GMS here: two refreshes only add user-visible latency.
     if ! omk_sync_pif_profile "$_pf_tmp" >/dev/null 2>&1; then
       rm -f "$_pf_tmp"
+      _pf_restore_provider "$_pf_prov_prev"
       log_e "PIF_FLAGS" "OMK rejected $_flag=$_val; active prop and OMK profile retained"
       unset _pf_f _pf_tmp
       echo err
@@ -136,17 +206,18 @@ case "$_cmd" in
     fi
     if ! mv -f "$_pf_tmp" "$_pf_f" 2>/dev/null; then
       rm -f "$_pf_tmp"
+      _pf_restore_provider "$_pf_prov_prev"
       log_e "PIF_FLAGS" "OMK accepted $_flag=$_val but activating the prop file failed"
       unset _pf_f _pf_tmp
       echo err
       exit 1
     fi
     if [ "$_flag" = spoofProvider ]; then
-      # cfg is the single source of truth for subsequent boots. Publish it only
-      # after both OMK and the candidate prop have accepted the new value.
-      cfg_set pif_spoof_provider 0 2>/dev/null || true
+      # cfg already holds the verified value, so enforcement mirrors exactly what
+      # the OMK import accepted (the import copy always carries spoofProvider=0).
       pif_enforce_provider >/dev/null 2>&1 || true
     fi
+    unset _pf_prov_prev
     unset _pf_f _pf_tmp
     log_i "PIF_FLAGS" "set $_flag=$_val"
     echo ok

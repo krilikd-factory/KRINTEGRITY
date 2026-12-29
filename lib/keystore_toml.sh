@@ -198,9 +198,22 @@ _toml_remove_table_key() {
   [ -f "$_trk_file" ] || return 1
   _trk_tmp="${_trk_file}.new.$$"
   awk -v table="$_trk_table" -v key="$_trk_key" '
-    BEGIN { in_table = 0 }
+    BEGIN { in_table = 0; array_tail = 0 }
+    {
+      # Mirror _toml_set_table_key: a multiline array value is removed through
+      # its closing bracket, never left behind as bare TOML lines.
+      if (array_tail) {
+        if ($0 ~ /\]/) array_tail = 0
+        next
+      }
+    }
     /^[[:space:]]*\[/ { in_table = ($0 ~ ("^[[:space:]]*\\[" table "\\][[:space:]]*(#.*)?$")); print; next }
-    in_table && $0 ~ ("^[[:space:]]*" key "[[:space:]]*=") { next }
+    in_table && $0 ~ ("^[[:space:]]*" key "[[:space:]]*=") {
+      rhs = $0
+      sub(/^[^=]*=/, "", rhs)
+      if (rhs ~ /\[/ && rhs !~ /\]/) array_tail = 1
+      next
+    }
     { print }
   ' "$_trk_file" > "$_trk_tmp"
   _ksm_inplace_from "$_trk_tmp" "$_trk_file" || {

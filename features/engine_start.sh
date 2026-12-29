@@ -37,13 +37,20 @@ ksm_migrate_omk_config || {
   log_e "ENGINE" "OMK config migration/repair failed; engine not started"
   exit 1
 }
-# A live daemon must consume the migration reload request (notably after a soft
-# reboot). When it is not running, the new child reads the migrated file directly
-# and the stale request is cleared to avoid an unnecessary immediate restart.
-if ! _es_pid_alive "$OMK_RESTART_DIR/keymint-daemon.pid" "$_home/daemon"; then
-  rm -f "$OMK_RESTART_DIR/restart.keymint" 2>/dev/null || true
+# A pending restart marker belongs to the daemon that consumes it. A live daemon
+# must still see its request (notably after a soft reboot); only a marker whose
+# daemon is not running is stale, because the new child reads current state.
+# restart.all is expanded by either daemon, so it is kept while either is alive.
+_es_keymint_alive=0
+_es_injector_alive=0
+_es_pid_alive "$OMK_RESTART_DIR/keymint-daemon.pid" "$_home/daemon" && _es_keymint_alive=1
+_es_pid_alive "$OMK_RESTART_DIR/injector-daemon.pid" "$_home/daemon-injector" && _es_injector_alive=1
+[ "$_es_keymint_alive" = 1 ] || rm -f "$OMK_RESTART_DIR/restart.keymint" 2>/dev/null || true
+[ "$_es_injector_alive" = 1 ] || rm -f "$OMK_RESTART_DIR/restart.injector" 2>/dev/null || true
+if [ "$_es_keymint_alive" = 0 ] && [ "$_es_injector_alive" = 0 ]; then
+  rm -f "$OMK_RESTART_DIR/restart.all" 2>/dev/null || true
 fi
-rm -f "$OMK_RESTART_DIR/restart.injector" "$OMK_RESTART_DIR/restart.all" 2>/dev/null || true
+unset _es_keymint_alive _es_injector_alive
 
 if [ ! -f "$_home/daemon" ] || [ ! -f "$_home/daemon-injector" ]; then
   log_w "ENGINE" "KriKey payload missing; keystore engine not started"

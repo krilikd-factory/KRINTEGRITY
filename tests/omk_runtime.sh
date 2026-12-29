@@ -227,6 +227,31 @@ PY
 KSM_CONFIG="$OMK_CONFIG"
 pass "TOML table headers with comments remain unique and parseable"
 
+# Removing a managed key whose value is a multiline array must drop the whole
+# value, not leave its element lines behind as bare (invalid) TOML keys.
+MULTI_REMOVE="$T/multiline-remove.toml"
+cat > "$MULTI_REMOVE" <<'EOF'
+[main]
+mask_strongbox_feature = false
+
+[trust]
+mask_strongbox_feature = [
+  1,
+  2,
+]
+vb_hash = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+EOF
+_toml_remove_table_key "$MULTI_REMOVE" trust mask_strongbox_feature || fail "multiline key removal failed"
+python3 - "$MULTI_REMOVE" <<'PY2' || fail "multiline key removal produced invalid TOML"
+import sys, tomllib
+with open(sys.argv[1], 'rb') as stream:
+    config = tomllib.load(stream)
+assert 'mask_strongbox_feature' not in config['trust']
+assert config['trust']['vb_hash'] == 'a' * 64
+assert config['main']['mask_strongbox_feature'] is False
+PY2
+pass "multiline managed keys are removed through their closing bracket"
+
 # A fake bundled keymint records management calls and returns OMK state. The
 # executable legacy copy deliberately fails if an upgrade accidentally uses it.
 export STUB_DIR="$T/keymint-stub"
@@ -239,6 +264,7 @@ case "${1:-}" in
     ;;
   --webui-import-pif-fingerprint)
     [ "$#" -eq 5 ] || exit 2
+    [ -f "$STUB_DIR/import-delay" ] && sleep "$(cat "$STUB_DIR/import-delay")"
     printf '1\n' >> "$STUB_DIR/imports"
     printf '%s' "$2" | base64 -d > "$STUB_DIR/last-import.prop"
     cat "$STUB_DIR/import-result"
@@ -317,6 +343,64 @@ sh "$ROOT/features/pif_flags.sh" set spoofBuild 1 >/dev/null 2>&1 || fail "valid
 grep -qx 'spoofBuild=1' "$PIF_DIR/custom.pif.prop" || fail "successful OMK import did not publish the PIF flag"
 pass "PIF flag updates roll back cleanly on OMK rejection"
 
+# spoofProvider: cfg is written and verified before the import. Success mirrors
+# the verified value into the prop; a failed cfg write changes nothing and
+# reports an error instead of ok.
+sh "$ROOT/features/pif_flags.sh" set spoofProvider 0 >/dev/null 2>&1 || fail "valid provider update failed"
+[ "$(cat "$CONFIG_DIR/val/pif_spoof_provider.val")" = 0 ] || fail "successful provider update did not persist cfg"
+grep -qx 'spoofProvider=0' "$PIF_DIR/custom.pif.prop" || fail "provider enforcement did not mirror the verified cfg value"
+printf '1\n' > "$CONFIG_DIR/val/pif_spoof_provider.val"
+sed -i 's/^spoofProvider=.*/spoofProvider=1/' "$PIF_DIR/custom.pif.prop"
+rm -f "$CONFIG_DIR/val/pif_spoof_provider.val"
+mkdir "$CONFIG_DIR/val/pif_spoof_provider.val"
+active_before=$(sha256sum "$PIF_DIR/custom.pif.prop" | awk '{print $1}')
+imports_before=$(wc -l < "$STUB_DIR/imports")
+rm -f "$SPECTER_DIR/omk_pif_import.sha256"
+if out=$(sh "$ROOT/features/pif_flags.sh" set spoofProvider 0 2>/dev/null); then
+  fail "provider setter reported success after a failed cfg write"
+fi
+[ "$out" = err ] || fail "failed provider cfg write did not report err"
+[ "$(sha256sum "$PIF_DIR/custom.pif.prop" | awk '{print $1}')" = "$active_before" ] || fail "failed provider cfg write changed the active prop"
+[ "$(wc -l < "$STUB_DIR/imports")" -eq "$imports_before" ] || fail "failed provider cfg write still imported into OMK"
+rmdir "$CONFIG_DIR/val/pif_spoof_provider.val"
+printf '0\n' > "$CONFIG_DIR/val/pif_spoof_provider.val"
+sed -i 's/^spoofProvider=.*/spoofProvider=0/' "$PIF_DIR/custom.pif.prop"
+[ ! -e "$SPECTER_DIR/.lock/pif_flags" ] || fail "PIF flag lock was not released"
+pass "provider cfg is verified before import and never re-published after failure"
+
+# Two overlapping set calls for different flags must both survive. The slow
+# import widens the window in which an unlocked writer would lose an update.
+sed -i '/^spoofProps=/d; /^spoofVendingBuild=/d' "$PIF_DIR/custom.pif.prop"
+rm -f "$SPECTER_DIR/omk_pif_import.sha256"
+printf '2\n' > "$STUB_DIR/import-delay"
+sh "$ROOT/features/pif_flags.sh" set spoofProps 1 > "$T/pf-a.out" 2>&1 &
+pf_a=$!
+sh "$ROOT/features/pif_flags.sh" set spoofVendingBuild 1 > "$T/pf-b.out" 2>&1 &
+pf_b=$!
+wait "$pf_a" || fail "first concurrent PIF flag update failed"
+wait "$pf_b" || fail "second concurrent PIF flag update failed"
+rm -f "$STUB_DIR/import-delay"
+grep -qx 'spoofProps=1' "$PIF_DIR/custom.pif.prop" || fail "concurrent update lost spoofProps"
+grep -qx 'spoofVendingBuild=1' "$PIF_DIR/custom.pif.prop" || fail "concurrent update lost spoofVendingBuild"
+[ ! -e "$SPECTER_DIR/.lock/pif_flags" ] || fail "PIF flag lock was not released after concurrent updates"
+pass "concurrent PIF flag updates are serialized without lost changes"
+
+# A lock abandoned by a killed writer (dead pid, or no pid written yet) is
+# reclaimed instead of blocking every later flag change.
+sh -c 'exit 0' &
+dead_pid=$!
+wait "$dead_pid" || true
+mkdir -p "$SPECTER_DIR/.lock/pif_flags"
+printf '%s' "$dead_pid" > "$SPECTER_DIR/.lock/pif_flags/pid"
+sh "$ROOT/features/pif_flags.sh" set spoofProps 0 >/dev/null 2>&1 || fail "lock left by a dead writer was not reclaimed"
+grep -qx 'spoofProps=0' "$PIF_DIR/custom.pif.prop" || fail "update after reclaiming a dead lock was not published"
+mkdir -p "$SPECTER_DIR/.lock/pif_flags"
+rm -f "$SPECTER_DIR/.lock/pif_flags/pid"
+sh "$ROOT/features/pif_flags.sh" set spoofProps 1 >/dev/null 2>&1 || fail "lock without an owner pid was not reclaimed"
+grep -qx 'spoofProps=1' "$PIF_DIR/custom.pif.prop" || fail "update after reclaiming an ownerless lock was not published"
+[ ! -e "$SPECTER_DIR/.lock/pif_flags" ] || fail "PIF flag lock was not released after reclaiming"
+pass "abandoned PIF flag locks are reclaimed"
+
 # Early-boot digest tests run the real feature with only Android tools stubbed.
 EARLY="$T/early"
 mkdir -p "$EARLY/bin" "$EARLY/props"
@@ -349,9 +433,45 @@ rm -f "$OMK_RESTART_DIR/restart.keymint"
 run_early
 [ -f "$OMK_RESTART_DIR/restart.keymint" ] || fail "early boot discarded the migration reload request"
 rm -f "$OMK_RESTART_DIR/restart.keymint"
-grep -F 'if ! _es_pid_alive "$OMK_RESTART_DIR/keymint-daemon.pid" "$_home/daemon"; then' \
-  "$ROOT/features/engine_start.sh" >/dev/null || fail "engine starter does not distinguish a live daemon before clearing reload"
-pass "migration reload survives early boot and is conditional at engine start"
+
+# Run the real engine starter in an isolated module tree with stub daemons.
+# A marker survives only while the daemon that consumes it is alive.
+ES="$T/es"
+mkdir -p "$ES/features" "$ES/krintegrity_backends/omk"
+cp "$ROOT/features/engine_start.sh" "$ES/features/engine_start.sh"
+ln -s "$ROOT/lib" "$ES/lib"
+for d in daemon daemon-injector; do
+  printf '#!/bin/sh\n[ "${ES_STUB_HOLD:-0}" = 1 ] && sleep 30\nexit 0\n' > "$ES/krintegrity_backends/omk/$d"
+done
+ES_HOME="$ES/features/../krintegrity_backends/omk"
+es_markers() { : > "$OMK_RESTART_DIR/restart.keymint"; : > "$OMK_RESTART_DIR/restart.injector"; : > "$OMK_RESTART_DIR/restart.all"; }
+run_engine() { sh "$ES/features/engine_start.sh" >/dev/null 2>&1; }
+ES_STUB_HOLD=1 sh "$ES_HOME/daemon-injector" &
+es_injector=$!
+printf '%s' "$es_injector" > "$OMK_RESTART_DIR/injector-daemon.pid"
+rm -f "$OMK_RESTART_DIR/keymint-daemon.pid"
+es_markers
+run_engine || { kill "$es_injector" 2>/dev/null; fail "engine starter failed with a live injector"; }
+[ ! -e "$OMK_RESTART_DIR/restart.keymint" ] || { kill "$es_injector" 2>/dev/null; fail "stale keymint marker kept without a keymint daemon"; }
+[ -f "$OMK_RESTART_DIR/restart.injector" ] || { kill "$es_injector" 2>/dev/null; fail "engine starter dropped a pending injector restart"; }
+[ -f "$OMK_RESTART_DIR/restart.all" ] || { kill "$es_injector" 2>/dev/null; fail "engine starter dropped restart.all while a daemon was alive"; }
+kill "$es_injector" 2>/dev/null || true
+wait "$es_injector" 2>/dev/null || true
+ES_STUB_HOLD=1 sh "$ES_HOME/daemon" &
+es_keymint=$!
+printf '%s' "$es_keymint" > "$OMK_RESTART_DIR/keymint-daemon.pid"
+es_markers
+run_engine || { kill "$es_keymint" 2>/dev/null; fail "engine starter failed with a live keymint daemon"; }
+[ -f "$OMK_RESTART_DIR/restart.keymint" ] || { kill "$es_keymint" 2>/dev/null; fail "engine starter dropped a pending keymint restart"; }
+kill "$es_keymint" 2>/dev/null || true
+wait "$es_keymint" 2>/dev/null || true
+es_markers
+run_engine || fail "engine starter failed with no live daemon"
+for m in restart.keymint restart.injector restart.all; do
+  [ ! -e "$OMK_RESTART_DIR/$m" ] || fail "stale $m kept with no live daemon"
+done
+rm -f "$OMK_RESTART_DIR/keymint-daemon.pid" "$OMK_RESTART_DIR/injector-daemon.pid"
+pass "migration reload survives early boot and engine start keeps markers for live daemons"
 
 VALID=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 COMPUTED=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
