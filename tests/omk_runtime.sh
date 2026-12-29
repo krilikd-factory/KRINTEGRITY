@@ -393,7 +393,7 @@ fi
 [ "$(wc -l < "$STUB_DIR/imports")" -eq $((imports_before + 2)) ] || fail "OMK was not re-imported from the active prop after a failed rename"
 grep -qx 'spoofBuild=1' "$STUB_DIR/last-import.prop" || fail "OMK kept the unpublished candidate after a failed rename"
 [ ! -e "$SPECTER_DIR/.lock/pif_flags" ] || fail "PIF flag lock was not released after a failed rename"
-[ -z "$(ls "$SPECTER_DIR/.lock" 2>/dev/null)" ] || fail "PIF flag lock left a private pid file behind"
+[ -z "$(ls "$SPECTER_DIR/.lock" 2>/dev/null | grep -v '^pif_flags\.flock$')" ] || fail "PIF flag lock left a private pid file behind"
 pass "a failed prop rename re-imports the active prop into OMK"
 
 # spoofProvider: cfg is written and verified before the import. Success mirrors
@@ -421,52 +421,106 @@ sed -i 's/^spoofProvider=.*/spoofProvider=0/' "$PIF_DIR/custom.pif.prop"
 [ ! -e "$SPECTER_DIR/.lock/pif_flags" ] || fail "PIF flag lock was not released"
 pass "provider cfg is verified before import and never re-published after failure"
 
-# Two overlapping set calls for different flags must both survive. The slow
-# import widens the window in which an unlocked writer would lose an update.
-sed -i '/^spoofProps=/d; /^spoofVendingBuild=/d' "$PIF_DIR/custom.pif.prop"
-rm -f "$SPECTER_DIR/omk_pif_import.sha256"
-printf '2\n' > "$STUB_DIR/import-delay"
-sh "$ROOT/features/pif_flags.sh" set spoofProps 1 > "$T/pf-a.out" 2>&1 &
-pf_a=$!
-sh "$ROOT/features/pif_flags.sh" set spoofVendingBuild 1 > "$T/pf-b.out" 2>&1 &
-pf_b=$!
-wait "$pf_a" || fail "first concurrent PIF flag update failed"
-wait "$pf_b" || fail "second concurrent PIF flag update failed"
-rm -f "$STUB_DIR/import-delay"
-grep -qx 'spoofProps=1' "$PIF_DIR/custom.pif.prop" || fail "concurrent update lost spoofProps"
-grep -qx 'spoofVendingBuild=1' "$PIF_DIR/custom.pif.prop" || fail "concurrent update lost spoofVendingBuild"
-[ ! -e "$SPECTER_DIR/.lock/pif_flags" ] || fail "PIF flag lock was not released after concurrent updates"
+# Two overlapping set calls for different flags must both survive, with the
+# flock lock and with the link fallback. The slow import widens the window in
+# which an unlocked writer would lose an update.
+pf_concurrent() {   # $1 = lock implementation label ("" = default, link)
+  sed -i '/^spoofProps=/d; /^spoofVendingBuild=/d' "$PIF_DIR/custom.pif.prop"
+  rm -f "$SPECTER_DIR/omk_pif_import.sha256"
+  printf '2\n' > "$STUB_DIR/import-delay"
+  KRINT_PF_LOCK_IMPL="$1" sh "$ROOT/features/pif_flags.sh" set spoofProps 1 > "$T/pf-a.out" 2>&1 &
+  pf_a=$!
+  KRINT_PF_LOCK_IMPL="$1" sh "$ROOT/features/pif_flags.sh" set spoofVendingBuild 1 > "$T/pf-b.out" 2>&1 &
+  pf_b=$!
+  wait "$pf_a" || fail "first concurrent PIF flag update failed (lock ${1:-default})"
+  wait "$pf_b" || fail "second concurrent PIF flag update failed (lock ${1:-default})"
+  rm -f "$STUB_DIR/import-delay"
+  grep -qx 'spoofProps=1' "$PIF_DIR/custom.pif.prop" || fail "concurrent update lost spoofProps (lock ${1:-default})"
+  grep -qx 'spoofVendingBuild=1' "$PIF_DIR/custom.pif.prop" || fail "concurrent update lost spoofVendingBuild (lock ${1:-default})"
+  [ ! -e "$SPECTER_DIR/.lock/pif_flags" ] || fail "PIF flag lock was not released after concurrent updates (lock ${1:-default})"
+}
+pf_concurrent ""
+pf_concurrent link
 pass "concurrent PIF flag updates are serialized without lost changes"
 
-# A lock abandoned by a killed writer (dead pid, or no pid written yet) is
+# With flock the kernel releases the lock of a killed writer: the next update
+# does not wait for it.
+printf '5\n' > "$STUB_DIR/import-delay"
+rm -f "$SPECTER_DIR/omk_pif_import.sha256"
+# The writer runs in its own process group, so the kill takes its OMK helper
+# child too (a live child still holding fd 9 would rightly keep the lock).
+rm -f "$T/pf-kill.pgid"
+setsid sh -c 'echo $$ > "$1"; exec sh "$2" set spoofProps 0' _ "$T/pf-kill.pgid" "$ROOT/features/pif_flags.sh" >/dev/null 2>&1 &
+sleep 1
+pf_kill=$(cat "$T/pf-kill.pgid" 2>/dev/null) || fail "killed-writer test could not start the writer"
+kill -s KILL -- "-$pf_kill" 2>/dev/null || fail "killed-writer test could not kill the writer group"
+sleep 1
+rm -f "$STUB_DIR/import-delay"
+pf_t0=$(date +%s)
+sh "$ROOT/features/pif_flags.sh" set spoofProps 1 >/dev/null 2>&1 || fail "update after a killed writer failed"
+[ $(( $(date +%s) - pf_t0 )) -lt 5 ] || fail "a killed writer's flock lock was not released by the kernel"
+grep -qx 'spoofProps=1' "$PIF_DIR/custom.pif.prop" || fail "update after a killed writer was not published"
+pass "a killed writer never leaves a PIF flag lock behind"
+
+# Link fallback: a lock abandoned by a killed writer (dead pid, or empty) is
 # reclaimed instead of blocking every later flag change.
 sh -c 'exit 0' &
 dead_pid=$!
 wait "$dead_pid" || true
 mkdir -p "$SPECTER_DIR/.lock"
 printf '%s' "$dead_pid" > "$SPECTER_DIR/.lock/pif_flags"
-sh "$ROOT/features/pif_flags.sh" set spoofProps 0 >/dev/null 2>&1 || fail "lock left by a dead writer was not reclaimed"
+KRINT_PF_LOCK_IMPL=link sh "$ROOT/features/pif_flags.sh" set spoofProps 0 >/dev/null 2>&1 || fail "lock left by a dead writer was not reclaimed"
 grep -qx 'spoofProps=0' "$PIF_DIR/custom.pif.prop" || fail "update after reclaiming a dead lock was not published"
 : > "$SPECTER_DIR/.lock/pif_flags"
-sh "$ROOT/features/pif_flags.sh" set spoofProps 1 >/dev/null 2>&1 || fail "lock without an owner pid was not reclaimed"
+KRINT_PF_LOCK_IMPL=link sh "$ROOT/features/pif_flags.sh" set spoofProps 1 >/dev/null 2>&1 || fail "lock without an owner pid was not reclaimed"
 grep -qx 'spoofProps=1' "$PIF_DIR/custom.pif.prop" || fail "update after reclaiming an ownerless lock was not published"
 [ ! -e "$SPECTER_DIR/.lock/pif_flags" ] || fail "PIF flag lock was not released after reclaiming"
-pass "abandoned PIF flag locks are reclaimed"
 
-# A live owner's lock must never be observable empty (an empty lock is reclaimed
-# as abandoned): it is published by a link of a file that already holds the pid,
-# never by an open that creates the lock name and writes it afterwards.
-grep -q 'ln "$_pfl_own" "$_PF_LOCK"' "$ROOT/features/pif_flags.sh" || fail "PIF flag lock is not published by an atomic link"
-! grep -Eq '> *"\$_PF_LOCK"' "$ROOT/features/pif_flags.sh" || fail "PIF flag lock name is created by a plain open"
+# Two waiters that both find the same dead lock: only one may take it over. A
+# reclaim by plain rm would let the slower waiter delete the faster one's fresh
+# lock, and both would publish from the same old prop.
+for pf_round in 1 2 3 4 5; do
+  sed -i '/^spoofProps=/d; /^spoofVendingBuild=/d' "$PIF_DIR/custom.pif.prop"
+  rm -f "$SPECTER_DIR/omk_pif_import.sha256"
+  printf '%s' "$dead_pid" > "$SPECTER_DIR/.lock/pif_flags"
+  printf '2\n' > "$STUB_DIR/import-delay"
+  KRINT_PF_LOCK_IMPL=link sh "$ROOT/features/pif_flags.sh" set spoofProps 1 >/dev/null 2>&1 &
+  pf_a=$!
+  KRINT_PF_LOCK_IMPL=link sh "$ROOT/features/pif_flags.sh" set spoofVendingBuild 1 >/dev/null 2>&1 &
+  pf_b=$!
+  wait "$pf_a" || fail "first waiter on a dead lock failed"
+  wait "$pf_b" || fail "second waiter on a dead lock failed"
+  rm -f "$STUB_DIR/import-delay"
+  grep -qx 'spoofProps=1' "$PIF_DIR/custom.pif.prop" || fail "two waiters both took over a dead lock (spoofProps lost)"
+  grep -qx 'spoofVendingBuild=1' "$PIF_DIR/custom.pif.prop" || fail "two waiters both took over a dead lock (spoofVendingBuild lost)"
+done
+[ ! -e "$SPECTER_DIR/.lock/pif_flags" ] || fail "PIF flag lock was not released after a contested reclaim"
+pass "abandoned PIF flag locks are reclaimed by exactly one waiter"
+
+# Link fallback: a held lock is never observable empty (an empty lock is
+# reclaimed as abandoned); it names its live owner for the whole update.
 printf '2\n' > "$STUB_DIR/import-delay"
 rm -f "$SPECTER_DIR/omk_pif_import.sha256"
-sh "$ROOT/features/pif_flags.sh" set spoofProps 0 >/dev/null 2>&1 &
+KRINT_PF_LOCK_IMPL=link sh "$ROOT/features/pif_flags.sh" set spoofProps 0 >/dev/null 2>&1 &
 pf_slow=$!
 sleep 1
 [ "$(cat "$SPECTER_DIR/.lock/pif_flags" 2>/dev/null)" = "$pf_slow" ] || { kill "$pf_slow" 2>/dev/null; fail "a live PIF flag lock does not carry its owner pid"; }
 wait "$pf_slow" || fail "PIF flag update under a held lock failed"
 rm -f "$STUB_DIR/import-delay"
 pass "a held PIF flag lock always names its live owner"
+
+# A flock on PATH that cannot lock must not make every update time out: the
+# setter falls back to the link lock.
+mkdir -p "$T/badflock"
+printf '#!/bin/sh\necho "flock: applet not found" >&2\nexit 127\n' > "$T/badflock/flock"
+chmod +x "$T/badflock/flock"
+rm -f "$SPECTER_DIR/omk_pif_import.sha256"
+pf_t0=$(date +%s)
+PATH="$T/badflock:$PATH" sh "$ROOT/features/pif_flags.sh" set spoofProps 0 >/dev/null 2>&1 || fail "a broken flock made the PIF update fail"
+[ $(( $(date +%s) - pf_t0 )) -lt 5 ] || fail "a broken flock made the PIF update wait"
+grep -qx 'spoofProps=0' "$PIF_DIR/custom.pif.prop" || fail "update with a broken flock was not published"
+[ ! -e "$SPECTER_DIR/.lock/pif_flags" ] || fail "link fallback lock was not released"
+pass "a broken flock falls back to the link lock"
 
 # Early-boot digest tests run the real feature with only Android tools stubbed.
 EARLY="$T/early"

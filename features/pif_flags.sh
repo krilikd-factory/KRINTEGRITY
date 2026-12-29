@@ -45,14 +45,48 @@ _pf_active_prop() {
   printf '%s' "$PIF_DIR/custom.pif.prop"
 }
 
-# Exclusive lock for "set". The owner writes its pid into a private file first
-# and then hard-links it to the lock name: link(2) fails atomically when the name
-# exists, and the lock appears already holding the pid, so a live owner's lock is
-# never empty (mkdir is avoided: uutils mkdir can report success to two racing
-# callers). A lock left by a dead owner is reclaimed; a live owner is waited for.
+# Exclusive lock for "set".
+# Preferred: flock(2) on fd 9 of a fixed file. The kernel drops it when the last
+# fd closes, including when the writer is killed, so there is never an abandoned
+# lock to reclaim and no reclaim race. toybox and busybox flock have no -w, so
+# the wait polls with -n. The lock belongs to the open file description, so it
+# stays with this shell after the flock child exits.
+# Fallback without flock: the owner writes its pid into a private file and
+# hard-links it to the lock name. link(2) fails atomically when the name exists
+# and the lock appears already holding the pid, so a live owner's lock is never
+# empty (mkdir is avoided: uutils mkdir can report success to two racing callers).
+# A dead owner's lock is reclaimed by an atomic rename to a private name and a
+# pid check, never by a plain rm that could delete a lock another waiter has
+# just taken.
 _PF_LOCK="$SPECTER_DIR/.lock/pif_flags"
+_PF_LOCK_MODE=""
+# A flock on PATH that cannot lock (a missing busybox applet, an unsupported
+# filesystem) must fall back to the link lock, not make every "set" time out.
+_pf_flock_usable() {
+  command -v flock >/dev/null 2>&1 || return 1
+  _pfu_probe="$_PF_LOCK.probe.$$"
+  if ( exec 8>> "$_pfu_probe" && flock -n 8 8>&8 ) 2>/dev/null; then
+    rm -f "$_pfu_probe"; unset _pfu_probe; return 0
+  fi
+  rm -f "$_pfu_probe"; unset _pfu_probe; return 1
+}
 _pf_lock_take() {
   mkdir -p "$SPECTER_DIR/.lock" 2>/dev/null || [ -d "$SPECTER_DIR/.lock" ] || return 1
+  if [ "${KRINT_PF_LOCK_IMPL:-}" != link ] && _pf_flock_usable; then
+    : >> "$_PF_LOCK.flock" 2>/dev/null || return 1
+    exec 9>> "$_PF_LOCK.flock"
+    _pfl_n=0
+    # "9>&9" hands fd 9 to flock explicitly: mksh (Android's sh) opens exec fds
+    # above 2 close-on-exec, so a bare "flock -n 9" there gets EBADF.
+    while ! flock -n 9 9>&9 2>/dev/null; do
+      _pfl_n=$((_pfl_n + 1))
+      [ "$_pfl_n" -ge 30 ] && { exec 9>&-; unset _pfl_n; return 1; }
+      sleep 1
+    done
+    unset _pfl_n
+    _PF_LOCK_MODE=flock
+    return 0
+  fi
   _pfl_own="$_PF_LOCK.$$"
   printf '%s' "$$" > "$_pfl_own" 2>/dev/null || { rm -f "$_pfl_own"; unset _pfl_own; return 1; }
   _pfl_n=0
@@ -60,7 +94,7 @@ _pf_lock_take() {
   while ! ln "$_pfl_own" "$_PF_LOCK" 2>/dev/null; do
     _pfl_pid=$(cat "$_PF_LOCK" 2>/dev/null || true)
     if [ -n "$_pfl_pid" ] && ! kill -0 "$_pfl_pid" 2>/dev/null; then
-      rm -f "$_PF_LOCK" 2>/dev/null || true
+      _pf_lock_reclaim "$_pfl_pid"
       continue
     fi
     # A linked lock always carries its owner's pid. An empty lock can only be a
@@ -68,7 +102,7 @@ _pf_lock_take() {
     # has stayed empty across three polls.
     if [ -z "$_pfl_pid" ]; then
       _pfl_empty=$((_pfl_empty + 1))
-      [ "$_pfl_empty" -ge 3 ] && { rm -f "$_PF_LOCK" 2>/dev/null || true; _pfl_empty=0; continue; }
+      [ "$_pfl_empty" -ge 3 ] && { _pf_lock_reclaim ""; _pfl_empty=0; continue; }
     else
       _pfl_empty=0
     fi
@@ -78,10 +112,31 @@ _pf_lock_take() {
   done
   rm -f "$_pfl_own"
   unset _pfl_n _pfl_pid _pfl_empty _pfl_own
+  _PF_LOCK_MODE=link
+}
+# $1 = the abandoned content that was seen (a dead pid, or empty). rename(2)
+# hands the current lock to exactly one waiter; if it is no longer the abandoned
+# one (another waiter reclaimed it and a live owner linked a new lock), it is
+# linked back at once.
+_pf_lock_reclaim() {
+  _pfc_tmp="$_PF_LOCK.reclaim.$$"
+  if mv -f "$_PF_LOCK" "$_pfc_tmp" 2>/dev/null; then
+    if [ "$(cat "$_pfc_tmp" 2>/dev/null || true)" != "$1" ]; then
+      ln "$_pfc_tmp" "$_PF_LOCK" 2>/dev/null || true
+    fi
+    rm -f "$_pfc_tmp" 2>/dev/null
+  fi
+  unset _pfc_tmp
+  return 0
 }
 _pf_lock_release() {
+  if [ "$_PF_LOCK_MODE" = flock ]; then
+    exec 9>&-
+  elif [ "$_PF_LOCK_MODE" = link ]; then
+    [ "$(cat "$_PF_LOCK" 2>/dev/null || true)" = "$$" ] && rm -f "$_PF_LOCK" 2>/dev/null
+  fi
   rm -f "$_PF_LOCK.$$" 2>/dev/null
-  [ "$(cat "$_PF_LOCK" 2>/dev/null || true)" = "$$" ] && rm -f "$_PF_LOCK" 2>/dev/null
+  _PF_LOCK_MODE=""
   return 0
 }
 
