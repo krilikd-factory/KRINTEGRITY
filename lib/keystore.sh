@@ -517,7 +517,21 @@ ksm_migrate_omk_config() {
     if [ -n "$_kmoc_legacy" ]; then
       _kmoc_current=$(_toml_get_main_key "$KSM_CONFIG" "$_kmoc_key") || _kmoc_current=""
       if [ "$_kmoc_current" != "$_kmoc_legacy" ]; then
-        case "$_kmoc_legacy" in true|false) ksm_set_main_field "$_kmoc_key" "$_kmoc_legacy" || _kmoc_failed=1 ;; esac
+        case "$_kmoc_legacy" in
+          true|false)
+            # Keep the legacy value until its replacement is fully verified.
+            # Otherwise a failed write would remove the owner's only saved setting.
+            ksm_set_main_field "$_kmoc_key" "$_kmoc_legacy" || {
+              _kmoc_failed=1
+              continue
+            }
+            ;;
+          *)
+            # Never destroy an unrecognized value that cannot be migrated safely.
+            _kmoc_failed=1
+            continue
+            ;;
+        esac
       fi
       _toml_remove_table_key "$KSM_CONFIG" trust "$_kmoc_key" || _kmoc_failed=1
     fi
@@ -563,6 +577,12 @@ ksm_set_trust_field() {
           # Compatibility entry point for older callers; current OMK owns this
           # switch in [main]. ksm_set_main_field also verifies the read-back.
           ksm_set_main_field "$_kst_key" "$_kst_val" || {
+            unset _kst_key _kst_val
+            return 1
+          }
+          # A duplicate legacy key is rejected by current OMK. Remove it only
+          # after the new [main] value has passed the read-back check.
+          _toml_remove_table_key "$KSM_CONFIG" trust "$_kst_key" || {
             unset _kst_key _kst_val
             return 1
           }

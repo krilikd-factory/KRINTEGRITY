@@ -96,7 +96,7 @@ _toml_set_table_key() {
   [ -f "$_tsk_file" ] || { unset _tsk_file _tsk_table _tsk_key _tsk_val; return 1; }
 
   _tsk_tmp="${_tsk_file}.new.$$"
-  if grep -Eq "^\\[$_tsk_table\\][[:space:]]*$" "$_tsk_file"; then
+  if grep -Eq "^[[:space:]]*\\[$_tsk_table\\][[:space:]]*(#.*)?$" "$_tsk_file"; then
     awk -v table="$_tsk_table" -v key="$_tsk_key" -v val="$_tsk_val" '
       BEGIN { in_table = 0; written = 0; array_tail = 0 }
       {
@@ -110,7 +110,7 @@ _toml_set_table_key() {
       }
       /^[[:space:]]*\[/ {
         if (in_table && !written) { print key " = " val; written = 1 }
-        in_table = ($0 == "[" table "]")
+        in_table = ($0 ~ ("^[[:space:]]*\\[" table "\\][[:space:]]*(#.*)?$"))
         print
         next
       }
@@ -149,7 +149,7 @@ _toml_get_table_key() {
   [ -f "$_tgk_file" ] || return 1
   awk -v table="$_tgk_table" -v key="$_tgk_key" '
     BEGIN { in_table = 0 }
-    /^[[:space:]]*\[/ { in_table = ($0 == "[" table "]"); next }
+    /^[[:space:]]*\[/ { in_table = ($0 ~ ("^[[:space:]]*\\[" table "\\][[:space:]]*(#.*)?$")); next }
     in_table && $0 ~ ("^[[:space:]]*" key "[[:space:]]*=") {
       sub(/^[^=]*=[[:space:]]*/, "")
       sub(/[[:space:]]*$/, "")
@@ -176,7 +176,7 @@ _toml_repair_delay_array_tails() {
         if ($0 ~ /^[[:space:]]*\][[:space:]]*$/) { orphan_tail = 0; next }
         orphan_tail = 0
       }
-      if ($0 ~ /^[[:space:]]*\[/) in_main = ($0 == "[main]")
+      if ($0 ~ /^[[:space:]]*\[/) in_main = ($0 ~ /^[[:space:]]*\[main\][[:space:]]*(#.*)?$/)
       if (in_main && $0 ~ /^[[:space:]]*(ta_operation_delay_ms|ta_generation_delay_ms|ta_control_delay_ms)[[:space:]]*=[[:space:]]*\[0, 0\][[:space:]]*$/) {
         orphan_tail = 1
       }
@@ -199,7 +199,7 @@ _toml_remove_table_key() {
   _trk_tmp="${_trk_file}.new.$$"
   awk -v table="$_trk_table" -v key="$_trk_key" '
     BEGIN { in_table = 0 }
-    /^[[:space:]]*\[/ { in_table = ($0 == "[" table "]"); print; next }
+    /^[[:space:]]*\[/ { in_table = ($0 ~ ("^[[:space:]]*\\[" table "\\][[:space:]]*(#.*)?$")); print; next }
     in_table && $0 ~ ("^[[:space:]]*" key "[[:space:]]*=") { next }
     { print }
   ' "$_trk_file" > "$_trk_tmp"

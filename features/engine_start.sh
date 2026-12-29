@@ -29,16 +29,22 @@ _es_start() {
 detect_keystore_manager
 [ "$KSM" = "omk" ] || { log_i "ENGINE" "No keystore engine active (KSM=$KSM)"; exit 0; }
 
+_home="$MODDIR/../krintegrity_backends/omk"
+
 # Action can run without a new post-fs-data pass. Repair/migrate here too so a
 # malformed delay array cannot put keymint into a fatal restart loop.
 ksm_migrate_omk_config || {
   log_e "ENGINE" "OMK config migration/repair failed; engine not started"
   exit 1
 }
-rm -f "$OMK_RESTART_DIR/restart.keymint" "$OMK_RESTART_DIR/restart.injector" \
-      "$OMK_RESTART_DIR/restart.all" 2>/dev/null || true
+# A live daemon must consume the migration reload request (notably after a soft
+# reboot). When it is not running, the new child reads the migrated file directly
+# and the stale request is cleared to avoid an unnecessary immediate restart.
+if ! _es_pid_alive "$OMK_RESTART_DIR/keymint-daemon.pid" "$_home/daemon"; then
+  rm -f "$OMK_RESTART_DIR/restart.keymint" 2>/dev/null || true
+fi
+rm -f "$OMK_RESTART_DIR/restart.injector" "$OMK_RESTART_DIR/restart.all" 2>/dev/null || true
 
-_home="$MODDIR/../krintegrity_backends/omk"
 if [ ! -f "$_home/daemon" ] || [ ! -f "$_home/daemon-injector" ]; then
   log_w "ENGINE" "KriKey payload missing; keystore engine not started"
   exit 0

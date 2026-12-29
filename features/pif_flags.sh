@@ -89,38 +89,65 @@ case "$_cmd" in
       echo err
       exit 1
     fi
-    if [ "$_flag" = spoofProvider ]; then
-      # cfg is the single source of truth; pif_enforce_provider writes the prop.
-      cfg_set pif_spoof_provider 0 2>/dev/null || true
-      pif_enforce_provider >/dev/null 2>&1 || true
-    else
-      _pf_f=$(_pf_active_prop)
-      ensure_dir "$(dirname "$_pf_f")"
-      [ -f "$_pf_f" ] || : > "$_pf_f"
-      if grep -q "^$_flag=" "$_pf_f" 2>/dev/null; then
-        sed -i "s/^$_flag=.*/$_flag=$_val/" "$_pf_f" 2>/dev/null || true
-      else
-        # Guarantee the file ends in a newline before appending, else an imported
-        # .prop whose last line has no trailing LF would get the flag glued onto it
-        # (MODEL=Pixel 8spoofBuild=1), corrupting both lines. Command substitution
-        # strips the trailing LF, so [ -n "$(tail -c 1)" ] is true only when absent.
-        if [ -s "$_pf_f" ] && [ -n "$(tail -c 1 "$_pf_f" 2>/dev/null)" ]; then
-          printf '\n' >> "$_pf_f" 2>/dev/null || true
-        fi
-        printf '%s=%s\n' "$_flag" "$_val" >> "$_pf_f" 2>/dev/null || true
-      fi
-      unset _pf_f
-    fi
-    # OMK persists the new options and performs its own safe target refresh.
-    # Do not also restart GMS here: two refreshes only add user-visible latency.
     _pf_f=$(_pf_active_prop)
-    if ! omk_sync_pif_profile "$_pf_f" >/dev/null 2>&1; then
-      log_e "PIF_FLAGS" "OMK rejected $_flag=$_val; active OMK profile retained"
-      unset _pf_f
+    ensure_dir "$(dirname "$_pf_f")"
+    _pf_tmp="${_pf_f}.new.$$.prop"
+    if [ -f "$_pf_f" ]; then
+      if ! cp "$_pf_f" "$_pf_tmp" 2>/dev/null; then
+        rm -f "$_pf_tmp"
+        unset _pf_f _pf_tmp
+        echo err
+        exit 1
+      fi
+    elif ! : > "$_pf_tmp"; then
+      unset _pf_f _pf_tmp
       echo err
       exit 1
     fi
-    unset _pf_f
+
+    # Edit a candidate, never the active profile. A rejected OMK import therefore
+    # leaves both the on-disk prop and the running OMK profile unchanged.
+    if grep -q "^$_flag=" "$_pf_tmp" 2>/dev/null; then
+      if ! sed -i "s/^$_flag=.*/$_flag=$_val/" "$_pf_tmp" 2>/dev/null; then
+        rm -f "$_pf_tmp"
+        unset _pf_f _pf_tmp
+        echo err
+        exit 1
+      fi
+    else
+      # Guarantee the file ends in a newline before appending, else an imported
+      # .prop whose last line has no trailing LF would get the flag glued onto it
+      # (MODEL=Pixel 8spoofBuild=1), corrupting both lines. Command substitution
+      # strips the trailing LF, so [ -n "$(tail -c 1)" ] is true only when absent.
+      if [ -s "$_pf_tmp" ] && [ -n "$(tail -c 1 "$_pf_tmp" 2>/dev/null)" ]; then
+        printf '\n' >> "$_pf_tmp" 2>/dev/null || true
+      fi
+      printf '%s=%s\n' "$_flag" "$_val" >> "$_pf_tmp" 2>/dev/null || true
+    fi
+
+    # OMK persists the new options and performs its own safe target refresh.
+    # Do not also restart GMS here: two refreshes only add user-visible latency.
+    if ! omk_sync_pif_profile "$_pf_tmp" >/dev/null 2>&1; then
+      rm -f "$_pf_tmp"
+      log_e "PIF_FLAGS" "OMK rejected $_flag=$_val; active prop and OMK profile retained"
+      unset _pf_f _pf_tmp
+      echo err
+      exit 1
+    fi
+    if ! mv -f "$_pf_tmp" "$_pf_f" 2>/dev/null; then
+      rm -f "$_pf_tmp"
+      log_e "PIF_FLAGS" "OMK accepted $_flag=$_val but activating the prop file failed"
+      unset _pf_f _pf_tmp
+      echo err
+      exit 1
+    fi
+    if [ "$_flag" = spoofProvider ]; then
+      # cfg is the single source of truth for subsequent boots. Publish it only
+      # after both OMK and the candidate prop have accepted the new value.
+      cfg_set pif_spoof_provider 0 2>/dev/null || true
+      pif_enforce_provider >/dev/null 2>&1 || true
+    fi
+    unset _pf_f _pf_tmp
     log_i "PIF_FLAGS" "set $_flag=$_val"
     echo ok
     ;;

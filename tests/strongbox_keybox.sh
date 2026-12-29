@@ -38,18 +38,24 @@ printf true > "$CONFIG_DIR/val/keybox_private.val"
 printf 'PINNED-TEE-IDENTITY' > "$CONFIG_DIR/val/keybox_pin_serial.val"
 printf '{"entries":{}}\n' > "$SPECTER_DIR/cache/google_revocation.json"
 
-# This certificate exists only to exercise the shell-side certificate parser.
+# These certificates exist only to exercise shell-side certificate parsing.
+# TEE remains valid during the time-travel regression; StrongBox expires first.
+openssl req -x509 -newkey rsa:2048 -sha256 -days 3650 -nodes \
+  -subj '/O=TEE/CN=TEE telemetry fixture' \
+  -keyout "$T/tee-key.pem" -out "$T/tee-cert.pem" >/dev/null 2>&1
 openssl req -x509 -newkey rsa:2048 -sha256 -days 2 -nodes \
   -subj '/O=StrongBox/CN=StrongBox telemetry fixture' \
-  -keyout "$T/ephemeral-key.pem" -out "$T/ephemeral-cert.pem" >/dev/null 2>&1
+  -keyout "$T/strongbox-key.pem" -out "$T/strongbox-cert.pem" >/dev/null 2>&1
 cat > "$OMK_KEYBOX" <<EOF
 <AndroidAttestation><CertificateChain><Certificate format="pem">
-$(cat "$T/ephemeral-cert.pem")
+$(cat "$T/tee-cert.pem")
 </Certificate></CertificateChain></AndroidAttestation>
 EOF
 cat > "$T/strongbox.xml" <<EOF
 <!-- StrongBox test fixture; not a provisioning credential -->
-$(cat "$OMK_KEYBOX")
+<AndroidAttestation><CertificateChain><Certificate format="pem">
+$(cat "$T/strongbox-cert.pem")
+</Certificate></CertificateChain></AndroidAttestation>
 EOF
 cp "$OMK_KEYBOX" "$T/tee.xml"
 tee_hash=$(sha256sum "$OMK_KEYBOX" | awk '{print $1}')
@@ -127,6 +133,31 @@ touch "$OMK_DIR/keybox_strongbox.xml"
 sh "$ROOT/features/keybox_info.sh" --if-needed >/dev/null
 [ "$(stat -c %Y "$SPECTER_KEYBOX_INFO")" != "$first_mtime" ] || fail "StrongBox mtime did not invalidate the cache"
 pass "cache freshness includes the dedicated StrongBox file"
+
+# Advance only the clock used by certificate validation. TEE remains valid, while
+# StrongBox expires without any file/mtime change; --if-needed must not reuse cache.
+REAL_DATE=$(command -v date)
+cat > "$T/bin/date" <<EOF
+#!/bin/sh
+if [ "\${1:-}" = "-u" ] && [ "\${2:-}" = "+%Y%m%d%H%M%S" ]; then
+  exec "$REAL_DATE" -u -d '+3 days' +%Y%m%d%H%M%S
+fi
+exec "$REAL_DATE" "\$@"
+EOF
+chmod +x "$T/bin/date"
+sleep 1
+sh "$ROOT/features/keybox_info.sh" --if-needed >/dev/null
+python3 - "$SPECTER_KEYBOX_INFO" <<'PY' || fail "expired StrongBox was reused from a fresh-mtime cache"
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as stream:
+    info = json.load(stream)
+sb = info["strongbox_override"]
+assert info["cert_validity"] == "valid", info["cert_validity"]
+assert sb["installed"] is True and sb["cert_validity"] == "expired", sb
+assert sb["expired"] is True, sb
+PY
+rm -f "$T/bin/date"
+pass "StrongBox expiry invalidates cache even when file mtimes are unchanged"
 
 sh "$ROOT/features/strongbox_keybox.sh" remove >/dev/null
 [ ! -e "$OMK_DIR/keybox_strongbox.xml" ] || fail "remove left the override behind"

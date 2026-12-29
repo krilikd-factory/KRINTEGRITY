@@ -56,10 +56,9 @@ if ksm_migrate_omk_config; then
 else
   log_w "OMK_EARLY" "OMK config migration could not be fully verified"
 fi
-# Migration requests a reload when it changes a field; the initial daemon start
-# below already consumes the new file, so do not bounce it a second time.
-rm -f "$OMK_RESTART_DIR/restart.keymint" "$OMK_RESTART_DIR/restart.injector" \
-      "$OMK_RESTART_DIR/restart.all" 2>/dev/null || true
+# Preserve a reload requested by migration. engine_start.sh clears it only when
+# no matching daemon is alive; after a soft reboot the existing daemon must see
+# the request instead of silently keeping the old configuration.
 
 # --- resetprop locator (works pre-framework on KSU / Magisk / APatch) ----------
 _oe_find_resetprop() {

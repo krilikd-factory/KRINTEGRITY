@@ -23,6 +23,9 @@ _sb_cache_compatible=true
 if [ -f "$INFO_PATH" ]; then
   if [ -f "$SB_KEYBOX_FILE" ]; then
     [ "$INFO_PATH" -nt "$SB_KEYBOX_FILE" ] || _sb_cache_compatible=false
+    # Certificate expiry advances with time even when the file mtime is unchanged.
+    # Reuse the cache only while the complete StrongBox chain is currently valid.
+    [ "$(keybox_cert_validity "$SB_KEYBOX_FILE" 2>/dev/null)" = "valid" ] || _sb_cache_compatible=false
   else
     _sb_cached=$(tr -d '\n' < "$INFO_PATH" 2>/dev/null || true)
     case "$_sb_cached" in
