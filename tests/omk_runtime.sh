@@ -390,12 +390,11 @@ pass "concurrent PIF flag updates are serialized without lost changes"
 sh -c 'exit 0' &
 dead_pid=$!
 wait "$dead_pid" || true
-mkdir -p "$SPECTER_DIR/.lock/pif_flags"
-printf '%s' "$dead_pid" > "$SPECTER_DIR/.lock/pif_flags/pid"
+mkdir -p "$SPECTER_DIR/.lock"
+printf '%s' "$dead_pid" > "$SPECTER_DIR/.lock/pif_flags"
 sh "$ROOT/features/pif_flags.sh" set spoofProps 0 >/dev/null 2>&1 || fail "lock left by a dead writer was not reclaimed"
 grep -qx 'spoofProps=0' "$PIF_DIR/custom.pif.prop" || fail "update after reclaiming a dead lock was not published"
-mkdir -p "$SPECTER_DIR/.lock/pif_flags"
-rm -f "$SPECTER_DIR/.lock/pif_flags/pid"
+: > "$SPECTER_DIR/.lock/pif_flags"
 sh "$ROOT/features/pif_flags.sh" set spoofProps 1 >/dev/null 2>&1 || fail "lock without an owner pid was not reclaimed"
 grep -qx 'spoofProps=1' "$PIF_DIR/custom.pif.prop" || fail "update after reclaiming an ownerless lock was not published"
 [ ! -e "$SPECTER_DIR/.lock/pif_flags" ] || fail "PIF flag lock was not released after reclaiming"

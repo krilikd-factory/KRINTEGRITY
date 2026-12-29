@@ -45,24 +45,26 @@ _pf_active_prop() {
   printf '%s' "$PIF_DIR/custom.pif.prop"
 }
 
-# Exclusive lock for "set": a directory created atomically, owned by our pid.
-# A lock left by a dead process is reclaimed; a live owner is waited for.
+# Exclusive lock for "set": a pid file created with the shell's own noclobber
+# (O_EXCL) open, so atomicity never depends on an external mkdir/ln (uutils
+# mkdir, for example, can report success to two racing callers). A lock left by
+# a dead or never-identified owner is reclaimed; a live owner is waited for.
 _PF_LOCK="$SPECTER_DIR/.lock/pif_flags"
 _pf_lock_take() {
-  mkdir -p "$SPECTER_DIR/.lock" 2>/dev/null || return 1
+  mkdir -p "$SPECTER_DIR/.lock" 2>/dev/null || [ -d "$SPECTER_DIR/.lock" ] || return 1
   _pfl_n=0
   _pfl_empty=0
-  while ! mkdir "$_PF_LOCK" 2>/dev/null; do
-    _pfl_pid=$(cat "$_PF_LOCK/pid" 2>/dev/null || true)
+  while ! ( set -C; printf '%s' "$$" > "$_PF_LOCK" ) 2>/dev/null; do
+    _pfl_pid=$(cat "$_PF_LOCK" 2>/dev/null || true)
     if [ -n "$_pfl_pid" ] && ! kill -0 "$_pfl_pid" 2>/dev/null; then
-      rm -rf "$_PF_LOCK" 2>/dev/null || true
+      rm -f "$_PF_LOCK" 2>/dev/null || true
       continue
     fi
-    # An owner writes its pid right after mkdir. A lock that stays without a pid
-    # was left by a process killed in between and would otherwise block forever.
+    # The owner's pid is written in the same open that creates the file. A lock
+    # that stays empty was left by a process killed in that instant.
     if [ -z "$_pfl_pid" ]; then
       _pfl_empty=$((_pfl_empty + 1))
-      [ "$_pfl_empty" -ge 3 ] && { rm -rf "$_PF_LOCK" 2>/dev/null || true; _pfl_empty=0; continue; }
+      [ "$_pfl_empty" -ge 3 ] && { rm -f "$_PF_LOCK" 2>/dev/null || true; _pfl_empty=0; continue; }
     else
       _pfl_empty=0
     fi
@@ -70,11 +72,10 @@ _pf_lock_take() {
     [ "$_pfl_n" -ge 30 ] && { unset _pfl_n _pfl_pid _pfl_empty; return 1; }
     sleep 1
   done
-  printf '%s' "$$" > "$_PF_LOCK/pid" 2>/dev/null || true
   unset _pfl_n _pfl_pid _pfl_empty
 }
 _pf_lock_release() {
-  [ "$(cat "$_PF_LOCK/pid" 2>/dev/null || true)" = "$$" ] && rm -rf "$_PF_LOCK" 2>/dev/null
+  [ "$(cat "$_PF_LOCK" 2>/dev/null || true)" = "$$" ] && rm -f "$_PF_LOCK" 2>/dev/null
   return 0
 }
 
