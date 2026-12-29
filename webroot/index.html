@@ -301,16 +301,14 @@
           <div class="row">
             <div class="row-main">
               <div class="row-title" data-i18n="sb_mask">Маскировать StrongBox</div>
-              <div class="row-sub" data-i18n="sb_mask_sub">PackageManager + Keystore. По умолчанию выкл., применяется после перезагрузки</div>
+              <div class="row-sub" data-i18n="sb_mask_sub">PackageManager + Keystore · после перезагрузки</div>
             </div>
             <button class="switch" id="sw-sb-mask" role="switch" aria-checked="false"></button>
           </div>
-          <div class="note hint-eye" data-i18n="sb_mask_note" style="margin-top:10px">Скрывает StrongBox в PackageManager и Keystore без ART-хуков. VINTF и vendor HAL не изменяются.</div>
           <div class="card-rule" style="margin:16px 0 12px"></div>
           <div class="kv"><span class="k" data-i18n="sb_keybox_title">Отдельный SB-keybox</span><span class="v" id="sb-keybox-state">—</span></div>
           <div class="kv"><span class="k" data-i18n="kb_validity">Сертификат</span><span class="v" id="sb-keybox-validity">—</span></div>
           <div class="kv" id="sb-keybox-expires-row" hidden><span class="k" data-i18n="kb_expires">Истекает</span><span class="v" id="sb-keybox-expires">—</span></div>
-          <div class="note hint-eye" data-i18n="sb_keybox_note" style="margin:10px 0">Только подлинная StrongBox-цепочка с её private key. Обычный TEE-keybox будет отклонён.</div>
           <input id="sb-keybox-path" type="text" data-i18n-ph="sb_keybox_path" placeholder="/sdcard/keybox_strongbox.xml" autocomplete="off" spellcheck="false"
             style="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:12px;border:1px solid rgba(127,127,127,.28);background:rgba(127,127,127,.08);color:inherit;font:inherit">
           <div class="btn-row" style="margin-top:10px">

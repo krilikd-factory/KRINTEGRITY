@@ -1,51 +1,58 @@
 # KRINTEGRITY — Changelog
 
-## V3 — срочный фикс цветопередачи / urgent display colour fix
+## V3 — маска StrongBox без побочки на цвета / StrongBox mask without the colour side effect
 
-> После V2 на ColorOS/OxygenOS изменилась цветопередача экрана. V3 возвращает
-> system_server в исходное состояние: маска StrongBox в PackageManager выключена
-> по умолчанию и выключается один раз на всех установках.
+> В V2 включённая маска StrongBox меняла цветопередачу экрана на ColorOS/OxygenOS.
+> Владелец подтвердил: побочка появляется именно с этим переключателем. В V3 маска
+> работает другим путём и system_server больше не трогает.
 
-### Цветопередача экрана
-- **Маска StrongBox по умолчанию выключена.** При включённой маске Zygisk-помощник
-  вызывает `SystemConfig.getInstance()` в момент специализации system_server, до
-  `SystemServer.main`, то есть строит singleton раньше самого фреймворка. В V2 маска
-  была включена по умолчанию, и после этого на ColorOS/OxygenOS поменялись оттенки
-  экрана. Связь установлена по времени появления и по коду помощника; на самом
-  устройстве причина ещё не подтверждена, поэтому маска выключена, а не удалена.
-- **Одноразовый сброс V2-значения.** V2 сам записал `toggle_mask_strongbox=1`, и
-  обычная установка поверх это значение не меняет. На первой загрузке V3
-  `features/omk_early.sh` один раз ставит переключатель в 0 (метка
-  `/data/adb/krintegrity/.sbmask_v3_off`). Если владелец включит маску снова, она
-  остаётся включённой.
-- **Переключатель применяется до zygote.** Раньше `[main].mask_strongbox_feature`
-  в `config.toml` менялся только при «Освящении». Теперь `omk_early.sh` приводит его
-  к переключателю на каждой загрузке до старта zygote, поэтому изменение в WebUI
-  срабатывает после обычной перезагрузки. Запись идёт через проверенный
-  section-scoped writer с read-back, `[crypto]` не трогается.
+### Маска StrongBox
+- **Причина.** В V2 Zygisk-помощник в момент специализации system_server вызывал
+  `SystemConfig.getInstance()` (до `SystemServer.main`) и удалял
+  `android.hardware.strongbox_keystore` прямо из уже созданной Map. Singleton строился
+  раньше фреймворка, и на ColorOS/OxygenOS вместе с этим менялись оттенки экрана.
+- **Новый путь для PackageManager.** При включённой маске модуль кладёт штатную
+  запись Android `<unavailable-feature name="android.hardware.strongbox_keystore"/>`
+  в `system/etc/permissions/krintegrity-strongbox-mask.xml`. SystemConfig сам
+  применяет её после чтения всех permissions XML, в своё обычное время
+  (`mUnavailableFeatures` → `removeFeature` в AOSP `SystemConfig.java`). При
+  выключенной маске каталог `system/` модуля удаляется, и монтировать нечего.
+- **Zygisk payload больше не трогает system_server.** В `zygisk/arm64-v8a.so` два
+  встроенных сравнения ключа `[main].mask_strongbox_feature` (файловые смещения
+  `0x33004` и `0x33068`, `cset w20, eq` → `mov w20, wzr`) больше не срабатывают, и
+  DEX-помощник не запускается. OMK keymint по-прежнему читает это поле для
+  Keystore (TEE-only). SHA-256 payload: было
+  `5631cd5af6f4b83a0b917b719219bafc33dd32e860ff37aee8b290d2f0e889c0`, стало
+  `a63eb5468744a4e42f047a38b58f17ebc5258b3e89297a3879074a4bf6cb90dc`.
+- **Применяется до zygote.** `features/omk_early.sh` на каждой загрузке приводит
+  обе половины к переключателю до монтирования модулей и старта zygote, поэтому
+  изменение в WebUI срабатывает после обычной перезагрузки.
+- **Значение V2 сбрасывается один раз** (метка `/data/adb/krintegrity/.sbmask_v3_off`);
+  по умолчанию маска выключена, включённая владельцем остаётся включённой.
 
 ### Самопроверка и WebUI
-- Новая проверка **«Маска StrongBox»**: `pass`, когда маска выключена; `warn`, когда
-  включена (с предупреждением о цветах) или когда переключатель и `config.toml`
-  расходятся до перезагрузки.
-- Тексты переключателя (RU/EN) объясняют побочный эффект на ColorOS/OxygenOS и то,
-  что Play Integrity от маски не зависит: STRONG даёт TEE.
+- Проверка **«Маска StrongBox»** сверяет переключатель, `config.toml`, XML и живой
+  `pm list features`; расхождение до перезагрузки показывается как warn.
+- Раздел «Уровень StrongBox» без длинных пояснений: короткая подпись
+  «PackageManager + Keystore · после перезагрузки».
 
 ### Проверки
-- `tests/omk_runtime.sh`: V2-значение сбрасывается один раз, выбор владельца после
-  V3 сохраняется, выключение в WebUI доходит до `config.toml`, ключ не дублируется.
+- `tests/omk_runtime.sh`: одноразовый сброс, синхронизация обеих половин, отсутствие
+  `system/` при выключенной маске, байты патча в payload.
 
 ### English
-- The PackageManager StrongBox mask is now **off by default**. When on, the Zygisk
-  helper builds the `SystemConfig` singleton at system_server specialization, ahead
-  of the framework; with V2 (mask on by default) the screen colour rendering changed
-  on ColorOS/OxygenOS. The cause is inferred from the timing and the helper code and
-  is not yet confirmed on the device.
-- V2's seeded `toggle_mask_strongbox=1` is reset to 0 once on the first V3 boot; an
-  owner who re-enables it keeps it.
-- `features/omk_early.sh` syncs `[main].mask_strongbox_feature` with the switch
-  before zygote on every boot, so a WebUI change applies after a plain reboot.
-- New self-test check "StrongBox mask"; WebUI texts explain the side effect.
+- The StrongBox mask no longer touches system_server. V2's Zygisk DEX helper built
+  `SystemConfig` at specialization, ahead of the framework, and changed the screen
+  colour rendering on ColorOS/OxygenOS; the owner confirmed the switch as the trigger.
+- PackageManager now drops the feature through Android's own
+  `<unavailable-feature>` entry in the module's `system/etc/permissions`, applied
+  by SystemConfig at its normal time; with the mask off the module's `system/` tree
+  is removed.
+- The bundled payload's two inlined `[main].mask_strongbox_feature` matches
+  (file offsets `0x33004`, `0x33068`) are disabled; OMK keymint still reads the
+  field for the Keystore half (TEE-only).
+- Both halves follow the WebUI switch before zygote on every boot; V2's seeded value
+  is reset once; the long StrongBox notes are gone from the WebUI.
 
 ## V2 — Android 17, StrongBox и стабильный OMK / Android 17, StrongBox and OMK reliability
 

@@ -8,15 +8,16 @@
 # TEE-backed attestation still yields STRONG, so masking removes those two
 # findings at the cost of the (already illegitimate) StrongBox claim.
 #
-# Applied during the rite (action.sh). The switch belongs to [main]; the writer
-# verifies the persisted value. The unified OMK Zygisk payload loads an in-memory
-# DEX helper and removes StrongBox directly from SystemConfig's singleton feature
-# map in system_server, without LSPlant/Dobby or ART method hooks. Default OFF
-# since V3: the helper calls SystemConfig.getInstance() when system_server
-# specializes, before SystemServer.main, so the singleton is built ahead of the
-# framework; on ColorOS/OxygenOS that went with a change of the screen's colour
-# rendering after V2. The owner opts IN from the WebUI (Engine -> StrongBox level).
-# features/omk_early.sh brings config.toml in line with the switch before zygote. VINTF XML and vendor ServiceManager are
+# Two halves, both following the switch (default OFF since V3):
+#  - Keystore: [main].mask_strongbox_feature, read by OMK keymint (TEE-only).
+#  - PackageManager: Android's own <unavailable-feature> entry in the module's
+#    system/etc/permissions (lib/keystore.sh: sbmask_overlay_sync), applied by
+#    SystemConfig at its normal time. V2 did this with a Zygisk DEX helper that
+#    built SystemConfig in system_server ahead of the framework and changed the
+#    screen's colour rendering on ColorOS/OxygenOS; the V3 payload ignores the
+#    field, so system_server is never touched.
+# Applied here on the rite and by features/omk_early.sh on every boot before the
+# module mount and zygote, so a change takes effect after a reboot. VINTF XML and vendor ServiceManager are
 # deliberately left untouched, so complete detector clearance is not guaranteed.
 # The default is seeded only when no saved toggle exists, so an explicit owner
 # choice is never clobbered.
@@ -33,6 +34,7 @@ ksm_available || {
 }
 
 if [ "$(cfg_get toggle_mask_strongbox 0)" = "1" ]; then
+  sbmask_overlay_sync 1 || log_w "STRONGBOX" "PackageManager overlay could not be written"
   if ksm_set_trust_field mask_strongbox_feature true; then
     log_i "STRONGBOX" "StrongBox masked — engine reports TEE-only"
   else
@@ -41,6 +43,7 @@ if [ "$(cfg_get toggle_mask_strongbox 0)" = "1" ]; then
   fi
 else
   # Off: ensure StrongBox is advertised (reverts a previous mask). Best-effort.
+  sbmask_overlay_sync 0 || true
   ksm_set_trust_field mask_strongbox_feature false || true
   log_i "STRONGBOX" "StrongBox mask off — default advertisement"
 fi

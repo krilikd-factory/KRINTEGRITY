@@ -110,20 +110,25 @@ else
   add rite warn "no action log yet"
 fi
 
-# 9b — StrongBox mask. With it on, the Zygisk helper builds SystemConfig when system_server
-# specializes, ahead of the framework; after V2 (on by default) that went with a change of the
-# screen's colour rendering on ColorOS/OxygenOS. Off is the V3 default; the switch reaches
-# config.toml at the next boot (features/omk_early.sh), so a difference means "reboot pending".
+# 9b — StrongBox mask. Keystore half: [main].mask_strongbox_feature (OMK keymint).
+# PackageManager half: the module's <unavailable-feature> XML (lib/keystore.sh). Both
+# follow the switch at the next boot (features/omk_early.sh); a split means "reboot
+# pending". system_server is never touched since V3, so on is a normal state.
 detect_keystore_manager >/dev/null 2>&1 || true
 _c_sbw=$(cfg_get toggle_mask_strongbox 0)
 _c_sbf=""
 [ "$KSM_FORMAT" = toml ] && [ -f "$KSM_CONFIG" ] && { _c_sbf=$(_toml_get_main_key "$KSM_CONFIG" mask_strongbox_feature 2>/dev/null) || _c_sbf=""; }
-case "$_c_sbw:$_c_sbf" in
-  0:false|0:) add sb_mask pass "off (V3 default): system_server starts untouched" ;;
-  1:true)     add sb_mask warn "on: SystemConfig is built before the framework; on ColorOS/OxygenOS screen colours may change" ;;
-  *)          add sb_mask warn "switch=$_c_sbw, config.toml=${_c_sbf:-?}: applied at the next reboot" ;;
+_c_sbx=0; [ -f "${KRINT_HOME:-$MODULES_BASE/krintegrity}/$SBMASK_XML_REL" ] && _c_sbx=1
+_c_sbp=""; command -v pm >/dev/null 2>&1 && { pm list features 2>/dev/null | grep -q 'android.hardware.strongbox_keystore' && _c_sbp=1 || _c_sbp=0; }
+case "$_c_sbw:$_c_sbf:$_c_sbx" in
+  0:false:0|0::0) add sb_mask pass "off: StrongBox advertised${_c_sbp:+ (pm=$_c_sbp)}" ;;
+  1:true:1)
+    if [ "$_c_sbp" = 1 ]; then add sb_mask warn "on, but PackageManager still lists StrongBox: reboot once more"
+    else add sb_mask pass "on: Keystore TEE-only, PackageManager without StrongBox"
+    fi ;;
+  *) add sb_mask warn "switch=$_c_sbw config=${_c_sbf:-?} xml=$_c_sbx: applied at the next reboot" ;;
 esac
-unset _c_sbw _c_sbf
+unset _c_sbw _c_sbf _c_sbx _c_sbp
 
 # 10 — RootOfTrust <-> profile coherence (#46 A). FLAG-ONLY: checks that the boot-state
 # KRINTEGRITY presents is a self-consistent green/locked WHEN the module owns those props,

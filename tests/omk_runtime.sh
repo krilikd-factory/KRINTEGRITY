@@ -620,6 +620,7 @@ pass "migration reload survives early boot and engine start keeps markers for li
 # StrongBox mask: V2 seeded it on; V3 turns it off once, then config.toml follows the switch
 # before zygote (the system_server helper reads it at specialization), not only on the rite.
 sbm() { _toml_get_main_key "$OMK_CONFIG" mask_strongbox_feature; }
+mkdir -p "$KRINT_HOME"
 _toml_set_main_key "$OMK_CONFIG" mask_strongbox_feature true || fail "could not seed the mask"
 printf 1 > "$CONFIG_DIR/val/toggle_mask_strongbox.val" 2>/dev/null || { mkdir -p "$CONFIG_DIR/val"; printf 1 > "$CONFIG_DIR/val/toggle_mask_strongbox.val"; }
 rm -f "$SPECTER_DIR/.sbmask_v3_off"
@@ -630,13 +631,23 @@ run_early
 printf 1 > "$CONFIG_DIR/val/toggle_mask_strongbox.val"
 run_early
 [ "$(sbm)" = true ] || fail "an explicit owner choice after V3 was not applied before zygote"
+SBX="$KRINT_HOME/system/etc/permissions/krintegrity-strongbox-mask.xml"
+grep -q '<unavailable-feature name="android.hardware.strongbox_keystore" />' "$SBX" 2>/dev/null ||
+  fail "mask on did not ship the PackageManager unavailable-feature XML"
 [ "$(cat "$CONFIG_DIR/val/toggle_mask_strongbox.val")" = 1 ] || fail "the one-time reset ran twice"
 printf 0 > "$CONFIG_DIR/val/toggle_mask_strongbox.val"
 run_early
 [ "$(sbm)" = false ] || fail "turning the mask off in the WebUI did not reach config.toml"
+[ ! -e "$KRINT_HOME/system" ] || fail "mask off left a system/ tree for the root manager to mount"
 grep -c '^mask_strongbox_feature' "$OMK_CONFIG" | grep -qx 1 || fail "mask_strongbox_feature duplicated in config.toml"
 rm -f "$OMK_RESTART_DIR/restart.keymint"
-pass "StrongBox mask off once in V3, then config.toml follows the switch before zygote"
+# The bundled payload must not act on the mask in system_server (V2 colour regression).
+# Its two inlined [main] key matches end in `mov w20, wzr` instead of `cset w20, eq`.
+for off in 208900 209000; do
+  b=$(od -An -tx1 -j "$off" -N4 "$ROOT/zygisk/arm64-v8a.so" | tr -d ' \n')
+  [ "$b" = f4031f2a ] || fail "zygisk payload acts on mask_strongbox_feature again (offset $off: $b)"
+done
+pass "StrongBox mask off once in V3, then both halves follow the switch before zygote"
 
 VALID=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 COMPUTED=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc

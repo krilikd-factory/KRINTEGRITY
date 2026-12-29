@@ -550,6 +550,42 @@ ksm_migrate_omk_config() {
   return 0
 }
 
+# PackageManager half of the StrongBox mask (V3). Since V3 the bundled Zygisk payload
+# no longer acts on [main].mask_strongbox_feature in system_server: its in-memory
+# DEX helper called SystemConfig.getInstance() at specialization, ahead of the
+# framework, and on ColorOS/OxygenOS that changed the screen's colour rendering.
+# Instead the module ships Android's own <unavailable-feature> entry, which
+# SystemConfig applies after reading every permissions XML, at its normal time
+# (frameworks/base SystemConfig.java: mUnavailableFeatures -> removeFeature).
+# The file lives in the module's system/ tree, so the root manager mounts it at
+# boot; post-fs-data runs before that mount on KernelSU/APatch/Magisk. With the mask
+# off the whole system/ tree is removed, so nothing is mounted at all.
+SBMASK_XML_REL="system/etc/permissions/krintegrity-strongbox-mask.xml"
+sbmask_overlay_sync() {
+  _sos_root="${KRINT_HOME:-$MODULES_BASE/krintegrity}"
+  [ -d "$_sos_root" ] || { unset _sos_root; return 1; }
+  _sos_xml="$_sos_root/$SBMASK_XML_REL"
+  if [ "$1" = "1" ]; then
+    _sos_body='<?xml version="1.0" encoding="utf-8"?>
+<permissions>
+    <unavailable-feature name="android.hardware.strongbox_keystore" />
+</permissions>'
+    if [ "$(cat "$_sos_xml" 2>/dev/null)" != "$_sos_body" ]; then
+      mkdir -p "${_sos_xml%/*}" &&
+        printf '%s\n' "$_sos_body" > "$_sos_xml.tmp" &&
+        mv -f "$_sos_xml.tmp" "$_sos_xml" || { rm -f "$_sos_xml.tmp"; unset _sos_root _sos_xml _sos_body; return 1; }
+    fi
+    chmod 0755 "$_sos_root/system" "$_sos_root/system/etc" "${_sos_xml%/*}" 2>/dev/null
+    chmod 0644 "$_sos_xml" 2>/dev/null
+    chcon -R u:object_r:system_file:s0 "$_sos_root/system" 2>/dev/null
+    unset _sos_body
+  else
+    rm -rf "$_sos_root/system" 2>/dev/null
+  fi
+  unset _sos_root _sos_xml
+  return 0
+}
+
 ksm_set_trust_field() {
   _kst_key="$1" _kst_val="$2"
   case "$KSM_FORMAT" in
