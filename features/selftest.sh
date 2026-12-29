@@ -110,6 +110,21 @@ else
   add rite warn "no action log yet"
 fi
 
+# 9b — StrongBox mask. With it on, the Zygisk helper builds SystemConfig when system_server
+# specializes, ahead of the framework; after V2 (on by default) that went with a change of the
+# screen's colour rendering on ColorOS/OxygenOS. Off is the V3 default; the switch reaches
+# config.toml at the next boot (features/omk_early.sh), so a difference means "reboot pending".
+detect_keystore_manager >/dev/null 2>&1 || true
+_c_sbw=$(cfg_get toggle_mask_strongbox 0)
+_c_sbf=""
+[ "$KSM_FORMAT" = toml ] && [ -f "$KSM_CONFIG" ] && { _c_sbf=$(_toml_get_main_key "$KSM_CONFIG" mask_strongbox_feature 2>/dev/null) || _c_sbf=""; }
+case "$_c_sbw:$_c_sbf" in
+  0:false|0:) add sb_mask pass "off (V3 default): system_server starts untouched" ;;
+  1:true)     add sb_mask warn "on: SystemConfig is built before the framework; on ColorOS/OxygenOS screen colours may change" ;;
+  *)          add sb_mask warn "switch=$_c_sbw, config.toml=${_c_sbf:-?}: applied at the next reboot" ;;
+esac
+unset _c_sbw _c_sbf
+
 # 10 — RootOfTrust <-> profile coherence (#46 A). FLAG-ONLY: checks that the boot-state
 # KRINTEGRITY presents is a self-consistent green/locked WHEN the module owns those props,
 # and that the two live security-patch props agree. It does NOT measure against the real

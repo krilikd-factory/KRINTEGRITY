@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# StrongBox feature mask (owner toggle: cfg toggle_mask_strongbox, default 1).
+# StrongBox feature mask (owner toggle: cfg toggle_mask_strongbox, default 0 since V3).
 #
 # When enabled, the attestation engine skips the OPTIONAL StrongBox KeyMint and
 # reports TEE-only. On a device whose single keybox is reused for both TEE and
@@ -11,9 +11,12 @@
 # Applied during the rite (action.sh). The switch belongs to [main]; the writer
 # verifies the persisted value. The unified OMK Zygisk payload loads an in-memory
 # DEX helper and removes StrongBox directly from SystemConfig's singleton feature
-# map in system_server, without LSPlant/Dobby or ART method hooks. Default ON:
-# PackageManager and OMK Keystore report TEE-only unless the owner opts OUT from
-# the WebUI (Engine -> StrongBox level). VINTF XML and vendor ServiceManager are
+# map in system_server, without LSPlant/Dobby or ART method hooks. Default OFF
+# since V3: the helper calls SystemConfig.getInstance() when system_server
+# specializes, before SystemServer.main, so the singleton is built ahead of the
+# framework; on ColorOS/OxygenOS that went with a change of the screen's colour
+# rendering after V2. The owner opts IN from the WebUI (Engine -> StrongBox level).
+# features/omk_early.sh brings config.toml in line with the switch before zygote. VINTF XML and vendor ServiceManager are
 # deliberately left untouched, so complete detector clearance is not guaranteed.
 # The default is seeded only when no saved toggle exists, so an explicit owner
 # choice is never clobbered.
@@ -29,7 +32,7 @@ ksm_available || {
   exit 0
 }
 
-if [ "$(cfg_get toggle_mask_strongbox 1)" = "1" ]; then
+if [ "$(cfg_get toggle_mask_strongbox 0)" = "1" ]; then
   if ksm_set_trust_field mask_strongbox_feature true; then
     log_i "STRONGBOX" "StrongBox masked — engine reports TEE-only"
   else

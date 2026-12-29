@@ -60,6 +60,32 @@ fi
 # no matching daemon is alive; after a soft reboot the existing daemon must see
 # the request instead of silently keeping the old configuration.
 
+# --- StrongBox mask: config.toml follows the owner's switch before zygote -------
+# The unified Zygisk payload reads [main].mask_strongbox_feature through its
+# companion when system_server specializes. With it on, its DEX helper calls
+# SystemConfig.getInstance() right there, before SystemServer.main, so the
+# singleton is built ahead of the framework; after V2 (mask on by default) the
+# screen's colour rendering changed on ColorOS/OxygenOS. V3 turns the mask off
+# once for every install (V2 had seeded it on without asking), and from then on
+# the file follows the switch here, before zygote, instead of only on the rite,
+# so a change in the WebUI takes effect at the next reboot.
+_oe_sync_strongbox_mask() (
+  [ "$KSM" = omk ] && [ "$KSM_FORMAT" = toml ] && [ -f "$KSM_CONFIG" ] || return 0
+  if [ ! -f "$SPECTER_DIR/.sbmask_v3_off" ]; then
+    cfg_set toggle_mask_strongbox 0 && : > "$SPECTER_DIR/.sbmask_v3_off" &&
+      log_i "OMK_EARLY" "StrongBox mask turned off once by V3 (system_server colour fix)"
+  fi
+  case "$(cfg_get toggle_mask_strongbox 0)" in 1) _want=true ;; *) _want=false ;; esac
+  _cur=$(_toml_get_main_key "$KSM_CONFIG" mask_strongbox_feature) || _cur=""
+  [ "$_cur" = "$_want" ] && return 0
+  if ksm_set_main_field mask_strongbox_feature "$_want"; then
+    log_i "OMK_EARLY" "main.mask_strongbox_feature=$_want before zygote"
+  else
+    log_w "OMK_EARLY" "main.mask_strongbox_feature could not be set to $_want"
+  fi
+)
+_oe_sync_strongbox_mask
+
 # --- resetprop locator (works pre-framework on KSU / Magisk / APatch) ----------
 _oe_find_resetprop() {
   OE_RESETPROP_MODE=direct

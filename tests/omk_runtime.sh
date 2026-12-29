@@ -617,6 +617,27 @@ sleep 1
 rm -f "$OMK_RESTART_DIR/keymint-daemon.pid" "$OMK_RESTART_DIR/injector-daemon.pid"
 pass "migration reload survives early boot and engine start keeps markers for live daemons"
 
+# StrongBox mask: V2 seeded it on; V3 turns it off once, then config.toml follows the switch
+# before zygote (the system_server helper reads it at specialization), not only on the rite.
+sbm() { _toml_get_main_key "$OMK_CONFIG" mask_strongbox_feature; }
+_toml_set_main_key "$OMK_CONFIG" mask_strongbox_feature true || fail "could not seed the mask"
+printf 1 > "$CONFIG_DIR/val/toggle_mask_strongbox.val" 2>/dev/null || { mkdir -p "$CONFIG_DIR/val"; printf 1 > "$CONFIG_DIR/val/toggle_mask_strongbox.val"; }
+rm -f "$SPECTER_DIR/.sbmask_v3_off"
+run_early
+[ "$(sbm)" = false ] || fail "V3 left the V2 StrongBox mask on in config.toml ($(sbm))"
+[ "$(cat "$CONFIG_DIR/val/toggle_mask_strongbox.val")" = 0 ] || fail "V3 did not turn the mask switch off"
+[ -f "$SPECTER_DIR/.sbmask_v3_off" ] || fail "the one-time V3 reset is not recorded"
+printf 1 > "$CONFIG_DIR/val/toggle_mask_strongbox.val"
+run_early
+[ "$(sbm)" = true ] || fail "an explicit owner choice after V3 was not applied before zygote"
+[ "$(cat "$CONFIG_DIR/val/toggle_mask_strongbox.val")" = 1 ] || fail "the one-time reset ran twice"
+printf 0 > "$CONFIG_DIR/val/toggle_mask_strongbox.val"
+run_early
+[ "$(sbm)" = false ] || fail "turning the mask off in the WebUI did not reach config.toml"
+grep -c '^mask_strongbox_feature' "$OMK_CONFIG" | grep -qx 1 || fail "mask_strongbox_feature duplicated in config.toml"
+rm -f "$OMK_RESTART_DIR/restart.keymint"
+pass "StrongBox mask off once in V3, then config.toml follows the switch before zygote"
+
 VALID=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 COMPUTED=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 printf '%s\n' "$VALID" > "$EARLY_PROPS/ro.boot.vbmeta.public_key_digest"

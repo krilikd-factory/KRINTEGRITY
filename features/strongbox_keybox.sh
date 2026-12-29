@@ -25,7 +25,7 @@ case "$_action" in
     chown 1017:1017 "$_sb_file" 2>/dev/null || true
     restorecon "$_sb_file" 2>/dev/null || true
     log_i "STRONGBOX_KEYBOX" "Independent StrongBox keybox installed and validated"
-    if [ "$(cfg_get toggle_mask_strongbox 1)" = "1" ]; then
+    if [ "$(cfg_get toggle_mask_strongbox 0)" = "1" ]; then
       log_w "STRONGBOX_KEYBOX" "StrongBox mask is still enabled; disable it and reboot to use the dedicated keybox"
     fi
     ;;

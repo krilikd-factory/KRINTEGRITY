@@ -99,7 +99,7 @@
       en_teesim_sub: "программный TEE", en_ts_sub: "аппаратный",
       en_engine_name: "Движок keystore",
       en_note: "Горнило аттестации: здесь куётся цепочка доверия и выдаётся вердикт DEVICE / STRONG. Движок несменяем — он всегда на страже.",
-      sb_title: "Уровень StrongBox", sb_mask: "Маскировать StrongBox", sb_mask_sub: "PackageManager + Keystore. Применяется при ритуале и перезагрузке", sb_mask_note: "Удаляет StrongBox из SystemConfig напрямую, без LSPlant/Dobby и ART-хуков. VINTF и vendor ServiceManager не изменяются, поэтому полное отсутствие detector findings не обещается.",
+      sb_title: "Уровень StrongBox", sb_mask: "Маскировать StrongBox", sb_mask_sub: "PackageManager + Keystore. По умолчанию выкл., применяется после перезагрузки", sb_mask_note: "Удаляет StrongBox из SystemConfig напрямую, без LSPlant/Dobby и ART-хуков. Для этого SystemConfig создаётся при старте system_server раньше самой системы: на ColorOS/OxygenOS это может изменить цветопередачу экрана. Play Integrity от маски не зависит (STRONG даёт TEE). VINTF и vendor ServiceManager не изменяются, поэтому полное отсутствие detector findings не обещается.",
       sb_keybox_title: "Отдельный SB-keybox", sb_keybox_note: "Только подлинная StrongBox-цепочка с её private key. Обычный TEE-keybox будет отклонён нативной проверкой OMK.", sb_keybox_path: "/sdcard/keybox_strongbox.xml", sb_keybox_import: "Импортировать", sb_keybox_remove: "Удалить override", sb_keybox_mask_warning: "Для использования SB-keybox отключите маску и перезагрузитесь.",
       sb_keybox_missing: "Не установлен — используется TEE", sb_keybox_installed: "Установлен · StrongBox", sb_keybox_unknown: "Уровень неизвестен", sb_keybox_imported: "SB-keybox проверен и установлен", sb_keybox_removed: "SB override удалён", sb_keybox_path_required: "Укажите путь к SB-keybox XML", sb_keybox_remove_confirm: "Удалить отдельный SB-keybox? StrongBox снова будет использовать основной TEE-keybox. TEE-файл не изменится.",
       lodge_engine: "KRILIKD FACTORY", en_lodge_caption: "Аттестация KRILIKD FACTORY",
@@ -122,7 +122,7 @@
       dv_run: "Проверить всё", st_pass: "ок", st_warn: "вним.", st_fail: "сбой",
       st_module: "Модуль", st_data: "Данные и конфиг", st_engine: "Движок keystore", st_keybox: "Keybox",
       st_patch: "Патч безопасности", st_pif: "Профиль KriPIF", st_net_takr: "Сеть · каталог", st_net_rawbin: "Сеть · rawbin", st_rite: "Обряд целостности",
-      st_rot_pif: "RootOfTrust ↔ профиль",
+      st_rot_pif: "RootOfTrust ↔ профиль", st_sb_mask: "Маска StrongBox",
       st_timeout: "Проверка не завершилась — нажмите ещё раз",
       cancel: "Отмена", confirm: "Подтвердить", close: "Закрыть", run: "Запустить",
       foot_by: "Скреплено Печатью Великого Архитектора · KRILIKD FACTORY",
@@ -225,7 +225,7 @@
       en_teesim_sub: "software TEE", en_ts_sub: "hardware",
       en_engine_name: "Keystore engine",
       en_note: "The attestation forge: the chain of trust is wrought here and yields a DEVICE / STRONG verdict. The engine is fixed — always on guard.",
-      sb_title: "StrongBox level", sb_mask: "Mask StrongBox", sb_mask_sub: "PackageManager + Keystore. Applied on the rite and reboot", sb_mask_note: "Removes StrongBox directly from SystemConfig without LSPlant/Dobby or ART hooks. VINTF and vendor ServiceManager remain unchanged, so complete detector clearance is not promised.",
+      sb_title: "StrongBox level", sb_mask: "Mask StrongBox", sb_mask_sub: "PackageManager + Keystore. Off by default, applied after a reboot", sb_mask_note: "Removes StrongBox directly from SystemConfig without LSPlant/Dobby or ART hooks. To do so it builds SystemConfig when system_server starts, ahead of the system itself: on ColorOS/OxygenOS this can change the screen's colour rendering. Play Integrity does not depend on the mask (TEE gives STRONG). VINTF and vendor ServiceManager remain unchanged, so complete detector clearance is not promised.",
       sb_keybox_title: "Dedicated SB keybox", sb_keybox_note: "Requires a genuine StrongBox chain and its private key. A regular TEE keybox is rejected by OMK's native validator.", sb_keybox_path: "/sdcard/keybox_strongbox.xml", sb_keybox_import: "Import", sb_keybox_remove: "Remove override", sb_keybox_mask_warning: "To use the SB keybox, disable the mask and reboot.",
       sb_keybox_missing: "Not installed — TEE fallback", sb_keybox_installed: "Installed · StrongBox", sb_keybox_unknown: "Unknown level", sb_keybox_imported: "SB keybox validated and installed", sb_keybox_removed: "SB override removed", sb_keybox_path_required: "Enter the SB keybox XML path", sb_keybox_remove_confirm: "Remove the dedicated SB keybox? StrongBox will follow the main TEE keybox again. The TEE file is not changed.",
       lodge_engine: "KRILIKD FACTORY", en_lodge_caption: "KRILIKD FACTORY attestation",
@@ -248,7 +248,7 @@
       dv_run: "Run all checks", st_pass: "ok", st_warn: "warn", st_fail: "fail",
       st_module: "Module", st_data: "Data & config", st_engine: "Keystore engine", st_keybox: "Keybox",
       st_patch: "Security patch", st_pif: "KriPIF profile", st_net_takr: "Network · catalog", st_net_rawbin: "Network · rawbin", st_rite: "Integrity rite",
-      st_rot_pif: "RootOfTrust ↔ profile",
+      st_rot_pif: "RootOfTrust ↔ profile", st_sb_mask: "StrongBox mask",
       st_timeout: "Check didn't finish — tap again",
       cancel: "Cancel", confirm: "Confirm", close: "Close", run: "Run",
       foot_by: "Sealed by the Great Architect's Seal · KRILIKD FACTORY",
@@ -706,7 +706,7 @@
     setSwitch("sw-auto-target", cfgBool("toggle_auto_target", true));
     setSwitch("sw-autopif", cfgBool("toggle_autopif", false));
     setSwitch("sw-scheduler", cfgBool("toggle_scheduler", true));
-    var sbMaskOn = cfgBool("toggle_mask_strongbox", true);
+    var sbMaskOn = cfgBool("toggle_mask_strongbox", false);
     setSwitch("sw-sb-mask", sbMaskOn);
     var sb = kb.strongbox_override || {};
     var sbInstalled = sb.installed === true;
