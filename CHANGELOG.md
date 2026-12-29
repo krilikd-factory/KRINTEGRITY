@@ -60,6 +60,12 @@
   копия Engineer bridge удалена из backend-каталога: остаётся один рабочий binary
   в `libs/arm64-v8a/`.
 
+- **Флаги PIF без потерянных обновлений.** `features/pif_flags.sh` берёт
+  блокировку поколениями через link(2): одновременные писатели (WebUI, daemon)
+  выстраиваются в очередь, поколение мёртвого или убитого владельца не держит
+  следующий запуск, живой владелец не вытесняется. `flock` больше не нужен,
+  проверено под dash, mksh и uutils.
+
 ### HMA-OSS, keybox и WebUI
 - **Бережный scope.** `hma_scope_mode=detectors` нацеливает автонастройку на
   detector presets и `$SPECTER_DIR/hma_targets.txt`, а не на все пользовательские

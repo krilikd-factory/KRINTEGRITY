@@ -18,10 +18,12 @@ env:
   TG_TOPIC     forum topic id (optional; ignored by private chats)
   TG_BANNER    banner image path (optional; default docs/assets/social-preview.png)
   RELEASE_URL  GitHub release page (optional; shown as a button)
+  TG_POST      caption file (optional; default docs/TELEGRAM_POST.html, "{ver}" = version)
 """
 import html
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -98,22 +100,19 @@ def main():
         return 0
 
     v = html.escape(ver)
-    caption = (
-        "\U0001F511 <b>KRINTEGRITY " + v + "</b> \u2014 \u043b\u043e\u0436\u0430 \u0430\u0442\u0442\u0435\u0441\u0442\u0430\u0446\u0438\u0438\n"
-        "<i>\u041f\u0435\u0440\u0432\u044b\u0439 \u0440\u0435\u043b\u0438\u0437.</i> Play Integrity, \u0430\u043f\u043f\u0430\u0440\u0430\u0442\u043d\u0430\u044f keystore/TEE-\u0430\u0442\u0442\u0435\u0441\u0442\u0430\u0446\u0438\u044f \u0438 \u0441\u043a\u0440\u044b\u0442\u0438\u0435 \u0440\u0443\u0442\u0430 \u2014 <b>\u043e\u0434\u043d\u0438\u043c \u043c\u043e\u0434\u0443\u043b\u0435\u043c</b>. \u041e\u0441\u0432\u044f\u0442\u0438\u043b \u0443\u0441\u0442\u0440\u043e\u0439\u0441\u0442\u0432\u043e \u043e\u0434\u0438\u043d \u0440\u0430\u0437 \u2014 \u0434\u0430\u043b\u044c\u0448\u0435 DEVICE/STRONG \u0434\u0435\u0440\u0436\u0438\u0442\u0441\u044f \u0441\u0430\u043c. \u0410\u043d\u0430\u043b\u043e\u0433\u043e\u0432 \u043d\u0435\u0442.\n\n"
-        "\u2699\uFE0F <b>\u0427\u0442\u043e \u0443\u043c\u0435\u0435\u0442</b>\n"
-        "\U0001F3C5 <b>BASIC \u00b7 DEVICE \u00b7 STRONG</b> \u0438\u0437 \u043a\u043e\u0440\u043e\u0431\u043a\u0438\n"
-        "\U0001F510 <b>KriKey</b> \u2014 \u0441\u043e\u0444\u0442-TEE + keystore-\u0434\u0432\u0438\u0436\u043e\u043a: STRONG \u0434\u0430\u0436\u0435 \u043f\u0440\u0438 \u0441\u043b\u043e\u043c\u0430\u043d\u043d\u043e\u043c \u0430\u043f\u043f\u0430\u0440\u0430\u0442\u043d\u043e\u043c TEE\n"
-        "\U0001F5DD \u0416\u0438\u0432\u043e\u0439 <b>keybox</b> \u2014 \u0430\u0432\u0442\u043e-\u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0430 \u0438 \u0437\u0430\u043c\u0435\u043d\u0430 AOSP / \u043e\u0442\u043e\u0437\u0432\u0430\u043d\u043d\u044b\u0445 / \u043f\u0440\u043e\u0441\u0440\u043e\u0447\u0435\u043d\u043d\u044b\u0445\n"
-        "\U0001F4F1 <b>KriPIF</b> \u2014 \u043f\u0440\u043e\u0444\u0438\u043b\u0438 Pixel, \u0430\u0432\u0442\u043e-\u043e\u0431\u043d\u043e\u0432\u043b\u0435\u043d\u0438\u0435 \u043e\u0442\u043f\u0435\u0447\u0430\u0442\u043a\u0430\n"
-        "\U0001FA79 <b>Security patch</b> \u2014 \u0441\u0438\u043d\u0445\u0440\u043e\u043d\u043d\u043e \u043f\u043e \u0432\u0441\u0435\u043c \u0441\u043b\u043e\u044f\u043c\n"
-        "\U0001F9F9 \u0410\u0432\u0442\u043e-\u0447\u0438\u0441\u0442\u043a\u0430 \u043a\u043e\u043d\u0444\u043b\u0438\u043a\u0442\u0443\u044e\u0449\u0438\u0445 \u043c\u043e\u0434\u0443\u043b\u0435\u0439 \u043f\u0440\u0438 \u0443\u0441\u0442\u0430\u043d\u043e\u0432\u043a\u0435\n"
-        "\U0001F50E \u0421\u0442\u0430\u0442\u0443\u0441 \u2014 \u043c\u0430\u0441\u043e\u043d\u0441\u043a\u0438\u0439 <b>WebUI</b> (RU / EN)\n\n"
-        "<b>\U0001F4E5 \u0423\u0441\u0442\u0430\u043d\u043e\u0432\u043a\u0430:</b> KernelSU \u00b7 APatch \u00b7 Magisk \u2192 \u043f\u0435\u0440\u0435\u0437\u0430\u0433\u0440\u0443\u0437\u043a\u0430 \u2192 \u00ab\u041e\u0441\u0432\u044f\u0442\u0438\u0442\u044c \u0443\u0441\u0442\u0440\u043e\u0439\u0441\u0442\u0432\u043e\u00bb.\n"
-        "\u2B07\uFE0F <b>\u0421\u043a\u0430\u0447\u0430\u0442\u044c</b> \u2014 \u0444\u0430\u0439\u043b \u0432 \u044d\u0442\u043e\u043c \u043f\u043e\u0441\u0442\u0435 \u00b7 \u043a\u043d\u043e\u043f\u043a\u0430 \u043d\u0438\u0436\u0435 \u2014 \u0440\u0435\u043b\u0438\u0437 \u043d\u0430 GitHub."
-    )
-    if len(caption) > CAP_LIMIT:
-        caption = caption[:CAP_LIMIT - 1] + "\u2026"
+    # The words of the post live in docs/TELEGRAM_POST.html (Telegram HTML, "{ver}" is the
+    # version), so a new release changes text, not code.
+    post = os.environ.get("TG_POST", "docs/TELEGRAM_POST.html")
+    try:
+        with open(post, encoding="utf-8") as f:
+            caption = f.read().strip().replace("{ver}", v)
+    except OSError:
+        print("TG: no post text at", post, "- short caption only")
+        caption = "\U0001F511 <b>KRINTEGRITY " + v + "</b>"
+    visible = len(html.unescape(re.sub(r"<[^>]+>", "", caption)).encode("utf-16-le")) // 2  # Telegram counts UTF-16 units
+    if visible > CAP_LIMIT:
+        print("TG: post text is %d characters, over the %d of a caption - short caption only" % (visible, CAP_LIMIT))
+        caption = "\U0001F511 <b>KRINTEGRITY " + v + "</b>"
 
     short = "\U0001F4E6 <b>KRINTEGRITY " + v + "</b> \u2014 KernelSU \u00b7 APatch \u00b7 Magisk"
 

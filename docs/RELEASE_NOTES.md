@@ -38,6 +38,7 @@ Android 17, a safer StrongBox path and a repaired OMK engine — in one drop-in 
 - **Bundled binaries actually win:** installer and daemon apply the expected SELinux label to both `keymint` and `inject`; daemon, injector and management commands prefer the current module payload over legacy hot-update copies.
 - **Source-verified VBMeta public-key digest:** Android 17 uses only the existing bootloader value or the SHA-256 of the active top-level VBMeta public key. No donor digest, `vb_hash` substitution or random fallback.
 - **One unified OMK Zygisk payload:** PIF, Soter, EngineerMode and StrongBox masking share one slot. PIF imports have hash/read-back guards; `spoofVendingFinger` migrates to `spoofVendingBuild`.
+- **PIF flags are written one at a time:** concurrent WebUI and daemon writes no longer lose an update, and a writer killed mid-update does not block the next one.
 
 ## 🎯 HMA-OSS and WebUI
 
@@ -78,6 +79,7 @@ Android 17, a safer StrongBox path and a repaired OMK engine — in one drop-in 
 - **Bundled binaries имеют приоритет:** installer и daemon помечают и `keymint`, и `inject` нужным SELinux label; все management-команды выбирают payload текущего модуля вместо старого hot-update.
 - **VBMeta public-key digest из проверенного источника:** только существующее значение bootloader или SHA-256 публичного ключа активного top-level VBMeta. Никаких donor digest, подмены на `vb_hash` и random fallback.
 - **Единый OMK Zygisk:** PIF, Soter, EngineerMode и StrongBox mask занимают один slot. Импорт PIF получил hash/read-back guard; `spoofVendingFinger` переносится в `spoofVendingBuild`.
+- **Флаги PIF пишутся по очереди:** одновременные записи WebUI и демона больше не теряют изменение, а процесс, убитый посреди записи, не блокирует следующий.
 
 ## 🎯 HMA-OSS и WebUI
 
