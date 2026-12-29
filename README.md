@@ -113,6 +113,8 @@ Install from the bottom layer up — only the kernel has to come first; the modu
 
 ## 📖 How to use
 
+<p align="center"><img src="docs/assets/webui-en.jpg" alt="KRINTEGRITY WebUI: Overview, Keybox, Engine and Device, sample data" width="100%"></p>
+
 Everything lives in the **KRINTEGRITY WebUI** — open it from your root manager (KernelSU / APatch: the module's **Open / WebUI** action; Magisk: via a WebUI loader).
 
 1. **Consecrate the device — one tap.** On the **Overview** tab press **«Освятить устройство» / Consecrate device**. KRINTEGRITY runs the full rite — targets → keybox → fingerprint → security patch — starts the keystore engine, and **the first time only** reboots once (after a short toast) to lock the hardware fix in. When it comes back, you're done.
