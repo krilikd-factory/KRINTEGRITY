@@ -66,7 +66,7 @@
       kb_validity: "Сертификат", kb_expires: "Истекает", kb_serial: "Серийный №",
       kb_pinned: "Привязка", kb_pin_on: "Закреплён", kb_pin_off: "Выкл", kb_pin_none: "Не закреплён",
       kb_pin_title: "Привязка keybox к устройству", kb_pin_sub: "Держать один keybox; менять только при реальном отзыве/истечении",
-      kb_check: "Проверить", kb_update: "Обновить keybox",
+      kb_check: "Проверить", kb_update: "Обновить keybox", kb_rkp: "RKP-донор",
       kb_auto_title: "Автоматика keybox",
       kb_auto_replace: "Автозамена нездорового keybox",
       kb_auto_replace_sub: "Менять AOSP/отозванный/просроченный при ритуале",
@@ -99,7 +99,7 @@
       en_teesim_sub: "программный TEE", en_ts_sub: "аппаратный",
       en_engine_name: "Движок keystore",
       en_note: "Горнило аттестации: здесь куётся цепочка доверия и выдаётся вердикт DEVICE / STRONG. Движок несменяем — он всегда на страже.",
-      sb_title: "Уровень StrongBox", sb_mask: "Маскировать StrongBox", sb_mask_sub: "Движок рапортует только TEE. Применяется при ритуале", sb_mask_note: "Убирает двойной вердикт StrongBox у детекторов, когда keybox один. STRONG держится на TEE. По умолчанию выкл.",
+      sb_title: "Уровень StrongBox", sb_mask: "Маскировать StrongBox", sb_mask_sub: "Движок рапортует только TEE. Применяется при ритуале", sb_mask_note: "Убирает двойной вердикт StrongBox у детекторов, когда keybox один. STRONG держится на TEE. По умолчанию вкл.",
       lodge_engine: "KRILIKD FACTORY", en_lodge_caption: "Аттестация KRILIKD FACTORY",
       en_active_on: "активна", en_active_off: "не активна",
       en_pif_title: "Отпечаток устройства", en_pif_tag: "KriPIF", en_pif_list: "Список Pixel", takr_tag: "Каталог",
@@ -193,7 +193,7 @@
       kb_validity: "Certificate", kb_expires: "Expires", kb_serial: "Serial №",
       kb_pinned: "Pinning", kb_pin_on: "Pinned", kb_pin_off: "Off", kb_pin_none: "Not pinned",
       kb_pin_title: "Pin keybox to this device", kb_pin_sub: "Keep one keybox; rotate only on a real revocation/expiry",
-      kb_check: "Check", kb_update: "Update keybox",
+      kb_check: "Check", kb_update: "Update keybox", kb_rkp: "RKP donor",
       kb_auto_title: "Keybox automation",
       kb_auto_replace: "Auto-replace unhealthy keybox",
       kb_auto_replace_sub: "Swap AOSP/revoked/expired during the rite",
@@ -226,7 +226,7 @@
       en_teesim_sub: "software TEE", en_ts_sub: "hardware",
       en_engine_name: "Keystore engine",
       en_note: "The attestation forge: the chain of trust is wrought here and yields a DEVICE / STRONG verdict. The engine is fixed — always on guard.",
-      sb_title: "StrongBox level", sb_mask: "Mask StrongBox", sb_mask_sub: "Engine reports TEE-only. Applied on the rite", sb_mask_note: "Drops the duplicate StrongBox verdict detectors raise when the keybox is shared. STRONG still rests on TEE. Off by default.",
+      sb_title: "StrongBox level", sb_mask: "Mask StrongBox", sb_mask_sub: "Engine reports TEE-only. Applied on the rite", sb_mask_note: "Drops the duplicate StrongBox verdict detectors raise when the keybox is shared. STRONG still rests on TEE. On by default.",
       lodge_engine: "KRILIKD FACTORY", en_lodge_caption: "KRILIKD FACTORY attestation",
       en_active_on: "active", en_active_off: "inactive",
       en_pif_title: "Device fingerprint", en_pif_tag: "KriPIF", en_pif_list: "Pixel list", takr_tag: "Catalog",
@@ -671,6 +671,22 @@
     if (kb.expires_at) { exRow.hidden = false; setText("kb-expires", fmtDate(kb.expires_at), kb.expired ? "bad" : ""); }
     else exRow.hidden = true;
     setText("kb-serial", kb.serial ? maskSerial(kb.serial) : "—");
+    // RKP donor row: brand and verified-boot state recorded inside the chain at
+    // provisioning (Google-signed). Warn tone on a non-green state or on the
+    // shared-intermediate tell; the row hides entirely when the keybox carries
+    // no provisioning metadata (honest "unknown", never a guess).
+    var rkpRow = $("kb-rkp-row");
+    if (rkpRow) {
+      var rkpTxt = "";
+      if (kb.installed && kb.rkp_vb_state) {
+        rkpTxt = (kb.rkp_brand || "?") + " · " + kb.rkp_vb_state;
+        if (kb.rkp_sb_present === true) rkpTxt += " · SB";
+        if (kb.rkp_distinct_intermediates === false) rkpTxt += " · shared intermediate";
+      }
+      rkpRow.hidden = !rkpTxt;
+      setText("kb-rkp", rkpTxt || "—",
+        (kb.rkp_vb_state === "green" && kb.rkp_distinct_intermediates !== false) ? "good" : "warn");
+    }
     var kbPin = $("kb-pinned"); if (kbPin) kbPin.innerHTML = keyboxPinBadge(kb);
     $("kb-source-tail").textContent = kb.up_to_date ? "latest" : (kb.latest_version && kb.source_version && kb.latest_version !== kb.source_version ? "→ " + kb.latest_version : "");
     var kbNote = $("kb-note");
@@ -692,7 +708,7 @@
     setSwitch("sw-auto-target", cfgBool("toggle_auto_target", true));
     setSwitch("sw-autopif", cfgBool("toggle_autopif", false));
     setSwitch("sw-scheduler", cfgBool("toggle_scheduler", true));
-    setSwitch("sw-sb-mask", cfgBool("toggle_mask_strongbox", false));
+    setSwitch("sw-sb-mask", cfgBool("toggle_mask_strongbox", true));
 
     // ---- security patch
     setSwitch("sw-patch", cfgBool("toggle_action_security_patch", false));
@@ -1515,6 +1531,12 @@
     L.push("keybox: " + (kb.installed ? ((sourceLabel(kb.source) || "?") + " " + (kb.text || kb.source_version || "") +
       "  cert=" + (kb.cert_validity || "?") +
       (kb.revoked ? " REVOKED" : "") + (kb.expired ? " EXPIRED" : "") + (kb.aosp ? " AOSP" : "")) : "missing"));
+    if (kb.installed && kb.rkp_vb_state) {
+      L.push("rkp: brand=" + (kb.rkp_brand || "?") + " vb_state=" + kb.rkp_vb_state +
+        (kb.rkp_sb_present === true ? " sb=yes" : "") +
+        (kb.rkp_distinct_intermediates === false ? " SHARED-INTERMEDIATE" :
+          (kb.rkp_distinct_intermediates === true ? " distinct-intermediates" : "")));
+    }
     L.push("auto: target=" + cfg("toggle_auto_target", "1") + " autopif=" + cfg("toggle_autopif", "0") +
       " kbwatch=" + cfg("toggle_keybox_info", "1") + " sched=" + cfg("toggle_scheduler", "1"));
     return L.join("\n");
