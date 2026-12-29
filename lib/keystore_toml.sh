@@ -90,6 +90,26 @@ _toml_write_scoop() {
 
 # VALUE must already be TOML-shaped (quoted string, bare number/bool/array, …).
 # TABLE is deliberately restricted to the two tables this module owns.
+# Net bracket depth of one TOML line, ignoring brackets inside basic ("...")
+# and literal ('...') strings and everything after a bare # comment. A
+# multiline array value ends where the running depth returns to zero, so
+# "1, # ]" or "\"a]\"" inside the array never cuts the removal short.
+_TOML_AWK_DEPTH='
+function toml_depth(s,   i, n, c, q, d) {
+  d = 0; q = ""; n = length(s)
+  for (i = 1; i <= n; i++) {
+    c = substr(s, i, 1)
+    if (q == "\"") { if (c == "\\") i++; else if (c == "\"") q = ""; continue }
+    if (q != "") { if (c == q) q = ""; continue }
+    if (c == "\"" || c == "\047") { q = c; continue }
+    if (c == "#") break
+    if (c == "[") d++
+    else if (c == "]") d--
+  }
+  return d
+}
+'
+
 _toml_set_table_key() {
   _tsk_file="$1" _tsk_table="$2" _tsk_key="$3" _tsk_val="$4"
   case "$_tsk_table" in main|trust) ;; *) return 1 ;; esac
@@ -97,14 +117,15 @@ _toml_set_table_key() {
 
   _tsk_tmp="${_tsk_file}.new.$$"
   if grep -Eq "^[[:space:]]*\\[$_tsk_table\\][[:space:]]*(#.*)?$" "$_tsk_file"; then
-    awk -v table="$_tsk_table" -v key="$_tsk_key" -v val="$_tsk_val" '
+    awk -v table="$_tsk_table" -v key="$_tsk_key" -v val="$_tsk_val" "$_TOML_AWK_DEPTH"'
       BEGIN { in_table = 0; written = 0; array_tail = 0 }
       {
         # Replacing only the first line of a multiline array leaves its values
         # behind as bare TOML keys (for example "    1,"). Consume the complete
         # old value through its closing bracket before writing the new one.
-        if (array_tail) {
-          if ($0 ~ /\]/) array_tail = 0
+        if (array_tail > 0) {
+          array_tail += toml_depth($0)
+          if (array_tail <= 0) array_tail = 0
           next
         }
       }
@@ -120,7 +141,8 @@ _toml_set_table_key() {
           written = 1
           rhs = $0
           sub(/^[^=]*=/, "", rhs)
-          if (rhs ~ /\[/ && rhs !~ /\]/) array_tail = 1
+          array_tail = toml_depth(rhs)
+          if (array_tail < 0) array_tail = 0
           next
         }
         print
@@ -197,13 +219,14 @@ _toml_remove_table_key() {
   case "$_trk_table" in main|trust) ;; *) return 1 ;; esac
   [ -f "$_trk_file" ] || return 1
   _trk_tmp="${_trk_file}.new.$$"
-  awk -v table="$_trk_table" -v key="$_trk_key" '
+  awk -v table="$_trk_table" -v key="$_trk_key" "$_TOML_AWK_DEPTH"'
     BEGIN { in_table = 0; array_tail = 0 }
     {
       # Mirror _toml_set_table_key: a multiline array value is removed through
       # its closing bracket, never left behind as bare TOML lines.
-      if (array_tail) {
-        if ($0 ~ /\]/) array_tail = 0
+      if (array_tail > 0) {
+        array_tail += toml_depth($0)
+        if (array_tail <= 0) array_tail = 0
         next
       }
     }
@@ -211,7 +234,8 @@ _toml_remove_table_key() {
     in_table && $0 ~ ("^[[:space:]]*" key "[[:space:]]*=") {
       rhs = $0
       sub(/^[^=]*=/, "", rhs)
-      if (rhs ~ /\[/ && rhs !~ /\]/) array_tail = 1
+      array_tail = toml_depth(rhs)
+      if (array_tail < 0) array_tail = 0
       next
     }
     { print }

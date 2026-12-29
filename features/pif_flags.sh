@@ -45,23 +45,27 @@ _pf_active_prop() {
   printf '%s' "$PIF_DIR/custom.pif.prop"
 }
 
-# Exclusive lock for "set": a pid file created with the shell's own noclobber
-# (O_EXCL) open, so atomicity never depends on an external mkdir/ln (uutils
-# mkdir, for example, can report success to two racing callers). A lock left by
-# a dead or never-identified owner is reclaimed; a live owner is waited for.
+# Exclusive lock for "set". The owner writes its pid into a private file first
+# and then hard-links it to the lock name: link(2) fails atomically when the name
+# exists, and the lock appears already holding the pid, so a live owner's lock is
+# never empty (mkdir is avoided: uutils mkdir can report success to two racing
+# callers). A lock left by a dead owner is reclaimed; a live owner is waited for.
 _PF_LOCK="$SPECTER_DIR/.lock/pif_flags"
 _pf_lock_take() {
   mkdir -p "$SPECTER_DIR/.lock" 2>/dev/null || [ -d "$SPECTER_DIR/.lock" ] || return 1
+  _pfl_own="$_PF_LOCK.$$"
+  printf '%s' "$$" > "$_pfl_own" 2>/dev/null || { rm -f "$_pfl_own"; unset _pfl_own; return 1; }
   _pfl_n=0
   _pfl_empty=0
-  while ! ( set -C; printf '%s' "$$" > "$_PF_LOCK" ) 2>/dev/null; do
+  while ! ln "$_pfl_own" "$_PF_LOCK" 2>/dev/null; do
     _pfl_pid=$(cat "$_PF_LOCK" 2>/dev/null || true)
     if [ -n "$_pfl_pid" ] && ! kill -0 "$_pfl_pid" 2>/dev/null; then
       rm -f "$_PF_LOCK" 2>/dev/null || true
       continue
     fi
-    # The owner's pid is written in the same open that creates the file. A lock
-    # that stays empty was left by a process killed in that instant.
+    # A linked lock always carries its owner's pid. An empty lock can only be a
+    # leftover of an older writer (or a truncated file); it is reclaimed once it
+    # has stayed empty across three polls.
     if [ -z "$_pfl_pid" ]; then
       _pfl_empty=$((_pfl_empty + 1))
       [ "$_pfl_empty" -ge 3 ] && { rm -f "$_PF_LOCK" 2>/dev/null || true; _pfl_empty=0; continue; }
@@ -69,12 +73,14 @@ _pf_lock_take() {
       _pfl_empty=0
     fi
     _pfl_n=$((_pfl_n + 1))
-    [ "$_pfl_n" -ge 30 ] && { unset _pfl_n _pfl_pid _pfl_empty; return 1; }
+    [ "$_pfl_n" -ge 30 ] && { rm -f "$_pfl_own"; unset _pfl_n _pfl_pid _pfl_empty _pfl_own; return 1; }
     sleep 1
   done
-  unset _pfl_n _pfl_pid _pfl_empty
+  rm -f "$_pfl_own"
+  unset _pfl_n _pfl_pid _pfl_empty _pfl_own
 }
 _pf_lock_release() {
+  rm -f "$_PF_LOCK.$$" 2>/dev/null
   [ "$(cat "$_PF_LOCK" 2>/dev/null || true)" = "$$" ] && rm -f "$_PF_LOCK" 2>/dev/null
   return 0
 }
@@ -208,7 +214,13 @@ case "$_cmd" in
     if ! mv -f "$_pf_tmp" "$_pf_f" 2>/dev/null; then
       rm -f "$_pf_tmp"
       _pf_restore_provider "$_pf_prov_prev"
-      log_e "PIF_FLAGS" "OMK accepted $_flag=$_val but activating the prop file failed"
+      # OMK already runs the candidate. Put it back on the profile that is still
+      # active on disk, so the prop, cfg and OMK agree on the previous state.
+      if [ -f "$_pf_f" ] && omk_sync_pif_profile "$_pf_f" >/dev/null 2>&1; then
+        log_e "PIF_FLAGS" "activating the prop for $_flag=$_val failed; OMK re-imported the active prop"
+      else
+        log_e "PIF_FLAGS" "activating the prop for $_flag=$_val failed and OMK could not re-import the active prop; OMK keeps $_flag=$_val until the next import"
+      fi
       unset _pf_f _pf_tmp
       echo err
       exit 1

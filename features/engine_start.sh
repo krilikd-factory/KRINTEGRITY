@@ -20,9 +20,13 @@ _es_pid_alive() {
     tr '\0' ' ' < "/proc/$_op/cmdline" 2>/dev/null | grep -F "$2" >/dev/null 2>&1
 }
 _es_start() {
-  # $1 = daemon script, $2 = pidfile the daemon writes after taking its lock
+  # $1 = daemon script, $2 = pidfile the daemon writes after taking its lock.
+  # The pidfile belongs to the daemon: it verifies a recorded owner (alive and
+  # running this script) and replaces a stale one itself. The starter never
+  # deletes it, because an overlapping start could otherwise remove the pid a
+  # just-started daemon wrote; a second daemon would then see an ownerless lock
+  # and both would run, and the next start would drop live restart markers.
   _es_pid_alive "$2" "$1" && { log_d "ENGINE" "KriKey daemon already running: $1"; return 0; }
-  rm -f "$2" 2>/dev/null || true
   sh "$1" >/dev/null 2>&1 &
 }
 

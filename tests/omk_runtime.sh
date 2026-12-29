@@ -252,6 +252,39 @@ assert config['main']['mask_strongbox_feature'] is False
 PY2
 pass "multiline managed keys are removed through their closing bracket"
 
+# A "]" inside a comment or a string, or a nested array, is not the end of the
+# value: the remover and the setter follow the bracket depth outside strings.
+TRICKY="$T/tricky-array.toml"
+cat > "$TRICKY" <<'TOMLEOF'
+[main]
+legacy = [
+  1, # ]
+  "a]b",
+  'c]',
+  [2, 3],
+  4,
+]
+keep = 1
+
+[trust]
+mask_strongbox_feature = [ # ]
+  [1],
+  2,
+]
+vb_hash = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+TOMLEOF
+_toml_remove_table_key "$TRICKY" main legacy || fail "removal of an array with bracket text failed"
+_toml_set_table_key "$TRICKY" trust mask_strongbox_feature false || fail "replacing an array with bracket text failed"
+python3 - "$TRICKY" <<'PY3' || fail "array with a bracket in a comment or string left invalid TOML"
+import sys, tomllib
+with open(sys.argv[1], 'rb') as stream:
+    config = tomllib.load(stream)
+assert config['main'] == {'keep': 1}, config
+assert config['trust']['mask_strongbox_feature'] is False, config
+assert config['trust']['vb_hash'] == 'a' * 64, config
+PY3
+pass "array values end at bracket depth zero, not at a bracket in a comment or string"
+
 # A fake bundled keymint records management calls and returns OMK state. The
 # executable legacy copy deliberately fails if an upgrade accidentally uses it.
 export STUB_DIR="$T/keymint-stub"
@@ -343,6 +376,26 @@ sh "$ROOT/features/pif_flags.sh" set spoofBuild 1 >/dev/null 2>&1 || fail "valid
 grep -qx 'spoofBuild=1' "$PIF_DIR/custom.pif.prop" || fail "successful OMK import did not publish the PIF flag"
 pass "PIF flag updates roll back cleanly on OMK rejection"
 
+# OMK accepted the candidate but the prop could not be renamed into place: OMK
+# must be put back on the prop that is still active, and the call reports err.
+sed -i 's/^spoofBuild=.*/spoofBuild=1/' "$PIF_DIR/custom.pif.prop"
+active_before=$(sha256sum "$PIF_DIR/custom.pif.prop" | awk '{print $1}')
+mkdir -p "$T/mvfail"
+printf '#!/bin/sh\nfor a; do last=$a; done\ncase "$last" in *custom.pif.prop) exit 1 ;; esac\nexec %s "$@"\n' "$(command -v mv)" > "$T/mvfail/mv"
+chmod +x "$T/mvfail/mv"
+imports_before=$(wc -l < "$STUB_DIR/imports")
+rm -f "$SPECTER_DIR/omk_pif_import.sha256"
+if out=$(PATH="$T/mvfail:$PATH" sh "$ROOT/features/pif_flags.sh" set spoofBuild 0 2>/dev/null); then
+  fail "PIF setter reported success after the prop rename failed"
+fi
+[ "$out" = err ] || fail "failed prop rename did not report err"
+[ "$(sha256sum "$PIF_DIR/custom.pif.prop" | awk '{print $1}')" = "$active_before" ] || fail "failed prop rename changed the active prop"
+[ "$(wc -l < "$STUB_DIR/imports")" -eq $((imports_before + 2)) ] || fail "OMK was not re-imported from the active prop after a failed rename"
+grep -qx 'spoofBuild=1' "$STUB_DIR/last-import.prop" || fail "OMK kept the unpublished candidate after a failed rename"
+[ ! -e "$SPECTER_DIR/.lock/pif_flags" ] || fail "PIF flag lock was not released after a failed rename"
+[ -z "$(ls "$SPECTER_DIR/.lock" 2>/dev/null)" ] || fail "PIF flag lock left a private pid file behind"
+pass "a failed prop rename re-imports the active prop into OMK"
+
 # spoofProvider: cfg is written and verified before the import. Success mirrors
 # the verified value into the prop; a failed cfg write changes nothing and
 # reports an error instead of ok.
@@ -399,6 +452,21 @@ sh "$ROOT/features/pif_flags.sh" set spoofProps 1 >/dev/null 2>&1 || fail "lock 
 grep -qx 'spoofProps=1' "$PIF_DIR/custom.pif.prop" || fail "update after reclaiming an ownerless lock was not published"
 [ ! -e "$SPECTER_DIR/.lock/pif_flags" ] || fail "PIF flag lock was not released after reclaiming"
 pass "abandoned PIF flag locks are reclaimed"
+
+# A live owner's lock must never be observable empty (an empty lock is reclaimed
+# as abandoned): it is published by a link of a file that already holds the pid,
+# never by an open that creates the lock name and writes it afterwards.
+grep -q 'ln "$_pfl_own" "$_PF_LOCK"' "$ROOT/features/pif_flags.sh" || fail "PIF flag lock is not published by an atomic link"
+! grep -Eq '> *"\$_PF_LOCK"' "$ROOT/features/pif_flags.sh" || fail "PIF flag lock name is created by a plain open"
+printf '2\n' > "$STUB_DIR/import-delay"
+rm -f "$SPECTER_DIR/omk_pif_import.sha256"
+sh "$ROOT/features/pif_flags.sh" set spoofProps 0 >/dev/null 2>&1 &
+pf_slow=$!
+sleep 1
+[ "$(cat "$SPECTER_DIR/.lock/pif_flags" 2>/dev/null)" = "$pf_slow" ] || { kill "$pf_slow" 2>/dev/null; fail "a live PIF flag lock does not carry its owner pid"; }
+wait "$pf_slow" || fail "PIF flag update under a held lock failed"
+rm -f "$STUB_DIR/import-delay"
+pass "a held PIF flag lock always names its live owner"
 
 # Early-boot digest tests run the real feature with only Android tools stubbed.
 EARLY="$T/early"
@@ -469,6 +537,15 @@ run_engine || fail "engine starter failed with no live daemon"
 for m in restart.keymint restart.injector restart.all; do
   [ ! -e "$OMK_RESTART_DIR/$m" ] || fail "stale $m kept with no live daemon"
 done
+# The pidfile belongs to the daemon. A start that finds no live owner must not
+# delete it: an overlapping start could otherwise remove the pid a daemon just
+# wrote. The stub daemons here exit at once and never touch the pidfiles.
+printf '999999' > "$OMK_RESTART_DIR/keymint-daemon.pid"
+printf '999998' > "$OMK_RESTART_DIR/injector-daemon.pid"
+run_engine || fail "engine starter failed with stale pidfiles"
+sleep 1
+[ "$(cat "$OMK_RESTART_DIR/keymint-daemon.pid" 2>/dev/null)" = 999999 ] || fail "engine starter deleted the keymint daemon pidfile"
+[ "$(cat "$OMK_RESTART_DIR/injector-daemon.pid" 2>/dev/null)" = 999998 ] || fail "engine starter deleted the injector daemon pidfile"
 rm -f "$OMK_RESTART_DIR/keymint-daemon.pid" "$OMK_RESTART_DIR/injector-daemon.pid"
 pass "migration reload survives early boot and engine start keeps markers for live daemons"
 
