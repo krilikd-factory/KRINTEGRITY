@@ -109,6 +109,13 @@ if [ -n "$_hma_cache_file" ]; then
 else
   log_w "HMA" "HMA-OSS preset cache missing — continuing without preset exclusions"
 fi
+# Cache-independent detector coverage. Validate/dedupe together with dynamically
+# discovered packages before exclusions and scope generation.
+{
+  cat "$_hma_detectors" 2>/dev/null
+  printf '%s\n' $HMAOSS_KNOWN_DETECTORS
+} | awk '!seen[$0]++' > "$_hma_detectors.known"
+mv -f "$_hma_detectors.known" "$_hma_detectors"
 if [ ! -s "$_hma_preset_apps" ]; then
   log_i "HMA" "no preset cache apps to exclude"
 fi
@@ -246,6 +253,47 @@ if [ "$_hmc_rc" -ne 0 ]; then
   exit 1
 fi
 
+# Read back the live file, including on the no-op path. A previous successful
+# write is not proof that HMA or another actor left the required scope intact.
+_hma_verify_live_config() (
+  _hvl_copy="$_HMA_TMP/readback.json"
+  if [ -r "$_hma_cfg" ] && IFS= read -r _hvl_probe < "$_hma_cfg"; then
+    _hvl_copy="$_hma_cfg"
+  elif ! _hma_copy_config "$_hma_cfg" "$_hvl_copy"; then
+    return 1
+  fi
+  _hma_list_scope "$_hvl_copy" > "$_HMA_TMP/readback-scope"
+  while IFS= read -r _hvl_pkg || [ -n "$_hvl_pkg" ]; do
+    [ -n "$_hvl_pkg" ] || continue
+    grep -Fxq "$_hvl_pkg" "$_HMA_TMP/readback-scope" || {
+      log_e "HMA" "read-back missing scope target: $_hvl_pkg"
+      return 1
+    }
+  done < "$_hma_user"
+
+  # All four hiding surfaces must be present in the persisted configuration.
+  for _hvl_preset in root_apps xposed sus_apps detector_apps; do
+    grep -q "\"$_hvl_preset\"" "$_hvl_copy" 2>/dev/null || {
+      log_e "HMA" "read-back missing preset: $_hvl_preset"
+      return 1
+    }
+  done
+
+  # Duck is cache-independent and must not hide its own detector preset. Check
+  # its actual AppConfig rather than inferring this from global JSON strings.
+  _hvl_duck=$(_hma_scope_appconfig "$_hvl_copy" com.eltavine.duckdetector) || return 1
+  case "$_hvl_duck" in *'"useWhitelist":false'*|*'"useWhitelist": false'*) ;; *) return 1 ;; esac
+  for _hvl_preset in root_apps xposed sus_apps; do
+    case "$_hvl_duck" in *"\"$_hvl_preset\""*) ;; *) return 1 ;; esac
+  done
+  case "$_hvl_duck" in *'"detector_apps"'*)
+    log_e "HMA" "Duck read-back incorrectly hides detector_apps from itself"
+    return 1
+    ;;
+  esac
+  return 0
+)
+
 # No-op skip: never rewrite a config whose merged result is byte-identical to
 # the last one we installed. Every write fires HMA's FileObserver and bumps
 # mtimes, and HMA re-saves the file afterwards (re-adding configVersion), so
@@ -256,14 +304,21 @@ if command -v sha256sum >/dev/null 2>&1; then
   _hma_new_sha=$(sha256sum "$_hma_merged" 2>/dev/null | awk '{print $1}')
 fi
 if [ -n "$_hma_new_sha" ] && [ -f "$_hma_last_sha" ] && [ "$_hma_new_sha" = "$(cat "$_hma_last_sha" 2>/dev/null)" ]; then
-  log_i "HMA" "merged config identical to last install — live config left untouched"
-  exit 0
+  if _hma_verify_live_config; then
+    log_i "HMA" "merged config identical to last install — live scope and presets verified"
+    exit 0
+  fi
+  log_w "HMA" "live config differs from the expected scope; reinstalling merged config"
 fi
 
 HMAOSS_CMD_TIMEOUT=$(_hma_budget 20)
 _hma_backup "$_hma_cfg"
 if ! _hma_install_config "$_hma_merged" "$_hma_cfg" "$_hma_dir"; then
   log_e "HMA" "failed to install config (root required)"
+  exit 1
+fi
+if ! _hma_verify_live_config; then
+  log_e "HMA" "config read-back verification failed"
   exit 1
 fi
 if [ -n "$_hma_new_sha" ]; then

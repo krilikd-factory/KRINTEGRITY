@@ -117,6 +117,106 @@ pif_enforce_provider() {
   unset _pep_val _pep_f _pep_cur
 }
 
+# Locate exactly the same keymint helper the daemon prefers. The current module
+# payload wins over a legacy hot-update copy so upgrades cannot keep executing
+# stale Rust code. No daemon is started just to service a management command.
+omk_keymint_bin() {
+  for _okb_candidate in \
+    "$OMK_HOME/keymint" \
+    "$OMK_HOME/libs/arm64-v8a/keymint" \
+    "$OMK_HOME/libs/x86_64/keymint" \
+    "$OMK_RESTART_DIR/keymint"; do
+    if [ -f "$_okb_candidate" ] && [ -x "$_okb_candidate" ]; then
+      printf '%s\n' "$_okb_candidate"
+      unset _okb_candidate
+      return 0
+    fi
+  done
+  unset _okb_candidate
+  return 1
+}
+
+# Import the active Fork .prop through OMK's own parser/persistence API. OMK
+# requires MANUFACTURER and SECURITY_PATCH in addition to FINGERPRINT/MODEL;
+# missing or unsupported values fail honestly and leave the previous profile
+# untouched. The hash guard avoids reactivating GMS/Play Store on every boot.
+omk_sync_pif_profile() {
+  _osp_src="${1:-$PIF_DIR/custom.pif.prop}"
+  [ -f "$_osp_src" ] || { unset _osp_src; return 1; }
+  case "$_osp_src" in *.prop) ;; *) unset _osp_src; return 1 ;; esac
+
+  for _osp_key in FINGERPRINT MODEL MANUFACTURER SECURITY_PATCH; do
+    _osp_value=$(sed -n "s/^$_osp_key=//p" "$_osp_src" 2>/dev/null | head -1)
+    if [ -z "$_osp_value" ]; then
+      log_w "PIF" "OMK import skipped: $_osp_key missing in $_osp_src"
+      unset _osp_src _osp_key _osp_value
+      return 1
+    fi
+  done
+
+  _osp_bin=$(omk_keymint_bin) || {
+    log_w "PIF" "OMK import unavailable: keymint helper not found"
+    unset _osp_src _osp_key _osp_value _osp_bin
+    return 1
+  }
+  _osp_stamp="$SPECTER_DIR/omk_pif_import.sha256"
+  _osp_hash=$(sha256sum "$_osp_src" 2>/dev/null | awk '{print $1}')
+  if [ -n "$_osp_hash" ] && [ -f "$_osp_stamp" ] &&
+     [ "$_osp_hash" = "$(cat "$_osp_stamp" 2>/dev/null)" ]; then
+    _osp_state=$("$_osp_bin" --webui-get-pif-fingerprint-state 2>/dev/null) || _osp_state=""
+    case "$_osp_state" in
+      *'"enabled":true'*|*'"enabled": true'*)
+        unset _osp_src _osp_key _osp_value _osp_bin _osp_stamp _osp_hash _osp_state
+        return 0
+        ;;
+    esac
+  fi
+
+  # Translate only the legacy Fork switches into the unified OMK vocabulary.
+  # The source file remains untouched; OMK receives a temporary .prop, still
+  # parsed exclusively by its own importer (no handwritten JSON conversion).
+  _osp_tmp="$SPECTER_DIR/tmp/omk_pif_import.$$.prop"
+  mkdir -p "$SPECTER_DIR/tmp" 2>/dev/null || true
+  awk '
+    /^spoofVendingFinger[[:space:]]*=/ {
+      legacy = $0; sub(/^[^=]*=/, "", legacy); gsub(/[[:space:]]/, "", legacy)
+      next
+    }
+    /^spoofVendingBuild[[:space:]]*=/ { explicit = 1; print; next }
+    /^spoofSignature[[:space:]]*=/ { print "spoofSignature=0"; next }
+    /^spoofVendingSdk[[:space:]]*=/ { print "spoofVendingSdk=0"; next }
+    /^spoofProvider[[:space:]]*=/ { print "spoofProvider=0"; next }
+    { print }
+    END {
+      if (!explicit && legacy != "") print "spoofVendingBuild=" legacy
+    }
+  ' "$_osp_src" > "$_osp_tmp" 2>/dev/null || _osp_tmp=""
+  if [ -z "$_osp_tmp" ] || [ ! -s "$_osp_tmp" ]; then
+    [ -z "$_osp_tmp" ] || rm -f "$_osp_tmp"
+    unset _osp_src _osp_key _osp_value _osp_bin _osp_stamp _osp_hash _osp_state _osp_payload _osp_tmp
+    return 1
+  fi
+  _osp_payload=$(base64 < "$_osp_tmp" 2>/dev/null | tr -d '\r\n')
+  rm -f "$_osp_tmp"
+  if [ -z "$_osp_payload" ]; then
+    unset _osp_src _osp_key _osp_value _osp_bin _osp_stamp _osp_hash _osp_state _osp_payload _osp_tmp
+    return 1
+  fi
+  _osp_result=$("$_osp_bin" --webui-import-pif-fingerprint "$_osp_payload" 1 1 1 2>/dev/null) || _osp_result=""
+  case "$_osp_result" in
+    *'"enabled":true'*|*'"enabled": true'*) ;;
+    *)
+      log_w "PIF" "OMK rejected the active profile; previous OMK fingerprint retained"
+      unset _osp_src _osp_key _osp_value _osp_bin _osp_stamp _osp_hash _osp_state _osp_payload _osp_result
+      return 1
+      ;;
+  esac
+  [ -z "$_osp_hash" ] || printf '%s' "$_osp_hash" > "$_osp_stamp" 2>/dev/null || true
+  log_i "PIF" "Active fingerprint imported into the unified OMK payload"
+  unset _osp_src _osp_key _osp_value _osp_bin _osp_stamp _osp_hash _osp_state _osp_payload _osp_result
+  return 0
+}
+
 # -- KriKey (OMK) paths (defaults, overridable by env) --
 # v3.0.0: OMK is the SINGLE keystore engine and is vendored INSIDE KRINTEGRITY
 # (binaries under $OMK_HOME), not a separate oh_my_keymint module. OMK_MODULE is

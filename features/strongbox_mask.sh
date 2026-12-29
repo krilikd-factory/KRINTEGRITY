@@ -8,9 +8,13 @@
 # TEE-backed attestation still yields STRONG, so masking removes those two
 # findings at the cost of the (already illegitimate) StrongBox claim.
 #
-# Applied during the rite (action.sh), alongside the other [trust] fields; the
-# engine persists it in config.toml and self-restarts. Default ON: detectors see
-# TEE-only unless the owner opts OUT from the WebUI (Engine -> StrongBox level).
+# Applied during the rite (action.sh). The switch belongs to [main]; the writer
+# verifies the persisted value. The unified OMK Zygisk payload loads an in-memory
+# DEX helper and removes StrongBox directly from SystemConfig's singleton feature
+# map in system_server, without LSPlant/Dobby or ART method hooks. Default ON:
+# PackageManager and OMK Keystore report TEE-only unless the owner opts OUT from
+# the WebUI (Engine -> StrongBox level). VINTF XML and vendor ServiceManager are
+# deliberately left untouched, so complete detector clearance is not guaranteed.
 # The default is seeded only when no saved toggle exists, so an explicit owner
 # choice is never clobbered.
 set -e

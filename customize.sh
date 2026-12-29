@@ -256,11 +256,11 @@ install_inotifyd "$MODPATH"
 #       krintegrity_backends/omk, started by service.sh (daemon + daemon-injector,
 #       keystore2 ptrace injection). Its data lives in $OMK_DIR; config.toml is
 #       generated on-device. SELinux rules merged into this module's sepolicy.rule.
-#   · KriPIF -> our own zygisk/<abi>.so (shipped at the module root) +
-#       a config stash at modules/playintegrityfork that carries NO module.prop,
-#       so the manager never lists it. The prebuilt PIF library hardcodes that
-#       path for pif.json/custom.pif.*/classes.dex. PIF keeps the zygisk slot
-#       (fingerprint); OMK needs no zygisk for STRONG.
+#   · Unified OMK Zygisk -> zygisk/arm64-v8a.so plus libs/arm64-v8a/
+#       libomk_engineer.so. One payload handles the imported PIF profile, Soter,
+#       EngineerMode and the system_server StrongBox feature mask. The legacy
+#       KriPIF stash carries only validated source profiles and autopif tooling,
+#       without module.prop or a second Zygisk library.
 #   · KriKey / KriKey / Tricky Addon -> dropped.
 # Attestation props are owned by lib/props.sh, so PIF's prop/boot scripts are
 # not shipped. keybox / injector / config live in $OMK_DIR, independent of the
@@ -271,16 +271,15 @@ BK="$MODPATH/krintegrity_backends"
 TRICKY_DIR=/data/adb/tricky_store
 
 # --- Fail BEFORE the destructive purge, never after ---------------------------
-# The OMK engine ships arm64-v8a / x86_64 builds only, and its verification used
-# to run AFTER the purge below — so an unsupported ABI (armeabi-v7a / x86) or a
-# missing payload would abort only once the user's old keystore/PIF modules were
-# already deleted, leaving no engine and no fallback. Gate it up front instead.
-case "$ABI_DIR" in
-  arm64-v8a|x86_64) ;;
-  *) abort "! OMK ships arm64-v8a / x86_64 engine builds only (this device: $ABI_DIR)" ;;
-esac
+# This package carries a verified arm64 OMK engine AND its unified Zygisk /
+# engineer bridge. Gate the complete payload before the destructive purge: an
+# engine-only install would leave StrongBox masking and PIF silently inactive.
+[ "$ABI_DIR" = "arm64-v8a" ] ||
+  abort "! This KRINTEGRITY build supports arm64-v8a only (this device: $ABI_DIR)"
 [ -f "$BK/omk/libs/$ABI_DIR/keymint" ] && [ -f "$BK/omk/libs/$ABI_DIR/inject" ] ||
   abort "! OMK engine payload missing for $ABI_DIR"
+[ -f "$MODPATH/zygisk/$ABI_DIR.so" ] && [ -f "$MODPATH/libs/$ABI_DIR/libomk_engineer.so" ] ||
+  abort "! Unified OMK Zygisk/engineer payload missing for $ABI_DIR"
 
 # --- Preserve an imported keybox across the purge ------------------------------
 # The purge wipes $TEESIM_DIR (/data/adb/teesim), which may hold a keybox the user
@@ -325,9 +324,9 @@ purge_conflicting_modules
 # attestation chain from the keybox and injects a forged RootOfTrust
 # (device_boot_locked=true, verified_boot_state=Verified) for both TEE and
 # StrongBox — the only path that yields MEETS_DEVICE / STRONG on an unlocked /
-# Android 13+ RKP device. STRONG comes from the keystore2 ptrace injection done by
-# the two daemons (daemon + daemon-injector), NOT from a zygisk companion, so the
-# single module zygisk/ slot stays with KriPIF (fingerprint). The OMK
+# Android 13+ RKP device. Keystore injection is done by the two daemons; the
+# unified Zygisk payload separately owns PIF and the PackageManager StrongBox
+# feature mask, keeping those two surfaces consistent. The OMK
 # config.toml is generated on-device by the keymint daemon; the keybox + injector
 # are seeded into $OMK_DIR (keystore uid 1017) by post-fs-data.sh.
 OMK_SRC="$BK/omk"
@@ -340,6 +339,11 @@ if [ -d "$OMK_SRC" ]; then
     abort "! OMK has no $ABI_DIR engine build (arm64-v8a 64-bit only)"
   fi
   chmod 0755 "$OMK_SRC/daemon" "$OMK_SRC/daemon-injector" \
+    "$OMK_SRC/libs/$ABI_DIR/keymint" "$OMK_SRC/libs/$ABI_DIR/inject" 2>/dev/null || true
+  # The former state-first path inherited these labels from OMK's hot-update
+  # installer. Bundled binaries need the same label explicitly, especially
+  # keymint: daemon-injector only used to label inject.
+  chcon u:object_r:system_file:s0 \
     "$OMK_SRC/libs/$ABI_DIR/keymint" "$OMK_SRC/libs/$ABI_DIR/inject" 2>/dev/null || true
   # State dir for the daemons' restart protocol + hot-update symlink.
   mkdir -p "$OMK_RESTART_DIR"
@@ -470,7 +474,12 @@ for _ob in "$MODPATH/krintegrity_backends/omk/daemon" \
            "$MODPATH/krintegrity_backends/omk/daemon-injector" \
            "$MODPATH/krintegrity_backends/omk/libs/$ABI_DIR/keymint" \
            "$MODPATH/krintegrity_backends/omk/libs/$ABI_DIR/inject"; do
-  [ -f "$_ob" ] && chmod 0755 "$_ob"
+  if [ -f "$_ob" ]; then
+    chmod 0755 "$_ob"
+    case "$_ob" in
+      */keymint|*/inject) chcon u:object_r:system_file:s0 "$_ob" 2>/dev/null || true ;;
+    esac
+  fi
 done
 unset _ob
 return 0

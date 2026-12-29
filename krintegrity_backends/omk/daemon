@@ -9,10 +9,8 @@ RESTART_ALL_FILE=$STATE_DIR/restart.all
 export LD_LIBRARY_PATH="/system/lib64:/apex/com.android.runtime/lib64:/apex/com.android.runtime/lib64/bionic:/vendor/lib64:$LD_LIBRARY_PATH"
 
 find_module_keymint() {
-  if [ -f "/data/adb/omk/keymint" ]; then
-    echo /data/adb/omk/keymint
-    return 0
-  fi
+  # The module payload is authoritative after an upgrade. A stale hot-update
+  # copy in STATE_DIR must not shadow newly bundled Rust fixes or CLI commands.
   if [ -f "$MODDIR/keymint" ]; then
     echo "$MODDIR/keymint"
     return 0
@@ -23,6 +21,10 @@ find_module_keymint() {
   fi
   if [ -f "$MODDIR/libs/x86_64/keymint" ]; then
     echo "$MODDIR/libs/x86_64/keymint"
+    return 0
+  fi
+  if [ -f "$STATE_DIR/keymint" ]; then
+    echo "$STATE_DIR/keymint"
     return 0
   fi
   return 1
@@ -99,6 +101,10 @@ while true; do
     continue
   fi
 
+  # Match OMK's hot-update deployment contract. The bundled-first path must not
+  # run keymint with the module's default adb_data_file label: keystore accepts
+  # the engine IPC/payload through the system_file rules in sepolicy.rule.
+  chcon u:object_r:system_file:s0 "$TARGET" 2>/dev/null || true
   chmod 0755 "$TARGET"
 
   "$TARGET" "$@" &

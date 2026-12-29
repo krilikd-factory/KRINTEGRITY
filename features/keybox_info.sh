@@ -14,11 +14,27 @@ log_i "KEYBOX_INFO" "Starting keybox info check"
 
 detect_keystore_manager
 KEYBOX_FILE="$KSM_KEYBOX"
+SB_KEYBOX_FILE="$OMK_DIR/keybox_strongbox.xml"
 INFO_PATH="${SPECTER_KEYBOX_INFO:-$MODDIR/../webroot/json/keybox_info.json}"
+
+# The optional StrongBox file participates in cache freshness too. A removed
+# override is compatible only when the cached object already says installed=false.
+_sb_cache_compatible=true
+if [ -f "$INFO_PATH" ]; then
+  if [ -f "$SB_KEYBOX_FILE" ]; then
+    [ "$INFO_PATH" -nt "$SB_KEYBOX_FILE" ] || _sb_cache_compatible=false
+  else
+    _sb_cached=$(tr -d '\n' < "$INFO_PATH" 2>/dev/null || true)
+    case "$_sb_cached" in
+      *'"strongbox_override":{"installed":true'*) _sb_cache_compatible=false ;;
+    esac
+    unset _sb_cached
+  fi
+fi
 
 # --if-needed is used by the action button: reuse fresh info for the keybox
 # that is already installed instead of re-parsing the catalog and revocation.
-if [ "${1:-}" = "--if-needed" ] &&
+if [ "${1:-}" = "--if-needed" ] && [ "$_sb_cache_compatible" = "true" ] &&
    [ -f "$INFO_PATH" ] && [ -f "$KEYBOX_FILE" ] && [ "$INFO_PATH" -nt "$KEYBOX_FILE" ] &&
    grep -q '"installed": true' "$INFO_PATH" &&
    ! grep -Eq '"aosp"[[:space:]]*:[[:space:]]*true' "$INFO_PATH" &&
@@ -62,6 +78,12 @@ _rkp_vb_state=""
 _rkp_chains=""
 _rkp_sb_present=false
 _rkp_distinct=""
+_sb_installed=false
+_sb_validity="unknown"
+_sb_expires_at=""
+_sb_expired=false
+_sb_level="unknown"
+_sb_file_size=0
 
 _apply_google_revocation() {
   _agr_info=$(google_revocation_info "$1" 2>/dev/null || true)
@@ -262,6 +284,17 @@ _KRCEOF
   fi
 fi
 
+# Optional independent StrongBox identity. It has its own validity and expiry;
+# never borrow the TEE keybox's verdict for this separate security level.
+if [ "$KSM" = "omk" ] && [ -f "$SB_KEYBOX_FILE" ]; then
+  _sb_installed=true
+  _sb_validity=$(keybox_cert_validity "$SB_KEYBOX_FILE" 2>/dev/null || echo "unknown")
+  case "$_sb_validity" in expired|not_yet_valid) _sb_expired=true ;; esac
+  _sb_expires_at=$(keybox_leaf_expiry "$SB_KEYBOX_FILE" 2>/dev/null || true)
+  _sb_file_size=$(wc -c < "$SB_KEYBOX_FILE" 2>/dev/null | tr -d ' ' || echo 0)
+  _sb_level=$(keybox_leaf_security_level "$SB_KEYBOX_FILE" 2>/dev/null || echo unknown)
+fi
+
 # --- STRONG readiness + expiry (canonical, server-computed) ---
 # Fall back to the X.509 leaf NotAfter when the catalog gave no RKP expiry, so
 # the AOSP placeholder and offline keyboxes still surface an expiry date.
@@ -354,6 +387,11 @@ _expires_json="null"
   _esc_expires=$_expires_at; _esc_expires=${_esc_expires//\\/\\\\}; _esc_expires=${_esc_expires//\"/\\\"}
   _expires_json="\"$_esc_expires\""
 }
+_sb_expires_json="null"
+[ -n "$_sb_expires_at" ] && {
+  _esc_sb_expires=$_sb_expires_at; _esc_sb_expires=${_esc_sb_expires//\\/\\\\}; _esc_sb_expires=${_esc_sb_expires//\"/\\\"}
+  _sb_expires_json="\"$_esc_sb_expires\""
+}
 
 _info_tmp="$INFO_PATH.tmp.$$"
 cat <<EOF > "$_info_tmp"
@@ -390,7 +428,8 @@ cat <<EOF > "$_info_tmp"
   "rkp_vb_state": "$_esc_rkp_vb",
   "rkp_chains": $_json_rkp_chains,
   "rkp_sb_present": $_rkp_sb_present,
-  "rkp_distinct_intermediates": $_rkp_distinct_json
+  "rkp_distinct_intermediates": $_rkp_distinct_json,
+  "strongbox_override":{"installed":$_sb_installed,"cert_validity":"$_sb_validity","expires_at":$_sb_expires_json,"expired":$_sb_expired,"level":"$_sb_level","file_size":${_sb_file_size:-0}}
 }
 EOF
 # Publish atomically: readers (desc.sh, write_webui_state) must never see a
@@ -440,6 +479,15 @@ if [ "$_installed" = "true" ]; then
     fi
   fi
   [ "$_expires_soon" = "true" ] && log_w "KEYBOX_INFO" "Keybox expires soon: $_expires_at"
+fi
+if [ "$_sb_installed" = "true" ]; then
+  if [ "$_sb_level" != "strongbox" ]; then
+    log_w "KEYBOX_INFO" "Independent StrongBox file has an unrecognized certificate level"
+  elif [ "$_sb_expired" = "true" ]; then
+    log_w "KEYBOX_INFO" "Independent StrongBox keybox is expired (${_sb_expires_at:-unknown expiry})"
+  else
+    log_i "KEYBOX_INFO" "Independent StrongBox keybox present (certificate=${_sb_validity}, expiry=${_sb_expires_at:-unknown})"
+  fi
 fi
 unset _installed _aosp _source _source_version _text _up_to_date _latest_version _revoked _softbanned _rkp _expires_at _expires_json _expired _serial _serial_dec _history_json _entry _provider _latest_for_source _is_private_val _checked_at _revocation_status _revocation_reason _revocation_source _revocation_checked_at _file_path _file_size _file_modified _cat_rev_status _esc_source _esc_source_version _esc_text _esc_latest _esc_serial _esc_checked _esc_rev_status _esc_rev_reason _esc_rev_source _esc_rev_checked _esc_file_path _esc_file_modified _esc_expires _expires_soon _strong_ready _strong_reason _esc_reason _rkp_prov _rkp_brand _rkp_vb_state _esc_rkp_brand _esc_rkp_vb _rkp_chains _rkp_sb_present _rkp_distinct _json_rkp_chains _rkp_distinct_json
 log_i "KEYBOX_INFO" "Keybox info check complete"

@@ -1,89 +1,87 @@
 # KRINTEGRITY — Changelog
 
-## V2 — HMA-OSS: бережная автонастройка / gentle HMA-OSS auto-config
+## V2 — Android 17, StrongBox и стабильный OMK / Android 17, StrongBox and OMK reliability
 
-> Правки по полевому аудиту живого конфига HMA-OSS (configVersion=95, ~540 КБ одной строкой).
-> Fixes from a field audit of a live HMA-OSS config.
+> Публичный V2 объединяет бережную HMA-настройку, полевые исправления OMK и новую
+> StrongBox-архитектуру. Внутренние тестовые обозначения V3–V3.3 больше не
+> используются как отдельные релизы.
 
-- **Стратегия scope: «детекторы» вместо «всех подряд».** Новый cfg `hma_scope_mode`
-  (`detectors` по умолчанию, `all` — легаси). Раньше автогенерация загоняла в scope ВСЕ
-  пользовательские приложения (`pm list packages -3`): сотни записей с активным hiding,
-  из-за чего файловые менеджеры (Solid Explorer) не могли сохранять файлы для приложений,
-  которые root никогда не проверяют. Теперь цели — только приложения из пресета
-  `detector_apps` собственного пресет-кэша HMA-OSS плюс необязательный список владельца
-  `$SPECTER_DIR/hma_targets.txt`. Существующий scope (кураторская настройка владельца)
-  merge не трогает — меняются только ДОБАВЛЕНИЯ.
-- **Опциональная чистка легаси-одеяла.** cfg `hma_prune_non_detectors` (по умолчанию `0` —
-  ничего не удаляется). При `1` merge работает в режиме replace: остаются whitelist-записи
-  владельца (`useWhitelist=true`) и цели-детекторы, остальные не-whitelist записи
-  вычищаются.
-- **No-op пропуск записи.** Если итоговый merged-конфиг побайтово совпадает с прошлой
-  установленной версией (sha256 в `$SPECTER_DIR/hma_last_installed.sha256`), живой файл
-  не перезаписывается: каждая запись дёргает FileObserver HMA и меняет mtime. Прямое
-  сравнение с живым файлом невозможно — HMA после нашей записи пересохраняет его,
-  возвращая `configVersion`.
-- **Переименование бэкапа.** Бэкап перед записью теперь `config.json.krintegrity.bak`
-  (ранее `config.json.specter.bak` — Specter, прежнее кодовое имя модуля; это был НЕ
-  чужой модуль). Откат при неудачной записи понимает оба имени: сначала
-  `.krintegrity.bak`, затем легаси `.specter.bak`.
-- **Установщик: нормализация `omkdata`.** `/data/adb/omk` — НЕ хвост, а рабочий
-  runtime-каталог движка (pid-файлы демонов, флаги `restart.*`, symlink `omkdata` →
-  `/data/misc/keystore/omk`); его сам установщик и пересоздаёт. Но от легаси
-  `oh_my_keymint` мог остаться `omkdata` настоящей ДИРЕКТОРИЕЙ — демоны резолвили бы
-  протухшие теневые данные вместо `$OMK_DIR`. Теперь установщик приводит `omkdata` к
-  symlink: правильный symlink не трогает, битый/чужой перелинковывает, а реальную
-  директорию откладывает в `omkdata.legacy` (данные не удаляются).
-- **Исправление синтаксиса немецкой строки.** В строке `de` финального экрана закрывающая кавычка „Gerät weihen" гасила строку раньше времени и ломала `case` (syntax error → падение установки). Кавычка заменена на типографскую „…“ — экранирование в shell больше не нужно.
-- **«Маскировать StrongBox» — теперь ВКЛ по умолчанию.** Дефолт `toggle_mask_strongbox`
-  перевёрнут в `1`: движок рапортует TEE-only, убирая «двойной» вердикт детекторов
-  (общий/отсутствующий StrongBox-intermediate, когда один keybox обслуживает TEE и
-  StrongBox). Дефолт сидится только если тумблер никогда не трогали — явный выбор
-  владельца не затирается; отключить можно там же (Движок → Уровень StrongBox).
-  Подпись обновлена: «По умолчанию вкл.»
-- **RKP-интроспекция keybox (vb_state / brand донора).** Новый парсер
-  `keybox_rkp_provisioning` (lib/keybox.sh) читает Google-подписанное
-  RKP-provisioning-расширение (OID 1.3.6.1.4.1.11129.2.1.30) внутри cert[0]
-  цепочки: бренд донора и recorded verified-boot state. `keybox_info` публикует
-  поля `rkp_brand` / `rkp_vb_state` в JSON WebUI и предупреждает в журнале, когда
-  recorded state ≠ green (противоречит attested locked/VERIFIED — детекторы
-  помечают это как VB key mismatch) или бренд ≠ `ro.product.manufacturer`;
-  `keybox_import` выносит тот же вердикт сразу после установки импортированного
-  keybox. Расширение лежит под подписью Google, поэтому отредактировать его
-  нельзя — исправление одно: выбрать из каталога keybox, provisioned на
-  залоченном доноре своего бренда. Парсер — чистый POSIX awk (CBOR-walker по
-  DER-hex), работает на toybox без openssl; если расширения нет, поля пустые
-  (unknown — модуль ничего не «угадывает»).
-- **Per-chain RKP-отчёт (TEE/StrongBox).** Новый парсер `keybox_rkp_chains`
-  (lib/keybox.sh) идёт по ВСЕМ PEM-блокам keybox и печатает строку на цепочку:
-  `type|brand|vb_state|intermediate_id`. Тип цепочки — эвристика по subject
-  organizationName листа (DER-паттерны `55040a0c/13…` «TEE»/«StrongBox»;
-  неизвестное → `unknown`, не угадывается). `intermediate_id` — md5 PEM-блока
-  издателя, следующего за листом. `keybox_info` публикует `rkp_chains[]`,
-  `rkp_sb_present` и `rkp_distinct_intermediates` (`null`, когда цепочка одна —
-  сравнивать нечего, ответ не выдумывается) и предупреждает в журнале, когда TEE
-  и SB цепочки делят ОДИН intermediate («single keybox reuse» — Honeypot A2;
-  реальные устройства provision'ятся разными батчами); `keybox_import` выносит
-  тот же вердикт сразу после установки. Это инструмент охоты за «вариантом A»:
-  keybox с раздельными SB-цепочками от донора своего бренда теперь проверяется
-  локально за секунды, до установки.
-- **WebUI: строка «RKP-донор» на вкладке Keybox.** Показывает `brand · vb_state`
-  (+ «SB», когда StrongBox-цепочка есть; + «shared intermediate», когда
-  intermediates общие). Строка скрыта, когда provisioning-метаданных нет
-  (честный unknown вместо выдуманного статуса). Та же сводка добавлена в дамп
-  «Копировать» на вкладке Устройство. Тумблер «Маскировать StrongBox» теперь
-  по умолчанию ВКЛ и в WebUI (`cfgBool("toggle_mask_strongbox", true)`), подписи
-  ru/en обновлены («По умолчанию вкл.» / «On by default.»).
-- **Честное «not exposed»: слой «SB должен быть».** Остаточный сигнал варианта B
-  (маска TEE-only) — расхождение «VINTF-манифест/HAL-регистрация вендорского
-  keymint объявлена, а keystore2 отвечает „нет StrongBox“». Чистого рычага на
-  уровне модуля здесь НЕТ: перекрытие манифеста потребовало бы mount-вмешательства
-  в VINTF — новый, более грубый tell, чем сам сигнал. Фиксируем как сознательно
-  незакрытое ограничение маски, а не «решённое»: реальное устройство с дохлым
-  eSE выглядит так же, поэтому сигнал мягкий, но присутствует.
-- **Честные ограничения.** Новые cfg пока не выведены в WebUI (правка через
-  `config/val/` или будущий UI); `configVersion` по-прежнему сознательно выбрасывается из
-  записываемого файла (issue #158 — HMA принимает и пересохраняет сам); валидация
-  merge — структурная (баланс токенов JSON), не семантическая.
+### StrongBox
+- **PackageManager mask без ART hooks.** Единый Zygisk payload загружает
+  in-memory DEX и удаляет `android.hardware.strongbox_keystore` напрямую из
+  singleton-Map `SystemConfig.getAvailableFeatures()` до передачи той же Map в
+  PackageManagerService. На этом пути LSPlant, Dobby, разбор `libart.so` и
+  перехват Java-методов не вызываются — включая Android 17/API 37. При ошибке
+  reflection или загрузки класса исходный список функций сохраняется.
+- **Две согласованные поверхности вместо одной.** `[main].mask_strongbox_feature`
+  по-прежнему отключает StrongBox security level в OMK Keystore, а PackageManager
+  больше не объявляет соответствующий feature. Переключатель владельца и его
+  сохранённое значение не перезаписываются. VINTF XML и vendor ServiceManager
+  сознательно не изменяются: полное согласование всех четырёх поверхностей Duck и
+  полное отсутствие StrongBox findings не обещаются.
+- **Настоящий отдельный SB-keybox.** WebUI умеет импортировать и удалять
+  `/data/misc/keystore/omk/keybox_strongbox.xml` независимо от основного
+  `/data/misc/keystore/omk/keybox.xml`. Нативный импорт проверяет приватный ключ,
+  StrongBox-метаданные листа и связанную подписями цепочку минимум из листа и
+  издателя; TEE-цепочка, сломанная цепочка и одиночный self-signed сертификат
+  отклоняются до атомарной записи. Прежний override, TEE-keybox, pin и catalog
+  state при ошибке не меняются. SB-keybox не генерируется и не подделывается.
+- **Отдельная телеметрия.** Карточка Engine показывает наличие, уровень,
+  validity, expiry и размер SB override. Factory `O=StrongBox`/legacy title и RKP
+  распознаются независимо; срок TEE не присваивается StrongBox. Cache freshness
+  учитывает создание, замену и удаление override. Для использования отдельной
+  идентичности маску нужно отключить и перезагрузить устройство.
+
+### OMK, Keystore2 и Android 17
+- **Rust Keystore2 fixes.** Finalized/отсутствующий operation получает
+  `INVALID_OPERATION_HANDLE` с AOSP-контекстом
+  `KeystoreOperation::with_locked_operation`; `importWrappedKey` использует
+  стандартный `KeyDescriptor` без внутренних диагностических полей. Это
+  исправления движка, а не новые TOML-обходы.
+- **Восстановление после повреждённого config.** Writer целиком заменяет
+  многострочные TA delay arrays и узко убирает только известные bare-integer
+  хвосты прежней ошибки. Миграция выполняется из `post-fs-data` и перед
+  освящением, проверяется read-back и идемпотентность; `[crypto]`, keybox и
+  владельческие настройки не пересоздаются. TA delays мигрируются в `[0, 0]`.
+- **Загрузка bundled engine восстановлена.** Installer и daemon применяют
+  `u:object_r:system_file:s0` и к `keymint`, и к `inject`. Daemon, injector и
+  management-команды выбирают binaries текущего модуля; `/data/adb/omk` остаётся
+  только legacy fallback, поэтому старый hot-update не перекрывает исправления.
+- **Source-verified VBMeta public-key digest.** Для Android 17 используется
+  существующий bootloader digest либо SHA-256 публичного ключа активного
+  top-level vbmeta. Принимаются только 64 hex-символа; `vb_hash`, donor key и
+  random/persisted fallback не подставляются. Непроверенное значение остаётся
+  `unknown`/незаполненным.
+- **Единый OMK Zygisk.** Один payload обслуживает PIF, Soter, EngineerMode и
+  StrongBox mask. Профиль импортируется через `--webui-import-pif-fingerprint` с
+  hash/read-back guard; `spoofVendingFinger` переносится в `spoofVendingBuild`.
+  Неподдерживаемые signature/Vending-SDK контролы удалены из WebUI без
+  собственного JSON converter и без очистки данных GMS. Устаревшая дублирующая
+  копия Engineer bridge удалена из backend-каталога: остаётся один рабочий binary
+  в `libs/arm64-v8a/`.
+
+### HMA-OSS, keybox и WebUI
+- **Бережный scope.** `hma_scope_mode=detectors` нацеливает автонастройку на
+  detector presets и `$SPECTER_DIR/hma_targets.txt`, а не на все пользовательские
+  приложения. Существующий scope сохраняется; опциональная чистка legacy-одеяла
+  выключена по умолчанию. No-op не перезаписывает живой конфиг, backup называется
+  `config.json.krintegrity.bak`, а чтение после записи проверяет scope, presets и
+  blacklist mode Duck. KriSUSFS использует того же единственного HMA owner.
+- **RKP-интроспекция.** WebUI показывает brand/vb_state донора, per-chain
+  TEE/StrongBox отчёт и shared-intermediate anomaly. Google-signed extension не
+  изменяется; при отсутствии данных отображается `unknown`.
+- **Установочные исправления.** `omkdata` нормализуется в symlink без удаления
+  legacy-директории; немецкая кавычка больше не ломает installer. Обновление
+  сохраняет keybox, профиль и настройки. Проверки StrongBox, TOML, HMA, PIF,
+  digest и binary selection добавлены в headless CI.
+
+### Проверка выпуска
+- ARM64 `keymint`, unified Zygisk и Engineer bridge собраны из исходников;
+  форматирование, Clippy `-D warnings`, compile-test gate, shell/JS/JSON checks,
+  headless regressions и ZIP integrity проходят в release workflow. Новый V2
+  StrongBox-путь требует перезагрузки и отдельной проверки на устройстве; VINTF,
+  ServiceManager, неисправный eSE и получение genuine SB-keybox этим выпуском не
+  «исправляются».
 
 ## V1 — первый релиз / first release
 

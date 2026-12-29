@@ -245,6 +245,25 @@ decode_keybox_serial() {
   echo "$_serial"
 }
 
+# Security-level metadata of the leaf certificate, independent of the optional
+# RKP provisioning extension. Native OMK accepts both O=StrongBox/TEE and the
+# legacy X.520 title attribute; WebUI telemetry must recognize the same chains.
+keybox_leaf_security_level() {
+  _klsl_b64=$(sed -n '/-----BEGIN CERTIFICATE-----/,/-----END CERTIFICATE-----/p; /-----END CERTIFICATE-----/q' "$1" 2>/dev/null | grep -v 'CERTIFICATE' | sed 's/^[[:space:]]*//' | tr -d '\n')
+  [ -n "$_klsl_b64" ] || { unset _klsl_b64; echo unknown; return 0; }
+  _klsl_hex=$(printf '%s' "$_klsl_b64" | base64 -d 2>/dev/null | od -v -tx1 | awk 'BEGIN{ORS=""} {for(i=2;i<=NF;i++) printf "%s", $i}')
+  _klsl_level=unknown
+  case "$_klsl_hex" in
+    *55040a0c095374726f6e67426f78*|*55040a13095374726f6e67426f78*) _klsl_level=strongbox ;;
+    *55040a0c03544545*|*55040a1303544545*) _klsl_level=tee ;;
+    *55040c0c095374726f6e67426f78*|*55040c13095374726f6e67426f78*) _klsl_level=strongbox ;;
+    *55040c0c03544545*|*55040c1303544545*) _klsl_level=tee ;;
+  esac
+  unset _klsl_b64 _klsl_hex
+  echo "$_klsl_level"
+  unset _klsl_level
+}
+
 hex_to_dec() {
   # Certificate serials are wider than 64 bits, so keep the big-integer
   # conversion in awk instead of a per-digit shell loop with subshells.

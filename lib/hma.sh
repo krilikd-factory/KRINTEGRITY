@@ -14,6 +14,9 @@
 #   - drops configVersion and restores system:system ownership (issue #158)
 
 HMAOSS_PKG="org.frknkrc44.hma_oss"
+# Known detector targets are merged with HMA's dynamic cache, so an incomplete
+# or not-yet-generated preset cache cannot silently drop Duck from the scope.
+HMAOSS_KNOWN_DETECTORS="com.eltavine.duckdetector"
 HMAOSS_APP_PRESETS='["accessibility_apps","custom_rom","detector_apps","root_apps","shizuku_dhizuku","sus_apps","xposed"]'
 HMAOSS_APP_PRESETS_NO_DETECTORS='["accessibility_apps","custom_rom","root_apps","shizuku_dhizuku","sus_apps","xposed"]'
 HMAOSS_SETTINGS_PRESETS='["accessibility","dev_options","input_method"]'
@@ -274,6 +277,53 @@ BEGIN {
 ' "$_hls_file"
   unset _hls_file
   return 0
+}
+
+# Print one scope entry's complete AppConfig object. This is a brace-aware JSON
+# scanner (strings/escapes included), not a regex cut at the next package name.
+_hma_scope_appconfig() {
+  _hsa_file="$1" _hsa_pkg="$2"
+  [ -f "$_hsa_file" ] && [ -n "$_hsa_pkg" ] || { unset _hsa_file _hsa_pkg; return 1; }
+  _hma_timeout "$HMAOSS_CMD_TIMEOUT" awk -v pkg="$_hsa_pkg" '
+    BEGIN {
+      RS = "\001"
+      if ((getline raw < ARGV[1]) <= 0) raw = ""
+      close(ARGV[1])
+      needle = "\"" pkg "\""
+      from = 1
+      while ((hit = index(substr(raw, from), needle)) > 0) {
+        keypos = from + hit - 1
+        pos = keypos + length(needle)
+        while (substr(raw, pos, 1) ~ /[[:space:]]/) pos++
+        if (substr(raw, pos, 1) != ":") { from = keypos + 1; continue }
+        pos++
+        while (substr(raw, pos, 1) ~ /[[:space:]]/) pos++
+        if (substr(raw, pos, 1) != "{") { from = keypos + 1; continue }
+        start = pos
+        depth = 0; instr = 0; esc = 0
+        for (; pos <= length(raw); pos++) {
+          c = substr(raw, pos, 1)
+          if (instr) {
+            if (esc) esc = 0
+            else if (c == "\\") esc = 1
+            else if (c == "\"") instr = 0
+            continue
+          }
+          if (c == "\"") { instr = 1; continue }
+          if (c == "{") depth++
+          else if (c == "}") {
+            depth--
+            if (depth == 0) { print substr(raw, start, pos - start + 1); exit 0 }
+          }
+        }
+        exit 1
+      }
+      exit 1
+    }
+  ' "$_hsa_file"
+  _hsa_rc=$?
+  unset _hsa_file _hsa_pkg
+  return "$_hsa_rc"
 }
 
 # User apps that become hiding targets, minus the Specter blacklist and apps

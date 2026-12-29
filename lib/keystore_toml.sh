@@ -2,9 +2,11 @@
 # Minimal TOML helpers for the KriKey backend.
 
 # -- TOML helpers (private) --
-# Deliberately minimal: only understands the two shapes Specter needs to
-# read/write (a top-level `scoop = [...]` array and a `KEY = VALUE` line
-# inside a `[trust]` table), not the full TOML grammar.
+# Deliberately minimal: only understands the shapes KRINTEGRITY owns (a
+# top-level `scoop = [...]` array and scalar `KEY = VALUE` lines inside the
+# [main] and [trust] tables), not the full TOML grammar. Every table lookup is
+# section-scoped: identically named keys in [crypto] or another table are never
+# read, replaced, or removed.
 
 _toml_read_scoop() {
   _trs_file="$1"
@@ -86,52 +88,131 @@ _toml_write_scoop() {
   unset _tws_file _tws_block _tws_tmp _tws_pkg
 }
 
-# VALUE must already be TOML-shaped (quoted string, bare number/bool, …).
-_toml_set_trust_key() {
-  _tsk_file="$1" _tsk_key="$2" _tsk_val="$3"
-  [ -f "$_tsk_file" ] || { unset _tsk_file _tsk_key _tsk_val; return 1; }
+# VALUE must already be TOML-shaped (quoted string, bare number/bool/array, …).
+# TABLE is deliberately restricted to the two tables this module owns.
+_toml_set_table_key() {
+  _tsk_file="$1" _tsk_table="$2" _tsk_key="$3" _tsk_val="$4"
+  case "$_tsk_table" in main|trust) ;; *) return 1 ;; esac
+  [ -f "$_tsk_file" ] || { unset _tsk_file _tsk_table _tsk_key _tsk_val; return 1; }
 
   _tsk_tmp="${_tsk_file}.new.$$"
-
-  if grep -Eq '^\[trust\]' "$_tsk_file"; then
-    awk -v key="$_tsk_key" -v val="$_tsk_val" '
-      BEGIN { in_trust = 0; done = 0 }
-      /^\[/ {
-        if (in_trust && !done) { print key " = " val; done = 1 }
-        in_trust = ($0 == "[trust]")
+  if grep -Eq "^\\[$_tsk_table\\][[:space:]]*$" "$_tsk_file"; then
+    awk -v table="$_tsk_table" -v key="$_tsk_key" -v val="$_tsk_val" '
+      BEGIN { in_table = 0; written = 0; array_tail = 0 }
+      {
+        # Replacing only the first line of a multiline array leaves its values
+        # behind as bare TOML keys (for example "    1,"). Consume the complete
+        # old value through its closing bracket before writing the new one.
+        if (array_tail) {
+          if ($0 ~ /\]/) array_tail = 0
+          next
+        }
+      }
+      /^[[:space:]]*\[/ {
+        if (in_table && !written) { print key " = " val; written = 1 }
+        in_table = ($0 == "[" table "]")
         print
         next
       }
       {
-        if (in_trust && !done && $0 ~ ("^[ ]*" key "[ ]*=")) {
+        if (in_table && !written && $0 ~ ("^[[:space:]]*" key "[[:space:]]*=")) {
           print key " = " val
-          done = 1
+          written = 1
+          rhs = $0
+          sub(/^[^=]*=/, "", rhs)
+          if (rhs ~ /\[/ && rhs !~ /\]/) array_tail = 1
           next
         }
         print
       }
       END {
-        if (in_trust && !done) print key " = " val
+        if (in_table && !written) print key " = " val
       }
     ' "$_tsk_file" > "$_tsk_tmp"
   else
     cat "$_tsk_file" > "$_tsk_tmp"
-    printf '\n[trust]\n%s = %s\n' "$_tsk_key" "$_tsk_val" >> "$_tsk_tmp"
+    printf '\n[%s]\n%s = %s\n' "$_tsk_table" "$_tsk_key" "$_tsk_val" >> "$_tsk_tmp"
   fi
 
   _ksm_inplace_from "$_tsk_tmp" "$_tsk_file" || {
     rm -f "$_tsk_tmp"
-    unset _tsk_file _tsk_key _tsk_val _tsk_tmp
+    unset _tsk_file _tsk_table _tsk_key _tsk_val _tsk_tmp
     return 1
   }
   rm -f "$_tsk_tmp"
-  unset _tsk_file _tsk_key _tsk_val _tsk_tmp
+  unset _tsk_file _tsk_table _tsk_key _tsk_val _tsk_tmp
 }
 
-_toml_get_trust_key() {
-  _tgk_file="$1" _tgk_key="$2"
+_toml_get_table_key() {
+  _tgk_file="$1" _tgk_table="$2" _tgk_key="$3"
+  case "$_tgk_table" in main|trust) ;; *) return 1 ;; esac
   [ -f "$_tgk_file" ] || return 1
-  grep -E '^[ ]*'"$_tgk_key"'[ ]*=' "$_tgk_file" 2>/dev/null \
-    | head -1 | sed 's/.*=[ ]*//; s/^"//; s/"$//; s/[[:space:]]*$//'
-  unset _tgk_file _tgk_key
+  awk -v table="$_tgk_table" -v key="$_tgk_key" '
+    BEGIN { in_table = 0 }
+    /^[[:space:]]*\[/ { in_table = ($0 == "[" table "]"); next }
+    in_table && $0 ~ ("^[[:space:]]*" key "[[:space:]]*=") {
+      sub(/^[^=]*=[[:space:]]*/, "")
+      sub(/[[:space:]]*$/, "")
+      sub(/^"/, ""); sub(/"$/, "")
+      print
+      exit
+    }
+  ' "$_tgk_file"
+  unset _tgk_file _tgk_table _tgk_key
 }
+
+# Repair the exact orphan tails produced by the former one-line delay writer.
+# Only bare integer lines and their lone closing bracket immediately following a
+# managed inline [0, 0] value are removed. Every other line is preserved.
+_toml_repair_delay_array_tails() {
+  _trd_file="$1"
+  [ -f "$_trd_file" ] || { unset _trd_file; return 1; }
+  _trd_tmp="${_trd_file}.repair.$$"
+  awk '
+    BEGIN { in_main = 0; orphan_tail = 0 }
+    {
+      if (orphan_tail) {
+        if ($0 ~ /^[[:space:]]*-?[0-9]+,[[:space:]]*$/) next
+        if ($0 ~ /^[[:space:]]*\][[:space:]]*$/) { orphan_tail = 0; next }
+        orphan_tail = 0
+      }
+      if ($0 ~ /^[[:space:]]*\[/) in_main = ($0 == "[main]")
+      if (in_main && $0 ~ /^[[:space:]]*(ta_operation_delay_ms|ta_generation_delay_ms|ta_control_delay_ms)[[:space:]]*=[[:space:]]*\[0, 0\][[:space:]]*$/) {
+        orphan_tail = 1
+      }
+      print
+    }
+  ' "$_trd_file" > "$_trd_tmp"
+  _ksm_inplace_from "$_trd_tmp" "$_trd_file" || {
+    rm -f "$_trd_tmp"
+    unset _trd_file _trd_tmp
+    return 1
+  }
+  rm -f "$_trd_tmp"
+  unset _trd_file _trd_tmp
+}
+
+_toml_remove_table_key() {
+  _trk_file="$1" _trk_table="$2" _trk_key="$3"
+  case "$_trk_table" in main|trust) ;; *) return 1 ;; esac
+  [ -f "$_trk_file" ] || return 1
+  _trk_tmp="${_trk_file}.new.$$"
+  awk -v table="$_trk_table" -v key="$_trk_key" '
+    BEGIN { in_table = 0 }
+    /^[[:space:]]*\[/ { in_table = ($0 == "[" table "]"); print; next }
+    in_table && $0 ~ ("^[[:space:]]*" key "[[:space:]]*=") { next }
+    { print }
+  ' "$_trk_file" > "$_trk_tmp"
+  _ksm_inplace_from "$_trk_tmp" "$_trk_file" || {
+    rm -f "$_trk_tmp"
+    unset _trk_file _trk_table _trk_key _trk_tmp
+    return 1
+  }
+  rm -f "$_trk_tmp"
+  unset _trk_file _trk_table _trk_key _trk_tmp
+}
+
+_toml_set_main_key() { _toml_set_table_key "$1" main "$2" "$3"; }
+_toml_get_main_key() { _toml_get_table_key "$1" main "$2"; }
+_toml_set_trust_key() { _toml_set_table_key "$1" trust "$2" "$3"; }
+_toml_get_trust_key() { _toml_get_table_key "$1" trust "$2"; }

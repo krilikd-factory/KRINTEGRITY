@@ -8,10 +8,8 @@ PEER_RESTART_FILE=$STATE_DIR/restart.keymint
 RESTART_ALL_FILE=$STATE_DIR/restart.all
 
 find_module_injector() {
-  if [ -f "$STATE_DIR/inject" ]; then
-    echo "$STATE_DIR/inject"
-    return 0
-  fi
+  # Keep injector and management/daemon binaries on the same module version.
+  # STATE_DIR is only a compatibility fallback for legacy hot-update installs.
   if [ -f "$MODDIR/inject" ]; then
     echo "$MODDIR/inject"
     return 0
@@ -22,6 +20,10 @@ find_module_injector() {
   fi
   if [ -f "$MODDIR/libs/x86_64/inject" ]; then
     echo "$MODDIR/libs/x86_64/inject"
+    return 0
+  fi
+  if [ -f "$STATE_DIR/inject" ]; then
+    echo "$STATE_DIR/inject"
     return 0
   fi
   return 1

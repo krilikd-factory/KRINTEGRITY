@@ -464,6 +464,78 @@ ksm_get_trust_field() {
   unset _kgt_key
 }
 
+ksm_set_main_field() {
+  _ksmf_key="$1" _ksmf_val="$2"
+  [ "$KSM_FORMAT" = "toml" ] || { unset _ksmf_key _ksmf_val; return 1; }
+  _ksm_wait_file "$KSM_CONFIG" 10 || {
+    log_w "KSM" "KriKey config not available yet, skip main field"
+    unset _ksmf_key _ksmf_val
+    return 1
+  }
+  case "$_ksmf_key" in
+    mask_strongbox_feature|force_skip_system_biometric_hat_verification)
+      case "$_ksmf_val" in true) _ksmf_val=true ;; *) _ksmf_val=false ;; esac
+      ;;
+    ta_operation_delay_ms|ta_generation_delay_ms|ta_control_delay_ms)
+      [ "$_ksmf_val" = "[0, 0]" ] || { unset _ksmf_key _ksmf_val; return 1; }
+      ;;
+    *)
+      unset _ksmf_key _ksmf_val
+      return 1
+      ;;
+  esac
+  _toml_set_main_key "$KSM_CONFIG" "$_ksmf_key" "$_ksmf_val" || {
+    unset _ksmf_key _ksmf_val
+    return 1
+  }
+  _ksmf_actual=$(_toml_get_main_key "$KSM_CONFIG" "$_ksmf_key") || _ksmf_actual=""
+  if [ "$_ksmf_actual" != "$_ksmf_val" ]; then
+    log_e "KSM" "Read-back mismatch for main.$_ksmf_key"
+    unset _ksmf_key _ksmf_val _ksmf_actual
+    return 1
+  fi
+  unset _ksmf_key _ksmf_val _ksmf_actual
+  ksm_reload
+}
+
+# Migrate fields whose owner is [main], not [trust]. The old KRINTEGRITY writer
+# put StrongBox and biometric switches into [trust], which current OMK rejects.
+# Existing TA delay ranges are explicitly retired: their timing is visible to
+# callers and is not needed for Keystore2/AOSP compatibility. Writes go through
+# the existing inode, preserving uid/gid and leaving [crypto] byte-for-byte intact.
+ksm_migrate_omk_config() {
+  [ "$KSM" = "omk" ] && [ "$KSM_FORMAT" = "toml" ] || return 0
+  [ -f "$KSM_CONFIG" ] || return 0
+  _kmoc_failed=0
+
+  # V3/V3.1 could leave orphan numeric lines after converting a multiline delay
+  # array to [0, 0]. Repair that narrow, known corruption before parsing fields.
+  _toml_repair_delay_array_tails "$KSM_CONFIG" || _kmoc_failed=1
+
+  for _kmoc_key in mask_strongbox_feature force_skip_system_biometric_hat_verification; do
+    _kmoc_legacy=$(_toml_get_trust_key "$KSM_CONFIG" "$_kmoc_key") || _kmoc_legacy=""
+    if [ -n "$_kmoc_legacy" ]; then
+      _kmoc_current=$(_toml_get_main_key "$KSM_CONFIG" "$_kmoc_key") || _kmoc_current=""
+      if [ "$_kmoc_current" != "$_kmoc_legacy" ]; then
+        case "$_kmoc_legacy" in true|false) ksm_set_main_field "$_kmoc_key" "$_kmoc_legacy" || _kmoc_failed=1 ;; esac
+      fi
+      _toml_remove_table_key "$KSM_CONFIG" trust "$_kmoc_key" || _kmoc_failed=1
+    fi
+  done
+
+  for _kmoc_key in ta_operation_delay_ms ta_generation_delay_ms ta_control_delay_ms; do
+    _kmoc_current=$(_toml_get_main_key "$KSM_CONFIG" "$_kmoc_key") || _kmoc_current=""
+    if [ "$_kmoc_current" != "[0, 0]" ]; then
+      ksm_set_main_field "$_kmoc_key" "[0, 0]" || _kmoc_failed=1
+    fi
+  done
+
+  unset _kmoc_key _kmoc_legacy _kmoc_current
+  [ "$_kmoc_failed" = "0" ] || { unset _kmoc_failed; return 1; }
+  unset _kmoc_failed
+  return 0
+}
+
 ksm_set_trust_field() {
   _kst_key="$1" _kst_val="$2"
   case "$KSM_FORMAT" in
@@ -488,11 +560,9 @@ ksm_set_trust_field() {
           }
           ;;
         mask_strongbox_feature)
-          # Bare TOML bool. When true the engine skips the optional StrongBox
-          # KeyMint and reports TEE-only (removes the duplicate/absent StrongBox
-          # intermediate that a single reused keybox produces).
-          case "$_kst_val" in true) _kst_val=true ;; *) _kst_val=false ;; esac
-          _toml_set_trust_key "$KSM_CONFIG" "mask_strongbox_feature" "$_kst_val" || {
+          # Compatibility entry point for older callers; current OMK owns this
+          # switch in [main]. ksm_set_main_field also verifies the read-back.
+          ksm_set_main_field "$_kst_key" "$_kst_val" || {
             unset _kst_key _kst_val
             return 1
           }

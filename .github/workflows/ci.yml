@@ -27,6 +27,18 @@ jobs:
       - name: Monolith smoke test
         run: sh tests/monolith_smoke.sh
 
+      - name: OMK runtime regressions
+        run: sh tests/omk_runtime.sh
+
+      - name: HMA scope regressions
+        run: sh tests/hma_scope.sh
+
+      - name: Keybox pin regressions
+        run: sh tests/keybox_pin.sh
+
+      - name: StrongBox keybox regressions
+        run: bash tests/strongbox_keybox.sh
+
       - name: shellcheck (non-blocking)
         continue-on-error: true
         run: |

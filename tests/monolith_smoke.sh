@@ -16,6 +16,28 @@ test -x krintegrity_backends/omk/daemon            && pass "daemon executable"  
 test -x krintegrity_backends/omk/daemon-injector   && pass "daemon-injector executable" || die "daemon-injector missing/non-executable"
 test -f krintegrity_backends/omk/libs/arm64-v8a/keymint && pass "keymint (arm64) present" || die "keymint (arm64) missing"
 test -f krintegrity_backends/omk/libs/arm64-v8a/inject  && pass "inject (arm64) present"  || die "inject (arm64) missing"
+test -f zygisk/arm64-v8a.so && pass "unified OMK Zygisk present" || die "unified OMK Zygisk missing"
+test -f libs/arm64-v8a/libomk_engineer.so && pass "engineer bridge present" || die "engineer bridge missing"
+test ! -e krintegrity_backends/omk/libs/arm64-v8a/libomk_engineer.so \
+  && pass "obsolete duplicate engineer bridge absent" \
+  || die "obsolete duplicate engineer bridge remains"
+grep -aq 'StrongBox direct feature-map mask enabled for system_server' zygisk/arm64-v8a.so \
+  && pass "direct system_server feature-map path embedded" \
+  || die "direct system_server feature-map path missing"
+grep -aq 'StrongBox feature map updated without ART hooks' zygisk/arm64-v8a.so \
+  && pass "ART-hook-free StrongBox confirmation embedded" \
+  || die "ART-hook-free StrongBox confirmation missing"
+! grep -aq 'StrongBox feature mask deferred on Android 17+' zygisk/arm64-v8a.so \
+  && pass "obsolete Android 17 deferral removed" \
+  || die "obsolete Android 17 deferral remains"
+grep -aq -- '--webui-install-strongbox-keybox-file' krintegrity_backends/omk/libs/arm64-v8a/keymint \
+  && grep -aq -- '--webui-remove-strongbox-keybox' krintegrity_backends/omk/libs/arm64-v8a/keymint \
+  && pass "dedicated StrongBox keybox commands embedded" \
+  || die "dedicated StrongBox keybox commands missing"
+grep -aq 'dedicated StrongBox keybox requires an issuer chain' krintegrity_backends/omk/libs/arm64-v8a/keymint \
+  && pass "self-signed StrongBox rejection embedded" \
+  || die "self-signed StrongBox rejection missing"
+test ! -e zygisk/armeabi-v7a.so && pass "unverified 32-bit Zygisk absent" || die "stale 32-bit Zygisk remains"
 
 echo "== module.prop sanity =="
 mid=$(sed -n 's/^id=//p' module.prop | head -1)

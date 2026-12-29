@@ -4,9 +4,10 @@
 #   pif_flags.sh list            -> webroot/json/pif_flags.json (current values)
 #   pif_flags.sh set <flag> <0|1>  -> write one flag, then refresh GMS to apply
 #
-# Six flags (spoofBuild/spoofProps/spoofSignature/spoofVendingFinger/
-# spoofVendingSdk/verboseLogs) live only in the active PIF .prop that the PIF
-# zygisk lib reads inside GMS. spoofProvider is DIFFERENT: KRINTEGRITY owns it
+# spoofBuild/spoofProps/spoofVendingBuild live in the active PIF .prop and are
+# imported into the unified OMK Zygisk payload. Legacy signature/SDK switches
+# are not exposed because this OMK API explicitly rejects them. spoofProvider
+# is DIFFERENT: KRINTEGRITY owns it
 # through cfg (pif_spoof_provider) + pif_enforce_provider, because a keystore
 # provider installed by PIF would override the engine's hardware (keybox) chain
 # and break DEVICE/STRONG. So spoofProvider is written via cfg, never sed'd into
@@ -18,7 +19,7 @@ MODDIR=${0%/*}
 
 OUT="${SPECTER_PIF_FLAGS:-$MODDIR/../webroot/json/pif_flags.json}"
 # Order matches the WebUI rows; spoofProvider is read from cfg, the rest from the prop.
-PIF_FLAG_NAMES="spoofBuild spoofProps spoofProvider spoofSignature spoofVendingFinger spoofVendingSdk verboseLogs"
+PIF_FLAG_NAMES="spoofBuild spoofProps spoofProvider spoofVendingBuild"
 
 _pf_is_flag() {
   for _n in $PIF_FLAG_NAMES; do
@@ -31,6 +32,10 @@ _pf_is_flag() {
 # The .prop the PIF zygisk lib actually reads: first existing *.prop candidate,
 # else the vendored Fork default (created on first write).
 _pf_active_prop() {
+  if [ -f "$PIF_DIR/custom.pif.prop" ]; then
+    printf '%s' "$PIF_DIR/custom.pif.prop"
+    return 0
+  fi
   for _f in $(pif_prop_candidates 2>/dev/null); do
     case "$_f" in
       *.prop) [ -f "$_f" ] && { printf '%s' "$_f"; return 0; } ;;
@@ -79,9 +84,14 @@ case "$_cmd" in
     _val="${3:-}"
     _pf_is_flag "$_flag" || { log_e "PIF_FLAGS" "unknown flag: $_flag"; echo err; exit 1; }
     case "$_val" in 0|1) ;; *) log_e "PIF_FLAGS" "bad value: $_val"; echo err; exit 1 ;; esac
+    if [ "$_flag" = spoofProvider ] && [ "$_val" = "1" ]; then
+      log_e "PIF_FLAGS" "spoofProvider is unavailable in the unified OMK payload"
+      echo err
+      exit 1
+    fi
     if [ "$_flag" = spoofProvider ]; then
       # cfg is the single source of truth; pif_enforce_provider writes the prop.
-      cfg_set pif_spoof_provider "$_val" 2>/dev/null || true
+      cfg_set pif_spoof_provider 0 2>/dev/null || true
       pif_enforce_provider >/dev/null 2>&1 || true
     else
       _pf_f=$(_pf_active_prop)
@@ -101,9 +111,16 @@ case "$_cmd" in
       fi
       unset _pf_f
     fi
-    # Apply live: the PIF zygisk lib re-reads the prop when GMS restarts. This is
-    # the SAFE refresh (force-stop + cache only) — it never clears GMS data.
-    sh "$MODDIR/gms.sh" --refresh >/dev/null 2>&1 || true
+    # OMK persists the new options and performs its own safe target refresh.
+    # Do not also restart GMS here: two refreshes only add user-visible latency.
+    _pf_f=$(_pf_active_prop)
+    if ! omk_sync_pif_profile "$_pf_f" >/dev/null 2>&1; then
+      log_e "PIF_FLAGS" "OMK rejected $_flag=$_val; active OMK profile retained"
+      unset _pf_f
+      echo err
+      exit 1
+    fi
+    unset _pf_f
     log_i "PIF_FLAGS" "set $_flag=$_val"
     echo ok
     ;;

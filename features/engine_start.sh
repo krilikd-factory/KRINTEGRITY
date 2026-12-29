@@ -29,6 +29,15 @@ _es_start() {
 detect_keystore_manager
 [ "$KSM" = "omk" ] || { log_i "ENGINE" "No keystore engine active (KSM=$KSM)"; exit 0; }
 
+# Action can run without a new post-fs-data pass. Repair/migrate here too so a
+# malformed delay array cannot put keymint into a fatal restart loop.
+ksm_migrate_omk_config || {
+  log_e "ENGINE" "OMK config migration/repair failed; engine not started"
+  exit 1
+}
+rm -f "$OMK_RESTART_DIR/restart.keymint" "$OMK_RESTART_DIR/restart.injector" \
+      "$OMK_RESTART_DIR/restart.all" 2>/dev/null || true
+
 _home="$MODDIR/../krintegrity_backends/omk"
 if [ ! -f "$_home/daemon" ] || [ ! -f "$_home/daemon-injector" ]; then
   log_w "ENGINE" "KriKey payload missing; keystore engine not started"
@@ -36,7 +45,10 @@ if [ ! -f "$_home/daemon" ] || [ ! -f "$_home/daemon-injector" ]; then
 fi
 chmod 0755 "$_home/daemon" "$_home/daemon-injector" 2>/dev/null || true
 for _ob in "$_home"/libs/*/keymint "$_home"/libs/*/inject; do
-  [ -f "$_ob" ] && chmod 0755 "$_ob" 2>/dev/null || true
+  if [ -f "$_ob" ]; then
+    chmod 0755 "$_ob" 2>/dev/null || true
+    chcon u:object_r:system_file:s0 "$_ob" 2>/dev/null || true
+  fi
 done
 unset _ob
 mkdir -p "$OMK_RESTART_DIR" 2>/dev/null || true

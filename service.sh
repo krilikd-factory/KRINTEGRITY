@@ -69,6 +69,8 @@ unset _bf _bf_default
 # owns attestation. Force spoofProvider to the configured value (default 0) so a
 # migrated/old config with spoofProvider=1 cannot override the engine's chain.
 pif_enforce_provider >/dev/null 2>&1 || true
+omk_sync_pif_profile "$PIF_DIR/custom.pif.prop" >/dev/null 2>&1 ||
+  log_w "SERVICE" "OMK fingerprint profile is not synchronized"
 
 # Before keystore_info / first_boot (refresh_module_description enforces again later).
 ksm_enforce_singleton >/dev/null || true
@@ -76,9 +78,11 @@ ksm_enforce_singleton >/dev/null || true
 # --- Monolith: start the single vendored keystore engine (OMK) ----------------
 # OMK (KriKey) is vendored INSIDE this module under krintegrity_backends/omk
 # and is the only engine. STRONG comes from its two daemons patching keystore2 via
-# ptrace (daemon = keymint supervisor, daemon-injector = keystore2 injector); no
-# zygisk companion is needed (PIF keeps the zygisk slot). Each daemon is
-# single-instance (self-locking); we also guard with a pidfile so a userspace
+# ptrace (daemon = keymint supervisor, daemon-injector = keystore2 injector).
+# The single root Zygisk slot belongs to OMK's unified payload: it imports PIF,
+# covers Soter/EngineerMode and masks the StrongBox PackageManager feature in
+# system_server. Each daemon is single-instance (self-locking); we also guard
+# with a pidfile so a userspace
 # (KernelSU soft) reboot does not spawn duplicates. Their SELinux rules are merged
 # into this module's sepolicy.rule; data lives in $OMK_DIR.
 # Consecration gate (owner's choice): on a fresh install the keystore daemons do

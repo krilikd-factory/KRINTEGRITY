@@ -138,5 +138,13 @@ unset _NAME
 # provider path so a re-applied fingerprint never reintroduces spoofProvider=1.
 pif_enforce_provider || true
 
+# The root Zygisk slot is now OMK's unified PIF/Soter/Engineer/StrongBox
+# payload. Import through its validated API rather than leaving the fingerprint
+# only in the legacy KriPIF stash, which that payload deliberately does not read.
+omk_sync_pif_profile "$PIF_DIR/custom.pif.prop" || {
+  log_e "PIF" "Fingerprint was not activated in OMK"
+  exit 1
+}
+
 log_i "PIF" "KriPIF fingerprint updating complete"
 exit 0

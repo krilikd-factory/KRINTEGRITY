@@ -5,7 +5,11 @@
 # synchronised props a verifier cross-checks are already in place when
 # zygote/system_server cache them:
 #   1. ro.boot.vbmeta.digest   <- [trust].vb_hash   (attested boot hash match)
-#   2. ro.{vendor.build,build.version}.security_patch
+#   2. ro.boot.vbmeta.public_key_digest
+#                              <- bootloader value or the public key embedded in
+#                                 the active top-level vbmeta (never vb_hash or
+#                                 a random/persisted fallback)
+#   3. ro.{vendor.build,build.version}.security_patch
 #                              <- [trust].security_patch (framework == native ==
 #                                 attestation, so Duck's System-Properties card
 #                                 stays clean instead of flagging a layer drift)
@@ -41,6 +45,19 @@ fi
 
 # Clear stale restart signals so service.sh does not immediately bounce a daemon
 # it is about to start (the pid files themselves are preserved on a soft reboot).
+rm -f "$OMK_RESTART_DIR/restart.keymint" "$OMK_RESTART_DIR/restart.injector" \
+      "$OMK_RESTART_DIR/restart.all" 2>/dev/null || true
+
+# Migrate misplaced fields before Zygisk and keymint read config.toml. The
+# section-scoped writer preserves [crypto] and the file's existing ownership.
+detect_keystore_manager
+if ksm_migrate_omk_config; then
+  log_i "OMK_EARLY" "OMK main/trust ownership and zero TA delays verified"
+else
+  log_w "OMK_EARLY" "OMK config migration could not be fully verified"
+fi
+# Migration requests a reload when it changes a field; the initial daemon start
+# below already consumes the new file, so do not bounce it a second time.
 rm -f "$OMK_RESTART_DIR/restart.keymint" "$OMK_RESTART_DIR/restart.injector" \
       "$OMK_RESTART_DIR/restart.all" 2>/dev/null || true
 
@@ -163,6 +180,45 @@ _oe_reapply_vbmeta_digest() (
   return 0
 )
 
+# --- 4. Supply Android 17's Build.VBMETA_PUBLIC_KEY_DIGEST source -------------
+# The keymint helper accepts only the existing bootloader property or a digest
+# computed from the active top-level vbmeta public key. It has no random fallback.
+_oe_reapply_vbmeta_public_key_digest() (
+  _current=$(_oe_getprop ro.boot.vbmeta.public_key_digest)
+  if [ -n "$_current" ] && [ "$_current" != "unknown" ]; then
+    # A bootloader-provided value is authoritative, even if a broken ROM wrote
+    # it in an unexpected format: never replace it with an inferred value.
+    return 0
+  fi
+
+  _keymint=$(omk_keymint_bin) || {
+    log_w "OMK_EARLY" "public_key_digest source unavailable: keymint helper missing; property left unset"
+    return 0
+  }
+  _digest=$("$_keymint" --webui-read-vbmeta-public-key-digest 2>/dev/null) || _digest=""
+  case "$_digest" in
+    *[!0-9a-fA-F]*|'')
+      log_w "OMK_EARLY" "No verified top-level vbmeta public-key digest; property left unset"
+      return 0
+      ;;
+  esac
+  [ "${#_digest}" -eq 64 ] || {
+    log_w "OMK_EARLY" "Ignoring non-SHA-256 public-key digest; property left unset"
+    return 0
+  }
+
+  _oe_find_resetprop
+  [ -n "$OE_RESETPROP_BIN" ] || return 0
+  _oe_resetprop_set ro.boot.vbmeta.public_key_digest "$_digest"
+  if [ "$(_oe_getprop ro.boot.vbmeta.public_key_digest)" = "$_digest" ]; then
+    log_i "OMK_EARLY" "Applied verified top-level vbmeta public-key digest before framework"
+  else
+    log_w "OMK_EARLY" "public_key_digest write was not confirmed; no fallback value substituted"
+  fi
+  return 0
+)
+
 _oe_reapply_security_patch || true
 _oe_reapply_vbmeta_digest || true
+_oe_reapply_vbmeta_public_key_digest || true
 exit 0

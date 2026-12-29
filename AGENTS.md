@@ -21,8 +21,11 @@ KRINTEGRITY — слой **аттестации** стека KRILIKD: Play Integ
 - `krintegrity_backends/` — вендоренные движки, запускаются ИЗ самого модуля
   (не отдельные модули): `omk/` (KriKey — keystore2-демоны `daemon`+`daemon-injector`,
   данные в `/data/misc/keystore/omk`; SELinux-правила слиты в корневой `sepolicy.rule`),
-  `pif/` (его `zygisk/<abi>.so` хостится в корневом `zygisk/` — PIF держит zygisk-слот,
-  OMK для STRONG zygisk не нужен).
+  `pif/` (исходные профили и autopif tooling без второго модуля). Корневой
+  `zygisk/arm64-v8a.so` — единый OMK payload для PIF, Soter, EngineerMode и
+  PackageManager StrongBox mask. Маска загружает in-memory DEX и напрямую меняет
+  singleton-Map `SystemConfig` без LSPlant/Dobby и ART hooks; EngineerMode bridge
+  лежит отдельно в `libs/arm64-v8a/libomk_engineer.so`.
 - `webroot/` — масонский WebUI (`index.html`, `app.js`, `kernelsu.js`, `common/cfg.sh`,
   `json/`). Тексты — RU и EN.
 - `LICENSES/`, `NOTICE`, `THIRD_PARTY_NOTICES.md`, `CREDITS.md` — атрибуция бэкендов.
@@ -33,7 +36,8 @@ KRINTEGRITY — слой **аттестации** стека KRILIKD: Play Integ
   дополнительно `mksh -n`, т.к. менеджеры рута исполняют их через mksh.
 - OMK-движок на месте: `test -x krintegrity_backends/omk/daemon && test -x
   krintegrity_backends/omk/daemon-injector && test -f
-  krintegrity_backends/omk/libs/arm64-v8a/keymint`.
+  krintegrity_backends/omk/libs/arm64-v8a/keymint && test -f
+  zygisk/arm64-v8a.so && test -f libs/arm64-v8a/libomk_engineer.so`.
 - WebUI: `node --check webroot/app.js && node --check webroot/kernelsu.js`.
 - JSON: `for j in $(git ls-files 'webroot/json/*.json' '*.json'); do node -e "JSON.parse(require('fs').readFileSync('$j','utf8'))" || echo "FAIL $j"; done`.
 - При смене версии: `module.prop` (`version`+`versionCode`) и `CHANGELOG.md` идут вместе.

@@ -99,7 +99,9 @@
       en_teesim_sub: "программный TEE", en_ts_sub: "аппаратный",
       en_engine_name: "Движок keystore",
       en_note: "Горнило аттестации: здесь куётся цепочка доверия и выдаётся вердикт DEVICE / STRONG. Движок несменяем — он всегда на страже.",
-      sb_title: "Уровень StrongBox", sb_mask: "Маскировать StrongBox", sb_mask_sub: "Движок рапортует только TEE. Применяется при ритуале", sb_mask_note: "Убирает двойной вердикт StrongBox у детекторов, когда keybox один. STRONG держится на TEE. По умолчанию вкл.",
+      sb_title: "Уровень StrongBox", sb_mask: "Маскировать StrongBox", sb_mask_sub: "PackageManager + Keystore. Применяется при ритуале и перезагрузке", sb_mask_note: "Удаляет StrongBox из SystemConfig напрямую, без LSPlant/Dobby и ART-хуков. VINTF и vendor ServiceManager не изменяются, поэтому полное отсутствие detector findings не обещается.",
+      sb_keybox_title: "Отдельный SB-keybox", sb_keybox_note: "Только подлинная StrongBox-цепочка с её private key. Обычный TEE-keybox будет отклонён нативной проверкой OMK.", sb_keybox_path: "/sdcard/keybox_strongbox.xml", sb_keybox_import: "Импортировать", sb_keybox_remove: "Удалить override", sb_keybox_mask_warning: "Для использования SB-keybox отключите маску и перезагрузитесь.",
+      sb_keybox_missing: "Не установлен — используется TEE", sb_keybox_installed: "Установлен · StrongBox", sb_keybox_unknown: "Уровень неизвестен", sb_keybox_imported: "SB-keybox проверен и установлен", sb_keybox_removed: "SB override удалён", sb_keybox_path_required: "Укажите путь к SB-keybox XML", sb_keybox_remove_confirm: "Удалить отдельный SB-keybox? StrongBox снова будет использовать основной TEE-keybox. TEE-файл не изменится.",
       lodge_engine: "KRILIKD FACTORY", en_lodge_caption: "Аттестация KRILIKD FACTORY",
       en_active_on: "активна", en_active_off: "не активна",
       en_pif_title: "Отпечаток устройства", en_pif_tag: "KriPIF", en_pif_list: "Список Pixel", takr_tag: "Каталог",
@@ -150,15 +152,12 @@
       gms_confirm: "Перезапустить Play/GMS? Остановит сервисы Google и очистит только их кэш (не данные). Аккаунты и пара с часами сохранятся.",
       toast_gms_done: "Play/GMS перезапущен",
       en_flags_title: "Флаги KriPIF",
-      en_flags_sub: "Тонкая настройка KriPIF. Изменения применяются сразу (перезапуск GMS). Трогай осознанно.",
+      en_flags_sub: "Флаги единого OMK payload. Изменения импортируются через OMK и применяются без очистки данных GMS.",
       flags_on: "активно",
       flag_spoofBuild: "Подмена build-полей", flag_spoofBuild_sub: "MODEL/BRAND/FINGERPRINT профиля Pixel",
       flag_spoofProps: "Подмена system props", flag_spoofProps_sub: "Свойства через Zygisk",
       flag_spoofProvider: "Свой keystore-провайдер", flag_spoofProvider_sub: "⚠️ Держи ВЫКЛ — иначе перебьёт аппаратную цепочку движка (DEVICE/STRONG упадут)",
-      flag_spoofSignature: "Подмена подписи", flag_spoofSignature_sub: "Для редких детекторов",
-      flag_spoofVendingFinger: "Vending fingerprint", flag_spoofVendingFinger_sub: "Отпечаток для Play Store",
-      flag_spoofVendingSdk: "Vending SDK", flag_spoofVendingSdk_sub: "Подмена уровня SDK для Play Store",
-      flag_verboseLogs: "Подробные логи", flag_verboseLogs_sub: "Диагностика KriPIF в logcat",
+      flag_spoofVendingBuild: "Vending build", flag_spoofVendingBuild_sub: "Build-поля профиля для Play Store (старый spoofVendingFinger переносится сюда)",
       toast_flag_set: "Флаг применён (перезапуск GMS)",
       en_targets_edit: "Редактировать список", te_search_ph: "Поиск приложения…",
       te_all: "Все", te_none: "Снять", te_apply: "Применить",
@@ -226,7 +225,9 @@
       en_teesim_sub: "software TEE", en_ts_sub: "hardware",
       en_engine_name: "Keystore engine",
       en_note: "The attestation forge: the chain of trust is wrought here and yields a DEVICE / STRONG verdict. The engine is fixed — always on guard.",
-      sb_title: "StrongBox level", sb_mask: "Mask StrongBox", sb_mask_sub: "Engine reports TEE-only. Applied on the rite", sb_mask_note: "Drops the duplicate StrongBox verdict detectors raise when the keybox is shared. STRONG still rests on TEE. On by default.",
+      sb_title: "StrongBox level", sb_mask: "Mask StrongBox", sb_mask_sub: "PackageManager + Keystore. Applied on the rite and reboot", sb_mask_note: "Removes StrongBox directly from SystemConfig without LSPlant/Dobby or ART hooks. VINTF and vendor ServiceManager remain unchanged, so complete detector clearance is not promised.",
+      sb_keybox_title: "Dedicated SB keybox", sb_keybox_note: "Requires a genuine StrongBox chain and its private key. A regular TEE keybox is rejected by OMK's native validator.", sb_keybox_path: "/sdcard/keybox_strongbox.xml", sb_keybox_import: "Import", sb_keybox_remove: "Remove override", sb_keybox_mask_warning: "To use the SB keybox, disable the mask and reboot.",
+      sb_keybox_missing: "Not installed — TEE fallback", sb_keybox_installed: "Installed · StrongBox", sb_keybox_unknown: "Unknown level", sb_keybox_imported: "SB keybox validated and installed", sb_keybox_removed: "SB override removed", sb_keybox_path_required: "Enter the SB keybox XML path", sb_keybox_remove_confirm: "Remove the dedicated SB keybox? StrongBox will follow the main TEE keybox again. The TEE file is not changed.",
       lodge_engine: "KRILIKD FACTORY", en_lodge_caption: "KRILIKD FACTORY attestation",
       en_active_on: "active", en_active_off: "inactive",
       en_pif_title: "Device fingerprint", en_pif_tag: "KriPIF", en_pif_list: "Pixel list", takr_tag: "Catalog",
@@ -277,15 +278,12 @@
       gms_confirm: "Restart Play/GMS? Force-stops Google services and clears only their cache (not data). Accounts and watch pairing are preserved.",
       toast_gms_done: "Play/GMS restarted",
       en_flags_title: "KriPIF flags",
-      en_flags_sub: "Fine-tune KriPIF. Changes apply at once (GMS restart). Touch deliberately.",
+      en_flags_sub: "Flags of the unified OMK payload. Changes are imported through OMK without clearing GMS data.",
       flags_on: "active",
       flag_spoofBuild: "Spoof build fields", flag_spoofBuild_sub: "MODEL/BRAND/FINGERPRINT of the Pixel profile",
       flag_spoofProps: "Spoof system props", flag_spoofProps_sub: "Properties via Zygisk",
       flag_spoofProvider: "Own keystore provider", flag_spoofProvider_sub: "⚠️ Keep OFF — it overrides the engine's hardware chain (DEVICE/STRONG will fail)",
-      flag_spoofSignature: "Spoof signature", flag_spoofSignature_sub: "For rare detectors",
-      flag_spoofVendingFinger: "Vending fingerprint", flag_spoofVendingFinger_sub: "Fingerprint for Play Store",
-      flag_spoofVendingSdk: "Vending SDK", flag_spoofVendingSdk_sub: "Spoof the SDK level for Play Store",
-      flag_verboseLogs: "Verbose logs", flag_verboseLogs_sub: "KriPIF diagnostics in logcat",
+      flag_spoofVendingBuild: "Vending build", flag_spoofVendingBuild_sub: "Profile Build fields for Play Store (legacy spoofVendingFinger migrates here)",
       toast_flag_set: "Flag applied (GMS restart)",
       en_targets_edit: "Edit list", te_search_ph: "Search an app…",
       te_all: "All", te_none: "Clear", te_apply: "Apply",
@@ -708,7 +706,22 @@
     setSwitch("sw-auto-target", cfgBool("toggle_auto_target", true));
     setSwitch("sw-autopif", cfgBool("toggle_autopif", false));
     setSwitch("sw-scheduler", cfgBool("toggle_scheduler", true));
-    setSwitch("sw-sb-mask", cfgBool("toggle_mask_strongbox", true));
+    var sbMaskOn = cfgBool("toggle_mask_strongbox", true);
+    setSwitch("sw-sb-mask", sbMaskOn);
+    var sb = kb.strongbox_override || {};
+    var sbInstalled = sb.installed === true;
+    setText("sb-keybox-state", !sbInstalled ? t("sb_keybox_missing") :
+      (sb.level === "strongbox" ? t("sb_keybox_installed") : t("sb_keybox_unknown")),
+      sbInstalled && sb.level === "strongbox" ? "good" : (sbInstalled ? "warn" : ""));
+    setText("sb-keybox-validity", sbInstalled ? certLabel(sb.cert_validity) : "—",
+      sbInstalled ? (sb.cert_validity === "valid" ? "good" : "warn") : "");
+    var sbExpRow = $("sb-keybox-expires-row");
+    if (sbExpRow) {
+      sbExpRow.hidden = !(sbInstalled && sb.expires_at);
+      if (sbInstalled && sb.expires_at) setText("sb-keybox-expires", fmtDate(sb.expires_at), sb.expired ? "bad" : "");
+    }
+    var sbMaskWarning = $("sb-keybox-mask-warning");
+    if (sbMaskWarning) sbMaskWarning.hidden = !(sbInstalled && sbMaskOn);
 
     // ---- security patch
     setSwitch("sw-patch", cfgBool("toggle_action_security_patch", false));
@@ -1330,7 +1343,7 @@
     ind.style.setProperty("--ind-x", on.offsetLeft + "px");
   }
   /* --------------------------------------------- KriPIF advanced flags editor */
-  var PIF_FLAGS = ["spoofBuild", "spoofProps", "spoofProvider", "spoofSignature", "spoofVendingFinger", "spoofVendingSdk", "verboseLogs"];
+  var PIF_FLAGS = ["spoofBuild", "spoofProps", "spoofProvider", "spoofVendingBuild"];
   function loadPifFlags() {
     return run("sh " + MOD + "/features/pif_flags.sh list 2>/dev/null").then(function () {
       return readJSON(JSON_DIR + "/pif_flags.json");
@@ -1784,6 +1797,24 @@
     $("sw-scheduler").addEventListener("click", function () { onSwitch(this, "toggle_scheduler"); });
     var swSbMask = $("sw-sb-mask");
     if (swSbMask) swSbMask.addEventListener("click", function () { onSwitch(this, "toggle_mask_strongbox"); });
+    var sbImportBtn = $("btn-sb-keybox-import"), sbPathInput = $("sb-keybox-path");
+    if (sbImportBtn && sbPathInput) sbImportBtn.addEventListener("click", function () {
+      var path = String(sbPathInput.value || "").trim();
+      if (!path) { toast(t("sb_keybox_path_required"), "err"); return; }
+      var encoded;
+      try { encoded = btoa(unescape(encodeURIComponent(path))); }
+      catch (e) { toast(t("sb_keybox_path_required"), "err"); return; }
+      var cmd = "SB_PATH=$(printf '%s' '" + encoded + "' | base64 -d) && sh " +
+        MOD + "/features/strongbox_keybox.sh import \"$SB_PATH\" 2>&1";
+      featureRun(sbImportBtn, cmd, t("sb_keybox_imported"));
+    });
+    var sbRemoveBtn = $("btn-sb-keybox-remove");
+    if (sbRemoveBtn) sbRemoveBtn.addEventListener("click", function () {
+      confirmSheet(t("sb_keybox_remove"), t("sb_keybox_remove_confirm"), t("sb_keybox_remove")).then(function (ok) {
+        if (!ok) return;
+        featureRun(sbRemoveBtn, "sh " + MOD + "/features/strongbox_keybox.sh remove 2>&1", t("sb_keybox_removed"));
+      });
+    });
 
     // security patch
     var swPatch = $("sw-patch");
