@@ -36,6 +36,9 @@ jobs:
       - name: Keybox pin regressions
         run: sh tests/keybox_pin.sh
 
+      - name: Live status and Google data tests
+        run: sh tests/live_status.sh
+
       - name: StrongBox keybox regressions
         run: bash tests/strongbox_keybox.sh
 

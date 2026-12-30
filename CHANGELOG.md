@@ -1,5 +1,47 @@
 # KRINTEGRITY — Changelog
 
+## V4 — данные Google не сбрасываются, карточка показывает правду / Google data is kept, the card tells the truth
+
+### Данные Google
+- **Автоматического сброса больше нет.** Раньше первый обряд выполнял
+  `pm clear com.google.android.gms`: выход из аккаунтов, карты Wallet и сопряжение
+  часов терялись без предупреждения. Шаг и его переключатель удалены; сохранённое
+  раньше значение ни на что не влияет.
+- **Обряд чистит только кэш** GMS и Play Store. Данные Play Store очищаются, лишь если
+  Google сам ответил, что аттестация неполная с текущими keybox и отпечатком.
+- **Сброс вручную:** Движок → «Сбросить данные Play services» (`features/gms_reset.sh`).
+  Предупреждает о последствиях, отказывает при подтверждённых трёх галочках и просит
+  сначала устранить местную причину, если она известна.
+
+### Главная карточка
+- **Живая проверка** (`features/live_status.sh`, `lib/integrity.sh`): процессы движка,
+  внедрение в keystore2, keybox, список отзыва, отпечаток. При открытии, при возврате,
+  раз в минуту на экране и раз в 15 минут планировщиком. Остановленный движок
+  планировщик запускает снова.
+- **«STRONG ГОТОВ» и «ПОЛНАЯ ЦЕЛОСТНОСТЬ» разделены.** Второе появляется только после
+  ответа Google. Ответ действует 12 часов и только для тех же keybox, отпечатка и патча.
+- **Кнопка «Google»** (`features/google_check.sh`) получает настоящий вердикт через
+  приложение Play Integrity API Checker. Если ответ не прочитан, вердикт не выдумывается.
+- Карточка называет причину: движок остановлен, keybox отозван, приостановлен или истёк,
+  нет отпечатка, Google не дал STRONG. Карточка модуля в менеджере следует тому же.
+- Содержимое главной страницы больше не обрезается на невысоких экранах.
+
+### Анимация
+- Обряд раскрывает на весь экран ложу: шахматный пол, колонны B и J, кольцо с девизами,
+  пирамида, наугольник и циркуль, всевидящее око, пять степеней и печать в конце.
+  Движутся целые слои (transform и opacity), сцену можно свернуть.
+
+### Проверки
+- `tests/live_status.sh`: все состояния карточки, срок и привязка вердикта Google, запуск
+  остановленного движка, отсутствие автоматического сброса данных Google.
+
+### English
+- Play services data is never cleared automatically any more; the rite clears caches only.
+  A manual reset with a clear warning is in the Engine tab.
+- The main card measures the state live and separates “STRONG READY” (local) from
+  “FULL INTEGRITY” (confirmed by Google through Play Integrity API Checker).
+- The rite opens a full-screen Masonic lodge scene.
+
 ## V3 — маска StrongBox без побочки на цвета / StrongBox mask without the colour side effect
 
 > В V2 включённая маска StrongBox меняла цветопередачу экрана на ColorOS/OxygenOS.

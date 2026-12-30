@@ -86,32 +86,6 @@
     <section class="view" id="v-overview">
       <div class="hero tone-neutral" id="hero">
         <img class="hero-seal" src="seal.svg" alt="" aria-hidden="true">
-        <!-- Consecration aura: dormant until .rite-active, when the wards ignite,
-             the compass turns and the keystone pulses. Pure CSS; killed under
-             prefers-reduced-motion by the global reduce rule. -->
-        <svg class="rite-aura" viewBox="0 0 220 220" aria-hidden="true" focusable="false">
-          <g class="ra-rings">
-            <circle cx="110" cy="110" r="104"/><circle cx="110" cy="110" r="84"/><circle cx="110" cy="110" r="64"/>
-          </g>
-          <g class="ra-rot"><circle class="ra-dash" cx="110" cy="110" r="96"/></g>
-          <g class="ra-rot-rev"><circle class="ra-dash2" cx="110" cy="110" r="74"/></g>
-          <g class="ra-ticks">
-            <g transform="rotate(0 110 110)"><line x1="110" y1="14" x2="110" y2="28"/></g>
-            <g transform="rotate(30 110 110)"><line x1="110" y1="14" x2="110" y2="28"/></g>
-            <g transform="rotate(60 110 110)"><line x1="110" y1="14" x2="110" y2="28"/></g>
-            <g transform="rotate(90 110 110)"><line x1="110" y1="14" x2="110" y2="28"/></g>
-            <g transform="rotate(120 110 110)"><line x1="110" y1="14" x2="110" y2="28"/></g>
-            <g transform="rotate(150 110 110)"><line x1="110" y1="14" x2="110" y2="28"/></g>
-            <g transform="rotate(180 110 110)"><line x1="110" y1="14" x2="110" y2="28"/></g>
-            <g transform="rotate(210 110 110)"><line x1="110" y1="14" x2="110" y2="28"/></g>
-            <g transform="rotate(240 110 110)"><line x1="110" y1="14" x2="110" y2="28"/></g>
-            <g transform="rotate(270 110 110)"><line x1="110" y1="14" x2="110" y2="28"/></g>
-            <g transform="rotate(300 110 110)"><line x1="110" y1="14" x2="110" y2="28"/></g>
-            <g transform="rotate(330 110 110)"><line x1="110" y1="14" x2="110" y2="28"/></g>
-          </g>
-          <g class="ra-compass"><path d="M110 60 L140 150 L110 132 L80 150 Z"/></g>
-          <circle class="ra-core" cx="110" cy="110" r="9"/>
-        </svg>
         <div class="hero-eye"><svg viewBox="0 0 48 48" fill="none"><use href="#i-keymark"/></svg></div>
         <div class="hero-verdict sk" id="hero-verdict">————</div>
         <div class="hero-desc" id="hero-desc" data-i18n="hero_loading">Чтение состояния…</div>
@@ -136,11 +110,17 @@
         <span class="creed-text" data-i18n="motto">Печать Великого Архитектора верна — KRINTEGRITY свидетельствует</span>
       </div>
 
-      <button class="rite" id="btn-rite">
-        <svg class="rite-ico" viewBox="0 0 24 24" fill="none"><use href="#i-rite"/></svg>
-        <span class="rite-spin"></span>
-        <span class="rite-label" data-i18n="rite">Освятить устройство</span>
-      </button>
+      <div class="rite-row">
+        <button class="rite" id="btn-rite">
+          <svg class="rite-ico" viewBox="0 0 24 24" fill="none"><use href="#i-rite"/></svg>
+          <span class="rite-spin"></span>
+          <span class="rite-label" data-i18n="rite">Освятить устройство</span>
+        </button>
+        <button class="btn ghost" id="btn-google" data-i18n-aria="gc_btn" aria-label="Сверить с Google">
+          <svg class="btn-ico" viewBox="0 0 24 24" fill="none"><use href="#i-shield"/></svg>
+          <span class="spin"></span><span>Google</span>
+        </button>
+      </div>
       <p class="note" style="text-align:center" data-i18n="rite_sub">Полный ритуал целостности: таргеты · keybox · отпечаток · патч</p>
       <div class="rite-progress" id="rite-progress" hidden aria-hidden="true" data-step="0">
         <span class="rp-seg"></span><span class="rp-seg"></span><span class="rp-seg"></span><span class="rp-seg"></span><span class="rp-seg"></span>
@@ -345,6 +325,11 @@
             </button>
           </div>
           <div class="note hint-eye" id="gms-refresh-note" data-i18n="en_gms_refresh_sub" style="margin-top:8px">Перезапуск Play Integrity останавливает GMS/Play и чистит только их кэш. Аккаунты и пары сохраняются.</div>
+          <button class="btn ghost danger" id="btn-gms-reset" style="margin-top:12px;width:100%">
+            <svg class="btn-ico" viewBox="0 0 24 24" fill="none"><use href="#i-warn"/></svg>
+            <span class="spin"></span><span data-i18n="gr_btn">Сбросить данные Play services</span>
+          </button>
+          <div class="note" data-i18n="gr_sub" style="margin-top:8px">Крайняя мера. Обычно Google обновляет статус сам за несколько дней. Сам модуль данные не сбрасывает</div>
         </div>
       </div>
 
@@ -596,6 +581,38 @@
       <span class="tab-label" data-i18n="tab_device">Устройство</span>
     </button>
   </nav>
+</div>
+
+<!-- The lodge: the temple is raised while the rite runs, one tool per degree. Whole layers
+     move by transform and opacity only. -->
+<div class="lodge" id="lodge" hidden>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+    <linearGradient id="lgg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff2c4"/><stop offset=".45" stop-color="#e3b957"/><stop offset="1" stop-color="#94691d"/></linearGradient>
+    <linearGradient id="lgp" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0b4635"/><stop offset=".45" stop-color="#2fae87"/><stop offset="1" stop-color="#08352a"/></linearGradient>
+    <radialGradient id="lgo" cx=".36" cy=".32" r=".8"><stop offset="0" stop-color="#b9ffe9"/><stop offset=".5" stop-color="#23a67f"/><stop offset="1" stop-color="#062a20"/></radialGradient>
+    <radialGradient id="lgi"><stop offset="0" stop-color="#8dffdc"/><stop offset=".7" stop-color="#17b487"/><stop offset="1" stop-color="#075c45"/></radialGradient>
+    <linearGradient id="lgs" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d7a5f"/><stop offset="1" stop-color="#062119"/></linearGradient>
+    <path id="lgt" d="M120 112m-98 0a98 98 0 1 1 196 0a98 98 0 1 1 -196 0"/>
+  </defs></svg>
+  <div class="lodge-stage" aria-hidden="true">
+    <div class="lg-floor"><div></div></div>
+    <div class="lg-rays"></div>
+    <div class="lg-glow"></div>
+    <svg class="lg lg-ring" viewBox="0 0 240 260" aria-hidden="true"><circle cx="120" cy="112" r="106" fill="none" stroke="url(#lgg)" stroke-width="1.4"/><circle cx="120" cy="112" r="91" fill="none" stroke="#3ee6b0" stroke-opacity=".5"/><text font-size="9.6" font-weight="700" letter-spacing="2.2" fill="#ffe9a8" font-family="Georgia,serif"><textPath href="#lgt" textLength="608">ORDO AB CHAO ✦ LUX IN TENEBRIS ✦ AUDI VIDE TACE ✦ KRINTEGRITY ✦</textPath></text></svg>
+    <svg class="lg lg-ring2" viewBox="0 0 240 260" aria-hidden="true"><g stroke="#3ee6b0" stroke-opacity=".6" stroke-width="1.2" transform="translate(12 11.2) scale(.9)"><path d="M120 14 V24" transform="rotate(0 120 112)"/><path d="M120 18 V24" transform="rotate(10 120 112)"/><path d="M120 18 V24" transform="rotate(20 120 112)"/><path d="M120 14 V24" transform="rotate(30 120 112)"/><path d="M120 18 V24" transform="rotate(40 120 112)"/><path d="M120 18 V24" transform="rotate(50 120 112)"/><path d="M120 14 V24" transform="rotate(60 120 112)"/><path d="M120 18 V24" transform="rotate(70 120 112)"/><path d="M120 18 V24" transform="rotate(80 120 112)"/><path d="M120 14 V24" transform="rotate(90 120 112)"/><path d="M120 18 V24" transform="rotate(100 120 112)"/><path d="M120 18 V24" transform="rotate(110 120 112)"/><path d="M120 14 V24" transform="rotate(120 120 112)"/><path d="M120 18 V24" transform="rotate(130 120 112)"/><path d="M120 18 V24" transform="rotate(140 120 112)"/><path d="M120 14 V24" transform="rotate(150 120 112)"/><path d="M120 18 V24" transform="rotate(160 120 112)"/><path d="M120 18 V24" transform="rotate(170 120 112)"/><path d="M120 14 V24" transform="rotate(180 120 112)"/><path d="M120 18 V24" transform="rotate(190 120 112)"/><path d="M120 18 V24" transform="rotate(200 120 112)"/><path d="M120 14 V24" transform="rotate(210 120 112)"/><path d="M120 18 V24" transform="rotate(220 120 112)"/><path d="M120 18 V24" transform="rotate(230 120 112)"/><path d="M120 14 V24" transform="rotate(240 120 112)"/><path d="M120 18 V24" transform="rotate(250 120 112)"/><path d="M120 18 V24" transform="rotate(260 120 112)"/><path d="M120 14 V24" transform="rotate(270 120 112)"/><path d="M120 18 V24" transform="rotate(280 120 112)"/><path d="M120 18 V24" transform="rotate(290 120 112)"/><path d="M120 14 V24" transform="rotate(300 120 112)"/><path d="M120 18 V24" transform="rotate(310 120 112)"/><path d="M120 18 V24" transform="rotate(320 120 112)"/><path d="M120 14 V24" transform="rotate(330 120 112)"/><path d="M120 18 V24" transform="rotate(340 120 112)"/><path d="M120 18 V24" transform="rotate(350 120 112)"/></g><g fill="#ffe9a8" fill-opacity=".85"><path d="M120.0 26.2 l1.6 4.2 4.2 1.6 -4.2 1.6 -1.6 4.2 -1.6 -4.2 -4.2 -1.6 4.2 -1.6Z"/><path d="M176.6 49.6 l1.6 4.2 4.2 1.6 -4.2 1.6 -1.6 4.2 -1.6 -4.2 -4.2 -1.6 4.2 -1.6Z"/><path d="M200.0 106.2 l1.6 4.2 4.2 1.6 -4.2 1.6 -1.6 4.2 -1.6 -4.2 -4.2 -1.6 4.2 -1.6Z"/><path d="M176.6 162.8 l1.6 4.2 4.2 1.6 -4.2 1.6 -1.6 4.2 -1.6 -4.2 -4.2 -1.6 4.2 -1.6Z"/><path d="M120.0 186.2 l1.6 4.2 4.2 1.6 -4.2 1.6 -1.6 4.2 -1.6 -4.2 -4.2 -1.6 4.2 -1.6Z"/><path d="M63.4 162.8 l1.6 4.2 4.2 1.6 -4.2 1.6 -1.6 4.2 -1.6 -4.2 -4.2 -1.6 4.2 -1.6Z"/><path d="M40.0 106.2 l1.6 4.2 4.2 1.6 -4.2 1.6 -1.6 4.2 -1.6 -4.2 -4.2 -1.6 4.2 -1.6Z"/><path d="M63.4 49.6 l1.6 4.2 4.2 1.6 -4.2 1.6 -1.6 4.2 -1.6 -4.2 -4.2 -1.6 4.2 -1.6Z"/></g></svg>
+    <svg class="lg lg-hexa" viewBox="0 0 240 260" aria-hidden="true"><g fill="none" stroke="#3ee6b0" stroke-opacity=".32" stroke-width="1.3"><path d="M120 52 172 142H68ZM120 172 68 82h104Z"/></g></svg>
+    <svg class="lg lg-pyr" viewBox="0 0 240 260" aria-hidden="true"><path d="M90 122h60l36 60H54Z" fill="url(#lgs)" stroke="#3ee6b0" stroke-opacity=".7"/><g stroke="#3ee6b0" stroke-opacity=".28" stroke-width=".9"><path d="M82.8 134 H157.2"/><path d="M105.0 122v12"/><path d="M120.0 122v12"/><path d="M135.0 122v12"/><path d="M75.6 146 H164.4"/><path d="M97.5 134v12"/><path d="M112.5 134v12"/><path d="M127.5 134v12"/><path d="M142.5 134v12"/><path d="M68.4 158 H171.6"/><path d="M90.0 146v12"/><path d="M105.0 146v12"/><path d="M120.0 146v12"/><path d="M135.0 146v12"/><path d="M150.0 146v12"/><path d="M61.2 170 H178.8"/><path d="M82.5 158v12"/><path d="M97.5 158v12"/><path d="M112.5 158v12"/><path d="M127.5 158v12"/><path d="M142.5 158v12"/><path d="M157.5 158v12"/><path d="M54.0 182 H186.0"/><path d="M75.0 170v12"/><path d="M90.0 170v12"/><path d="M105.0 170v12"/><path d="M120.0 170v12"/><path d="M135.0 170v12"/><path d="M150.0 170v12"/><path d="M165.0 170v12"/></g></svg>
+    <svg class="lg lg-pil l" viewBox="0 0 240 260" aria-hidden="true"><rect x="9" y="100" width="18" height="110" fill="url(#lgp)" stroke="url(#lgg)" stroke-width="1"/><g stroke="#0a3a2c" stroke-width="1.1"><path d="M12.5 104V206"/><path d="M16.2 104V206"/><path d="M19.8 104V206"/><path d="M23.5 104V206"/></g><path d="M5 100h26l-3-9h-20ZM5 210h26v8h-26Z" fill="url(#lgg)"/><circle cx="18" cy="81" r="9.5" fill="url(#lgo)" stroke="url(#lgg)" stroke-width="1.2"/><path d="M8 81h19M18 71.5a5 9.5 0 0 0 0 19a5 9.5 0 0 0 0-19" fill="none" stroke="#ffe9a8" stroke-opacity=".5" stroke-width=".8"/><text x="18" y="163" text-anchor="middle" font-size="15" font-weight="800" font-family="Georgia,serif" fill="#ffe9a8">B</text></svg><svg class="lg lg-pil r" viewBox="0 0 240 260" aria-hidden="true"><rect x="213" y="100" width="18" height="110" fill="url(#lgp)" stroke="url(#lgg)" stroke-width="1"/><g stroke="#0a3a2c" stroke-width="1.1"><path d="M216.5 104V206"/><path d="M220.2 104V206"/><path d="M223.8 104V206"/><path d="M227.5 104V206"/></g><path d="M209 100h26l-3-9h-20ZM209 210h26v8h-26Z" fill="url(#lgg)"/><circle cx="222" cy="81" r="9.5" fill="url(#lgo)" stroke="url(#lgg)" stroke-width="1.2"/><path d="M212 81h19M222 71.5a5 9.5 0 0 0 0 19a5 9.5 0 0 0 0-19" fill="none" stroke="#ffe9a8" stroke-opacity=".5" stroke-width=".8"/><text x="222" y="163" text-anchor="middle" font-size="15" font-weight="800" font-family="Georgia,serif" fill="#ffe9a8">J</text></svg>
+    <svg class="lg lg-sq" viewBox="0 0 240 260" aria-hidden="true"><path d="M50 118 120 204 190 118 178 108 120 180 62 108Z" fill="url(#lgg)" stroke="#6d5219" stroke-width=".8" stroke-linejoin="round"/><g stroke="#6d5219" stroke-width="1"><path d="M64.0 135.2 l3.6 -2.9"/><path d="M72.0 145.0 l3.6 -2.9"/><path d="M80.0 154.8 l3.6 -2.9"/><path d="M88.0 164.6 l3.6 -2.9"/><path d="M96.0 174.4 l3.6 -2.9"/><path d="M104.0 184.2 l3.6 -2.9"/><path d="M112.0 194.0 l3.6 -2.9"/><path d="M176.0 135.2 l-3.6 -2.9"/><path d="M168.0 145.0 l-3.6 -2.9"/><path d="M160.0 154.8 l-3.6 -2.9"/><path d="M152.0 164.6 l-3.6 -2.9"/><path d="M144.0 174.4 l-3.6 -2.9"/><path d="M136.0 184.2 l-3.6 -2.9"/><path d="M128.0 194.0 l-3.6 -2.9"/></g></svg>
+    <svg class="lg lg-leg a" viewBox="0 0 240 260" aria-hidden="true"><path d="M116 40h8l3 14-2 118-5 16-5-16-2-118Z" fill="url(#lgg)" stroke="#6d5219" stroke-width=".8"/><path d="M120 58v104" stroke="#fff6d6" stroke-opacity=".55" stroke-width="1"/></svg><svg class="lg lg-leg b" viewBox="0 0 240 260" aria-hidden="true"><path d="M116 40h8l3 14-2 118-5 16-5-16-2-118Z" fill="url(#lgg)" stroke="#6d5219" stroke-width=".8"/><path d="M120 58v104" stroke="#fff6d6" stroke-opacity=".55" stroke-width="1"/></svg><svg class="lg lg-hinge" viewBox="0 0 240 260" aria-hidden="true"><circle cx="120" cy="42" r="12" fill="url(#lgg)" stroke="#6d5219"/><circle cx="120" cy="42" r="5.5" fill="#08251c" stroke="#ffe9a8"/><path d="M117 30V21h6v9" fill="url(#lgg)" stroke="#6d5219" stroke-width=".8"/></svg>
+    <svg class="lg lg-eye" viewBox="0 0 240 260" aria-hidden="true"><path class="lg-lid" d="M88 112q32-27 64 0q-32 27-64 0Z" fill="#eafff7" stroke="url(#lgg)" stroke-width="2.4"/><circle cx="120" cy="112" r="11.5" fill="url(#lgi)" stroke="#0a5a43"/><circle cx="120" cy="112" r="4.8" fill="#02110c"/><circle cx="123.6" cy="108" r="2.1" fill="#fff"/></svg>
+    <div class="lg-sparks"><b style="--x:6%;--d:0.0s;--t:3.4s"></b><b style="--x:13%;--d:0.8s;--t:4.1s"></b><b style="--x:20%;--d:1.7s;--t:4.8s"></b><b style="--x:27%;--d:2.5s;--t:5.5s"></b><b style="--x:35%;--d:3.3s;--t:3.4s"></b><b style="--x:42%;--d:0.1s;--t:4.1s"></b><b style="--x:49%;--d:1.0s;--t:4.8s"></b><b style="--x:57%;--d:1.8s;--t:5.5s"></b><b style="--x:64%;--d:2.6s;--t:3.4s"></b><b style="--x:71%;--d:3.5s;--t:4.1s"></b><b style="--x:79%;--d:0.3s;--t:4.8s"></b><b style="--x:86%;--d:1.1s;--t:5.5s"></b><b style="--x:93%;--d:2.0s;--t:3.4s"></b></div>
+    <div class="lg-wave"></div><div class="lg-wave w2"></div>
+    <img class="lg-seal" src="seal.svg" alt="">
+  </div>
+  <div class="lodge-deg" aria-hidden="true"><i style="--n:0"><svg viewBox="0 0 32 32"><path d="M9 5h14M11 5v20M21 5v20M8 26h16M14.5 8v14M17.5 8v14"/></svg></i><i style="--n:1"><svg viewBox="0 0 32 32"><path d="M16 5 27 26H5ZM9.5 18h13M13 12h6"/></svg></i><i style="--n:2"><svg viewBox="0 0 32 32"><path d="M5 9 16 25 27 9"/><path d="M9 7l7 11 7-11"/></svg></i><i style="--n:3"><svg viewBox="0 0 32 32"><path d="M16 6 8 26M16 6l8 20M11 19h10"/><circle cx="16" cy="6" r="2"/></svg></i><i style="--n:4"><svg viewBox="0 0 32 32"><path d="M4 16q12-12 24 0q-12 12-24 0Z"/><circle cx="16" cy="16" r="3.4"/></svg></i></div>
+  <p class="lodge-text" id="lodge-text" role="status" aria-live="polite"></p>
+  <button class="lodge-hide" id="lodge-hide" data-i18n="lodge_hide">Свернуть</button>
 </div>
 
 <div class="toast hidden" id="toast" role="status" aria-live="polite">

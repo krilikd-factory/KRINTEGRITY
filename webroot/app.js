@@ -48,6 +48,25 @@
       rite_done: "Ритуал завершён — целостность восстановлена",
       rite_bg: "Ритуал продолжается в фоне — обновите через минуту",
       rite_stages: ["Освящение: таргеты…", "Освящение: keybox…", "Освящение: отпечаток…", "Освящение: патч…", "Освящение: сверка…"],
+      v_ready: "STRONG ГОТОВ", v_wait: "ДВИЖОК ЗАПУСКАЕТСЯ", v_google_fail: "GOOGLE НЕ ДАЛ STRONG", v_google_none: "GOOGLE ОТКЛОНИЛ",
+      d_confirmed: "Google подтвердил три галочки", d_ready: "Keybox, движок и отпечаток в порядке. Ответ Google ещё не сверен",
+      d_wait: "Движок подключается к keystore, проверю снова через несколько секунд",
+      r_engine_down: "Движок аттестации остановлен: DEVICE и STRONG сейчас не проходят. Нажмите «Освятить устройство»",
+      r_no_keybox: "Keybox не установлен: DEVICE и STRONG не пройдут", r_revoked: "Google отозвал keybox: нужен другой",
+      r_suspended: "Google приостановил keybox: нужен другой", r_expired: "Срок keybox истёк: нужен другой",
+      r_aosp: "Стоит программный keybox AOSP: только BASIC", r_keybox_bad: "Сертификат keybox не распознан",
+      r_no_pif: "Нет отпечатка устройства: примените профиль во вкладке «Движок»",
+      r_google_no_strong: "DEVICE проходит, STRONG нет. Попробуйте другой keybox", r_google_no_device: "Проходит только BASIC. Проверьте keybox и отпечаток",
+      r_google_none: "Google не засчитал ни одной галочки", r_fp_old: "Отпечаток, вероятно, устарел: обновите его и сверьте с Google",
+      r_crl_old: "Список отзыва Google старше суток: нужна сеть", 
+      gc_btn: "Сверить с Google", gc_sub: "Живой ответ Google через приложение Play Integrity API Checker. Настройки не меняются",
+      gc_confirm: "Откроется Play Integrity API Checker, модуль сам нажмёт Check и прочитает три галочки. Это займёт до минуты: не гасите экран и ничего не нажимайте. Потом вернитесь сюда.",
+      gc_no_app: "Установите Play Integrity API Checker из Play Store и повторите", gc_running: "Спрашиваю Google…", gc_error: "Ответ не прочитан. Повторите позже",
+      gc_ok: "Google: три галочки", gc_bad: "Google: полной аттестации нет",
+      gr_btn: "Сбросить данные Play services", gr_sub: "Крайняя мера. Обычно Google обновляет статус сам за несколько дней. Сам модуль данные не сбрасывает",
+      gr_confirm: "Внимание: удалятся ВСЕ данные Google Play services, а не только кэш.\n\n• выход из всех аккаунтов Google\n• карты Wallet придётся добавить заново\n• часы придётся сопрягать заново, иногда со сбросом\n• слетят настройки Google\n\nЧаще достаточно подождать 3–4 дня или нажать «Обновить Play/GMS». Продолжать, только если статус так и не вернулся.",
+      gr_go: "Сбросить данные", gr_not_needed: "Google подтверждает полную аттестацию, сброс не нужен", gr_fix_first: "Сначала устраните причину на главной карточке: сброс её не исправит",
+      gr_done: "Данные Play services сброшены", lodge_hide: "Свернуть", lodge_done: "Печать наложена",
       hero_loading: "Чтение состояния…",
       hero_nobridge: "Откройте WebUI через менеджер root (KernelSU/Magisk/APatch)",
       v_strong: "ПОЛНАЯ ЦЕЛОСТНОСТЬ", v_device: "ЦЕЛОСТНОСТЬ УСТРОЙСТВА",
@@ -174,6 +193,25 @@
       rite_done: "Rite complete — integrity restored",
       rite_bg: "Rite continues in background — refresh in a minute",
       rite_stages: ["Rite: targets…", "Rite: keybox…", "Rite: fingerprint…", "Rite: patch…", "Rite: verify…"],
+      v_ready: "STRONG READY", v_wait: "ENGINE IS STARTING", v_google_fail: "NO STRONG FROM GOOGLE", v_google_none: "REJECTED BY GOOGLE",
+      d_confirmed: "Google confirmed all three checks", d_ready: "Keybox, engine and fingerprint are fine. Google has not been asked yet",
+      d_wait: "The engine is attaching to keystore, checking again in a few seconds",
+      r_engine_down: "The attestation engine is stopped: DEVICE and STRONG do not pass now. Tap “Consecrate device”",
+      r_no_keybox: "No keybox installed: DEVICE and STRONG will not pass", r_revoked: "Google revoked the keybox: use another one",
+      r_suspended: "Google suspended the keybox: use another one", r_expired: "The keybox has expired: use another one",
+      r_aosp: "AOSP software keybox: BASIC only", r_keybox_bad: "The keybox certificate is not recognized",
+      r_no_pif: "No device fingerprint: apply a profile in the Engine tab",
+      r_google_no_strong: "DEVICE passes, STRONG does not. Try another keybox", r_google_no_device: "Only BASIC passes. Check the keybox and the fingerprint",
+      r_google_none: "Google granted none of the checks", r_fp_old: "The fingerprint has probably expired: update it and ask Google",
+      r_crl_old: "Google's revocation list is older than a day: network needed",
+      gc_btn: "Ask Google", gc_sub: "Google's live answer through the Play Integrity API Checker app. No setting is changed",
+      gc_confirm: "Play Integrity API Checker will open; the module taps Check by itself and reads the three marks. It takes up to a minute: keep the screen on and do not touch it. Then come back here.",
+      gc_no_app: "Install Play Integrity API Checker from the Play Store and try again", gc_running: "Asking Google…", gc_error: "No answer was read. Try again later",
+      gc_ok: "Google: three checks", gc_bad: "Google: attestation is not complete",
+      gr_btn: "Reset Play services data", gr_sub: "Last resort. Google usually refreshes the status by itself in a few days. The module never resets data on its own",
+      gr_confirm: "Warning: this deletes ALL data of Google Play services, not just the cache.\n\n• every Google account is signed out\n• Wallet cards have to be added again\n• a watch has to be paired again, sometimes after a wipe\n• Google settings are lost\n\nWaiting 3–4 days or “Refresh Play/GMS” is usually enough. Continue only if the status never came back.",
+      gr_go: "Reset data", gr_not_needed: "Google confirms full attestation, no reset is needed", gr_fix_first: "Fix the cause shown on the main card first: a reset will not help",
+      gr_done: "Play services data has been reset", lodge_hide: "Hide", lodge_done: "The seal is set",
       hero_loading: "Reading state…",
       hero_nobridge: "Open this WebUI from a root manager (KernelSU/Magisk/APatch)",
       v_strong: "FULL INTEGRITY", v_device: "DEVICE INTEGRITY",
@@ -306,12 +344,13 @@
     "zh-Hant": {"brand_sub":"認證會所","tab_overview":"總覽","tab_keybox":"Keybox","tab_engine":"引擎","tab_device":"裝置","rite":"祝聖裝置","rite_sub":"全面完整性儀式：目標 · keybox · 指紋 · 修補","rite_running":"正在舉行儀式…","rite_done":"儀式完成 — 完整性已復原","rite_bg":"儀式於背景繼續 — 請於一分鐘後重新整理","rite_stages":["儀式：目標…","儀式：keybox…","儀式：指紋…","儀式：修補…","儀式：驗證…"],"hero_loading":"正在讀取狀態…","hero_nobridge":"請從 Root 管理器（KernelSU/Magisk/APatch）開啟此 WebUI","v_strong":"完全完整性","v_device":"DEVICE 完整性","v_basic":"BASIC 完整性","v_none":"完整性尚未就緒","d_strong":"STRONG 可達成 — keybox 健康、引擎運作中","d_device":"DEVICE 已就緒 — 健康的 keybox 可解鎖 STRONG","d_basic":"基本層級；請設定 keybox 與指紋","d_need_pif":"BASIC — keybox 健康，但缺少指紋。套用裝置設定檔以取得 DEVICE/STRONG","d_none":"舉行儀式以設定防護","motto":"偉大建築師之印為真 — KRINTEGRITY 作證","ov_status":"防護狀態","ov_keybox":"Keybox","ov_engine":"認證引擎","ov_pif":"指紋（KriPIF）","ov_patch":"安全性修補","ov_updated":"已更新","kb_title":"認證 keybox","kb_state":"狀態","kb_source":"來源","kb_version":"版本","kb_validity":"憑證","kb_expires":"到期","kb_serial":"序號 №","kb_check":"檢查","kb_update":"更新 keybox","kb_auto_title":"Keybox 自動化","kb_auto_replace":"自動替換不健康的 keybox","kb_auto_replace_sub":"於儀式期間替換 AOSP／已撤銷／已到期者","kb_proactive":"主動更新","kb_proactive_sub":"排程器每小時檢查新鮮度","kb_store_title":"Keybox 儲存庫","kb_store_search":"依來源搜尋…","kb_store_hint":"按重新整理以載入目錄。","kb_store_empty":"找不到任何項目","kb_store_offline":"目錄無法使用（離線？）","kb_store_apply":"套用","kb_store_current":"使用中","takr_title":"全新 keybox","takr_sub":"最新鮮硬體 keybox 的目錄。內嵌頁面會通過 Cloudflare 檢查；你挑選的 keybox 會自動下載並安裝。","takr_open":"開啟目錄","takr_loading":"正在載入儲存庫…","takr_installing":"正在安裝 keybox…","takr_done":"已從目錄安裝 keybox","takr_err":"無法取得 keybox","takr_offline":"無網路","takr_hint":"連結僅能使用一次 — 請重新開啟儲存庫並再次挑選 keybox。","en_pif_device":"Pixel 裝置","en_pif_device_apply":"套用裝置","en_pif_device_reload":"重新整理清單","pif_device_auto":"自動（隨機 Pixel）","pif_device_hint":"重新整理清單後再挑選機型","pif_sheet_title":"Pixel 裝置","pif_sheet_sub":"KriPIF 會偽裝所選 Pixel 的設定檔。“自動”會在每次儀式隨機挑選一台全新的 Pixel。","toast_kb_applied":"已選擇 keybox — 套用中","toast_pif_device":"裝置設定檔套用中","toast_loading":"載入中…","en_title":"認證引擎","en_auto":"自動","en_auto_sub":"建議","en_teesim_sub":"軟體 TEE","en_ts_sub":"硬體","en_note":"即使硬體 TEE 損壞（teeBroken），KriKey 仍可取得 STRONG。重新開機後套用。","en_pif_title":"KriPIF","en_pif_model":"裝置設定檔","en_pif_update":"更新指紋","en_auto_title":"自動化","en_auto_target":"應用程式自動鎖定","en_auto_target_sub":"新應用程式會自動受保護","en_autopif":"自動更新指紋","en_autopif_sub":"每日一次全新 Pixel 設定檔","en_scheduler":"背景排程器","en_scheduler_sub":"監看 keybox、目標與指紋","dv_title":"裝置","dv_android":"Android","dv_kernel":"核心","dv_root":"Root","dv_patch":"安全性修補","dv_profile":"KriPIF 設定檔","dv_engine":"引擎","dv_module":"KRINTEGRITY","dv_diag":"診斷","dv_copy":"複製","dv_logs":"日誌","dv_credits":"作者同修會","cancel":"取消","confirm":"確認","close":"關閉","run":"執行","st_installed":"已安裝","st_missing":"缺少","st_aosp":"AOSP（請替換）","kb_expires_soon":"Keybox 即將到期 —","st_revoked":"已撤銷","st_expired":"已到期","st_softban":"軟封鎖","st_valid":"健康","st_on":"開","st_off":"關","st_none":"無","st_valid_cert":"有效","st_invalid_cert":"無效","e_auto":"自動","e_teesim":"KriKey","e_trickystore":"KriKey","toast_saved":"已儲存","toast_reboot":"重新開機後套用","toast_copied":"已複製到剪貼簿","toast_copyfail":"複製失敗","toast_err":"錯誤 — 請查看日誌","toast_done":"完成","toast_nonet":"無網路","logs_title":"儀式日誌","kb_fresh_title":"最新 keybox","kb_fresh_sub":"最多 5 個最新的 — 點按套用。","patch_title":"安全性修補程式","patch_spoof":"偽裝安全性修補程式","patch_spoof_sub":"否則使用裝置的真實修補程式","patch_src":"日期來源","patch_device":"裝置","patch_device_sub":"build.prop","patch_bulletin":"公告","patch_bulletin_sub":"最新 Pixel","patch_synth":"合成","patch_synth_sub":"本月","patch_manual":"自訂日期 (YYYY-MM-DD)","patch_apply":"設定","patch_note":"舉行儀式時，修補程式會從所選來源設定。「自訂日期」會立即為使用中的引擎寫入固定值。","toast_patch_set":"修補程式已設定 — 套用中","toast_patch_bad":"日期無效（需 YYYY-MM-DD）"}
   };
   var LANG = "ru";
-  function t(k) { return (I18N[LANG] && I18N[LANG][k]) || (I18N.ru[k]) || k; }
+  function t(k) { return (I18N[LANG] && I18N[LANG][k]) || I18N.en[k] || I18N.ru[k] || k; }
   function applyI18n() {
     document.documentElement.lang = LANG;
     $$("[data-i18n]").forEach(function (el) {
       var k = el.getAttribute("data-i18n");
       if (I18N[LANG] && I18N[LANG][k] != null) el.textContent = I18N[LANG][k];
+      else if (I18N.en[k] != null) el.textContent = I18N.en[k];
     });
     $$("[data-i18n-ph]").forEach(function (el) {
       var k = el.getAttribute("data-i18n-ph");
@@ -400,6 +439,7 @@
         S.keybox = st.keybox || null;
         S.keystore = st.keystore || null;
         S.modules = st.modules || null;
+        S.integrity = st.integrity || null;
         S.config = st.config || {};
         S.config_ts = st.config_ts || 0;
         return true;
@@ -590,8 +630,8 @@
     var ver = computeVerdict();
 
     // ---- hero
-    var hero = $("hero");
-    hero.classList.remove("tone-ok", "tone-warn", "tone-down", "tone-neutral");
+    var hero = $("hero"), live = S.integrity;
+    hero.classList.remove("tone-ok", "tone-warn", "tone-down", "tone-neutral", "tone-ready");
     var verdictKey, descKey, tone;
     if (!BRIDGE_OK) {
       verdictKey = "v_none"; descKey = "hero_nobridge"; tone = "tone-warn";
@@ -613,9 +653,26 @@
     } else {
       verdictKey = "v_none"; descKey = "d_none"; tone = "tone-down";
     }
+    // The live state (features/live_status.sh) decides once it exists: it knows whether the
+    // engine works right now and what Google itself answered. The snapshot above is the fallback.
+    var chips = null, descText = t(descKey), G = (live && live.google) || {};
+    if (BRIDGE_OK && !live && verdictKey === "v_strong") { verdictKey = "v_ready"; tone = "tone-ready"; descText = t("d_ready"); chips = ["ready", "ready", "ready"]; }
+    if (BRIDGE_OK && live && live.level) {
+      var why = live.reason ? t("r_" + live.reason) : "";
+      if (live.level === "strong") { verdictKey = "v_strong"; tone = "tone-ok"; descText = t("d_confirmed"); chips = ["ok", "ok", "ok"]; }
+      else if (live.level === "ready") { verdictKey = "v_ready"; tone = "tone-ready"; descText = why || t("d_ready"); chips = ["ready", "ready", "ready"]; }
+      else if (live.level === "wait") { verdictKey = "v_wait"; tone = "tone-neutral"; descText = t("d_wait"); chips = ["ready", "warn", "warn"]; }
+      else if (live.level === "await") { verdictKey = "v_await"; tone = "tone-neutral"; descText = t("d_await"); chips = ["ready", "off", "off"]; }
+      else if (live.confirmed) {
+        verdictKey = live.level === "none" ? "v_google_none" : "v_google_fail";
+        tone = live.level === "device" ? "tone-warn" : "tone-down"; descText = why;
+        chips = [G.basic, G.device, G.strong].map(function (x) { return x === "Pass" ? "ok" : "off"; });
+      } else { verdictKey = "v_basic"; tone = "tone-down"; descText = why; chips = ["ready", "off", "off"]; }
+      if (live.confirmed && G.ts) descText += " · " + relTime(G.ts);
+    }
     hero.classList.add(tone);
     var hv = $("hero-verdict"); hv.classList.remove("sk"); hv.textContent = t(verdictKey);
-    $("hero-desc").textContent = t(descKey);
+    if (!hero.classList.contains("rite-active")) $("hero-desc").textContent = descText;
     // BASIC integrity does not need the attestation engine: boot-state props and
     // root hiding apply from boot, so BASIC can already pass before the rite (the
     // real Play Integrity verdict confirms MEETS_BASIC_INTEGRITY pre-rite). Show it
@@ -624,12 +681,13 @@
     setChip("chip-basic", ver.basic);
     setChip("chip-device", ver.consecrated ? ver.device : "off");
     setChip("chip-strong", ver.consecrated ? ver.strong : "off");
+    if (chips) { setChip("chip-basic", chips[0]); setChip("chip-device", chips[1]); setChip("chip-strong", chips[2]); }
 
     // The masonic creed asserts "the Seal holds true — KRINTEGRITY bears witness".
     // That is a claim of active attestation, so hide it until the device is
     // consecrated; a fresh install shows the awaiting hero and the Rite button.
     var creedEl = document.querySelector(".creed");
-    if (creedEl) creedEl.style.display = ver.consecrated ? "" : "none";
+    if (creedEl) creedEl.style.display = (live && live.level ? /^(strong|ready)$/.test(live.level) : ver.consecrated) ? "" : "none";
 
     // ---- keybox health warning on the main page (revoked / expired / AOSP / expiring soon)
     var hwEl = $("hero-warn");
@@ -640,10 +698,11 @@
       // consecrated state. Before the rite the Overview stays on the calm
       // "awaiting consecration" hero and raises no keybox alarm.
       if (BRIDGE_OK && kb.installed && ver.consecrated) {
-        if (kb.revoked) hwMsg = t("hw_revoked");
+        if (live && live.level) { /* the card itself names the fault */ }
+        else if (kb.revoked) hwMsg = t("hw_revoked");
         else if (kb.expired) hwMsg = t("hw_expired");
         else if (kb.aosp) hwMsg = t("hw_aosp");
-        else if (kb.expires_soon && kb.expires_at) hwMsg = t("kb_expires_soon") + " " + fmtDate(kb.expires_at);
+        if (!hwMsg && !kb.expired && kb.expires_soon && kb.expires_at) hwMsg = t("kb_expires_soon") + " " + fmtDate(kb.expires_at);
       }
       hwEl.hidden = !hwMsg;
       hwEl.textContent = hwMsg;
@@ -652,10 +711,11 @@
     // ---- overview card
     setText("ov-keybox", keyboxSummary(kb), kb.installed ? (ver.kbHealthy ? "good" : "warn") : "bad");
     var eng = String(cfg("keystore_manager", "auto"));
-    setText("ov-engine", lodgeName(), ver.engineActive ? "good" : "warn");
+    setText("ov-engine", lodgeName(), (live && live.engine ? live.engine === "running" : ver.engineActive) ? "good" : "warn");
     setText("ov-pif", info.pif_model || t("st_none"), ver.pif ? "good" : "warn");
     setText("ov-patch", info.security_patch || "—");
-    if (S.config_ts) $("ov-updated").textContent = t("ov_updated") + " " + relTime(S.config_ts);
+    var seen = (live && live.checked_at) || S.config_ts;
+    if (seen) $("ov-updated").textContent = t("ov_updated") + " " + relTime(seen);
 
     // ---- keybox view
     var kbState = $("kb-state");
@@ -754,8 +814,9 @@
 
   function setChip(id, state) {
     var el = $(id); if (!el) return;
-    el.classList.remove("on", "warn", "off");
+    el.classList.remove("on", "warn", "off", "ready");
     if (state === "ok") el.classList.add("on");
+    else if (state === "ready") el.classList.add("ready");
     else if (state === "warn") el.classList.add("warn");
     else el.classList.add("off");
   }
@@ -883,7 +944,71 @@
   }
 
   /* --------------------------------------------------------------- actions */
-  function refresh() { return loadState().then(render); }
+  function refresh() { return loadState().then(render).then(function () { return liveCheck(true); }); }
+
+  // Re-check the state now instead of trusting the snapshot written at boot: on open, on return
+  // to the page and every minute while the overview is visible. The local pass takes no network;
+  // the revocation list is refreshed in the background once an hour.
+  var waits = 0, liveBusy = false, liveLast = 0, netLast = 0;
+  function liveCheck(force) {
+    if (!BRIDGE_OK || liveBusy || document.hidden) return Promise.resolve();
+    if ($("btn-rite").classList.contains("busy")) return Promise.resolve();
+    if (!force && Date.now() - liveLast < 55000) { render(); return Promise.resolve(); }
+    liveBusy = true;
+    return run("sh " + MOD + "/features/live_status.sh >/dev/null 2>&1").then(loadState).then(render).then(function () {
+      liveBusy = false; liveLast = Date.now();
+      var live = S.integrity || {};
+      waits = live.level === "wait" ? waits + 1 : 0;
+      if (waits > 0 && waits < 6) window.setTimeout(function () { liveCheck(true); }, 8000);
+      if (Date.now() / 1000 - (live.crl_ts || 0) > 3600 && Date.now() - netLast > 600000) {
+        netLast = Date.now();
+        run("(setsid sh " + MOD + "/features/live_status.sh --fresh >/dev/null 2>&1 &)");
+        [6000, 15000, 30000].forEach(function (ms) { window.setTimeout(function () { loadState().then(render); }, ms); });
+      }
+    }, function () { liveBusy = false; });
+  }
+
+  // The outcome is written by features/google_check.sh; the page is usually hidden meanwhile.
+  var gcSince = 0;
+  function pollGoogle() {
+    if (!gcSince) return;
+    readJSON(JSON_DIR + "/google_check.json").then(function (r) {
+      var btn = $("btn-google");
+      if (r && r.ts >= gcSince && r.state !== "running") {
+        gcSince = 0; setBusy(btn, false);
+        if (r.state === "done") toast(t(r.detail === "Pass Pass Pass" ? "gc_ok" : "gc_bad"), r.detail === "Pass Pass Pass" ? "" : "err");
+        else toast(t(r.state === "no_app" ? "gc_no_app" : "gc_error"), "err");
+        loadState().then(render);
+      } else if (Date.now() / 1000 - gcSince > 240) {
+        gcSince = 0; setBusy(btn, false); toast(t("gc_error"), "err");
+      } else window.setTimeout(pollGoogle, 2500);
+    });
+  }
+  function askGoogle() {
+    var btn = $("btn-google");
+    if (!BRIDGE_OK || btn.classList.contains("busy")) return;
+    run("pm path gr.nikolasspyr.integritycheck >/dev/null 2>&1 && echo yes").then(function (r) {
+      if ((r.stdout || "").indexOf("yes") < 0) { toast(t("gc_no_app"), "err"); return; }
+      confirmSheet(t("gc_btn"), t("gc_confirm"), t("gc_btn")).then(function (ok) {
+        if (!ok) return;
+        setBusy(btn, true); gcSince = Math.floor(Date.now() / 1000);
+        run("(setsid sh " + MOD + "/features/google_check.sh >/dev/null 2>&1 &)");
+        window.setTimeout(pollGoogle, 4000);
+      });
+    });
+  }
+
+  function resetGms(btn) {
+    var live = S.integrity || {};
+    if (live.confirmed && live.level === "strong") { toast(t("gr_not_needed")); return; }
+    if (live.level && live.level !== "ready" && !live.confirmed) { toast(t("gr_fix_first"), "err"); return; }
+    confirmSheet(t("gr_btn"), t("gr_confirm"), t("gr_go")).then(function (ok) {
+      if (!ok) return;
+      featureRun(btn, "sh " + MOD + "/features/gms_reset.sh --confirmed 2>&1", t("gr_done"), {
+        okCheck: function (r) { return (r.stdout || "").indexOf("GMS_RESET=done") >= 0; }
+      });
+    });
+  }
 
   // ---- Masonic rite sound (synthesized, no asset shipped; offline-safe) --------
   // A deep temple bell struck once, then a slowly-swelling open chord (root · fifth
@@ -934,6 +1059,27 @@
     } catch (e) { /* never let sound break the rite */ }
   }
 
+  // The lodge: a full-screen scene over the page while the rite runs. All of its movement is
+  // transform and opacity on whole layers, so it keeps running while the bridge is busy.
+  var lodgeTimer = 0;
+  function lodge(state) {
+    var el = $("lodge"); if (!el) return;
+    window.clearTimeout(lodgeTimer);
+    if (state === "open") { el.hidden = false; el.className = "lodge"; void el.offsetWidth; el.classList.add("in"); return; }
+    if (el.hidden) return;
+    if (state === "seal") {
+      el.classList.add("sealed"); $("lodge-text").textContent = t("lodge_done"); el.setAttribute("data-step", "5");
+      lodgeTimer = window.setTimeout(function () { lodge("hide"); }, 2300);
+      return;
+    }
+    el.classList.remove("in");
+    lodgeTimer = window.setTimeout(function () { el.hidden = true; el.className = "lodge"; }, 420);
+  }
+  function lodgeStep(n, text) {
+    var el = $("lodge"); if (!el) return;
+    el.setAttribute("data-step", String(n)); $("lodge-text").textContent = text;
+  }
+
   function doRite() {
     var btn = $("btn-rite");
     if (btn.classList.contains("busy")) return;
@@ -941,6 +1087,7 @@
     playRiteSound();   // masonic consecration tone, on the user's tap (gesture-allowed)
     var hd = $("hero-desc"), bar = $("rite-progress"), hero = $("hero");
     if (hero) hero.classList.add("rite-active");   // ignite the consecration aura
+    lodge("open");
     if (bar) { bar.hidden = false; bar.setAttribute("data-step", "1"); }
     // The rite is one long shell pipeline with no streamed progress, so cycle
     // the accompanying caption through its real stages and light one masonic
@@ -949,21 +1096,24 @@
     var stages = t("rite_stages"); if (!stages || !stages.length) stages = [t("rite_running")];
     var si = 0;
     if (hd) hd.textContent = stages[0];
+    lodgeStep(1, stages[0]);
     var timer = window.setInterval(function () {
       si = Math.min(si + 1, stages.length - 1);
       if (hd) hd.textContent = stages[si];
       if (bar) bar.setAttribute("data-step", String(Math.min(si + 1, 5)));
+      lodgeStep(Math.min(si + 1, 5), stages[si]);
     }, 1500);
     var started = Date.now();
-    var MIN_RITE_MS = 2600;                         // keep the aura lit long enough to be seen
-    function stopNow() {
+    var MIN_RITE_MS = 7600;                         // every degree of the lodge is shown once
+    function stopNow(ok) {
+      lodge(ok ? "seal" : "hide");
       window.clearInterval(timer);
       if (bar) { bar.hidden = true; bar.setAttribute("data-step", "0"); }
       if (hero) hero.classList.remove("rite-active");
     }
-    function finish(after) {
+    function finish(after, ok) {
       var wait = MIN_RITE_MS - (Date.now() - started); if (wait < 0) wait = 0;
-      window.setTimeout(function () { stopNow(); after(); }, wait);
+      window.setTimeout(function () { stopNow(ok); after(); }, wait);
     }
     // Paint the ignited aura to the compositor BEFORE the synchronous bridge call,
     // so the animation runs through the long exec instead of only flashing at the end.
@@ -988,7 +1138,7 @@
         }
         else toast(t("toast_err"), "err");
         refresh();
-      });
+      }, r.code === 0 || (r.stdout || "").indexOf("pipeline completed") >= 0);
     }, function () { finish(function () { setBusy(btn, false); toast(t("toast_err"), "err"); }); });
     });
   }
@@ -1536,6 +1686,7 @@
     var L = [];
     L.push("KRINTEGRITY " + (info.version || "V1"));
     L.push("verdict: " + (ver.strong === "ok" ? "STRONG" : (ver.device === "ok" ? "DEVICE" : "BASIC")));
+    if (S.integrity) L.push("live: " + S.integrity.level + (S.integrity.reason ? " (" + S.integrity.reason + ")" : "") + " engine=" + S.integrity.engine + (S.integrity.confirmed ? " google=confirmed" : " google=not-asked"));
     L.push("android: " + (info.android || "?") + "  kernel: " + (info.kernel || "?"));
     L.push("root: " + (info.root || "?") + " " + (info.root_sol || ""));
     L.push("patch: " + (info.security_patch || "?"));
@@ -1757,6 +1908,9 @@
     $("btn-pif-update").addEventListener("click", function () {
       featureRun($("btn-pif-update"), "sh " + MOD + "/features/pif.sh 2>&1", t("toast_done"));
     });
+    $("btn-google").addEventListener("click", askGoogle);
+    $("btn-gms-reset").addEventListener("click", function () { resetGms(this); });
+    $("lodge-hide").addEventListener("click", function () { lodge("hide"); });
     var gmsBtn = $("btn-gms-refresh");
     if (gmsBtn) gmsBtn.addEventListener("click", function () {
       confirmSheet(t("en_gms_refresh"), t("gms_confirm"), t("en_gms_refresh")).then(function (ok) {
@@ -1925,6 +2079,9 @@
       return loadState();
     }).then(function (ok) {
       render(); loadSetup(); loadCredits().then(render);
+      nextPaint().then(function () { return liveCheck(true); });
+      document.addEventListener("visibilitychange", function () { if (!document.hidden) { pollGoogle(); liveCheck(false); } });
+      window.setInterval(function () { if (!$("v-overview").hidden) liveCheck(false); }, 60000);
       // Self-heal: the bridge works but there is no snapshot yet (the boot
       // pipeline did not finish, or the module was just updated). Rebuild the
       // read-only producers live and reload, so the UI shows real device data

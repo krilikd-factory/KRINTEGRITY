@@ -169,6 +169,7 @@ integrity_tuner.sh — KRINTEGRITY attestation sweep-solver (on-device, root)
                      перезагрузки (ты вводишь пароль), пока не будет 3 зелёных в Play Integrity
   --abort            прервать --solve: снять boot-хуки, вернуть исходный движок, очистить статус
   --diag             однократная диагностика нажатия Check (что видит скрипт + тап) и выход
+  --verdict          один живой вердикт Google (BASIC DEVICE STRONG) без изменений настроек
   --check-keyboxes   проверить КАЖДЫЙ keybox на СЕРВЕРНЫЙ блок Google (текущий движок, без ребутов):
                      импорт → свежая переаттестация → одна живая проверка Play Integrity → вердикт.
                      Ловит keybox, которые локально «годны/STRONG-ready», но Google отклоняет DEVICE.
@@ -212,6 +213,7 @@ while [ $# -gt 0 ]; do
         --resume) MODE="resume"; shift ;;
         --abort) MODE="abort"; shift ;;
         --diag) MODE="diag"; shift ;;
+        --verdict) MODE="verdict"; shift ;;
         --check-keyboxes|--check-kb) MODE="checkkb"; shift ;;
         --engines) ENGINES="$2"; shift 2 ;;
         --minutes) MAX_MIN="$2"; shift 2 ;;
@@ -243,7 +245,10 @@ done
 # ---------------------------------------------------------------------------------------------
 # logging / helpers
 # ---------------------------------------------------------------------------------------------
-mkdir -p "$OUTDIR" "$STATE" 2>/dev/null
+# A single verdict leaves nothing on shared storage: apps can see /sdcard.
+[ "$MODE" = verdict ] && OUTDIR="$SPECTER/log/verdict"
+mkdir -p "$OUTDIR" 2>/dev/null
+[ "$MODE" = verdict ] || mkdir -p "$STATE" 2>/dev/null
 STAMP="$(date +%Y%m%d-%H%M%S 2>/dev/null || echo run)"
 LOG="$OUTDIR/tuner-$STAMP.log"
 
@@ -1112,6 +1117,19 @@ if [ "$MODE" = "abort" ]; then
     restore_keybox
     st_set status aborted
     log "[i] Решатель прерван. Состояние: $STATE/state. Для полной очистки: rm -rf $STATE"
+    exit 0
+fi
+
+# ---------------------------------------------------------------------------------------------
+# --verdict  (one live reading, no setting is touched)
+# ---------------------------------------------------------------------------------------------
+if [ "$MODE" = "verdict" ]; then
+    pm path "$PI_PKG" >/dev/null 2>&1 || { echo "VERDICT ERR no_app"; exit 1; }
+    rm -f "$OUTDIR"/dump-* "$OUTDIR"/shot-* "$OUTDIR"/tuner-* 2>/dev/null
+    am force-stop "$PI_PKG" >/dev/null 2>&1    # marks of an earlier check must not be read as new
+    POLL_MAX=60
+    echo "VERDICT $(check_pi | tail -n1)"
+    as_shell "input keyevent KEYCODE_HOME" >/dev/null 2>&1
     exit 0
 fi
 

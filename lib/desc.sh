@@ -71,7 +71,7 @@ refresh_module_description() {
   # invites consecration rather than flagging the engine as broken.
   if [ -n "${SPECTER_DIR:-}" ] && [ ! -f "$SPECTER_DIR/.consecrated" ]; then
     _problems="🔑 KRINTEGRITY · $L_AWAIT"
-  elif [ "$KSM" = "none" ]; then
+  elif [ "$KSM" = "none" ] || grep -q '"reason":"engine_down"' "$_desc_root/webroot/json/integrity.json" 2>/dev/null; then
     _problems="🚨 KRINTEGRITY · $L_ENGINE"
   fi
 
@@ -137,7 +137,14 @@ refresh_module_description() {
         # check (use diagnostics/integrity_tuner.sh for the ground truth). So the card
         # says "STRONG-ready", never a bare "STRONG" that would contradict a BASIC-only
         # verdict in the PI checker.
-        _new_desc="🔑 $_lodge · $L_VALID${_kb_strong:+ · 🏅 STRONG-ready} · 🛡️ $_patch"
+        # When Google itself has answered (features/google_check.sh), its answer leads.
+        case "$(sed -n 's/.*"reason":"\([^"]*\)","confirmed":\([a-z]*\).*/\1:\2/p' "$_desc_root/webroot/json/integrity.json" 2>/dev/null)" in
+          google_no_strong:*) _new_desc="🔑 $_lodge · ⚠️ Google: DEVICE ✓ STRONG ✗ · 🛡️ $_patch" ;;
+          google_no_device:*) _new_desc="🔑 $_lodge · ❌ Google: DEVICE ✗ STRONG ✗ · 🛡️ $_patch" ;;
+          google_none:*)      _new_desc="🔑 $_lodge · ❌ Google: BASIC ✗ · 🛡️ $_patch" ;;
+          :true)              _new_desc="🔑 $_lodge · $L_VALID · 🏅 STRONG ✓ · 🛡️ $_patch" ;;
+          *)                  _new_desc="🔑 $_lodge · $L_VALID${_kb_strong:+ · 🏅 STRONG-ready} · 🛡️ $_patch" ;;
+        esac
       fi
     else
       _new_desc="🔑 $_lodge · $L_MISSING · 🛡️ $_patch"

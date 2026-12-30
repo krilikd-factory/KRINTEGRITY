@@ -2,18 +2,19 @@
 # features/play_report.sh — end-of-rite Google Play re-attestation + report.
 #
 # Owner request: at the very end of the rite (1) report the live Google Play /
-# GMS state, and (2) force Play Integrity to re-evaluate, so that reopening the
-# Play Store asks to sign in again — the visible proof that the fix took.
+# GMS state, and (2) make Play Integrity evaluate the device again.
 #
-# Re-attest = force-stop GMS/Play + `pm clear com.android.vending` (Play Store
-# data) + clear the GMS *cache* (DroidGuard). Only the Play Store's own data and
-# the GMS cache are touched; the Google account and the Wear OS (Galaxy Watch)
-# pairing live in GMS *data*, which is left intact. Governed by
-# toggle_action_play_reattest (default 1); the report is always written. The
-# clear is skipped on first boot (nothing set up yet) — report only.
+# Re-attest = force-stop GMS/Play + clear their *cache* (DroidGuard). Data is kept:
+# accounts, Wallet and the watch pairing live in the GMS data, the settings of the
+# Play Store in its own. The Play Store data is cleared only when Google itself
+# answered that the attestation is incomplete with the current keybox and
+# fingerprint (lib/integrity.sh). Governed by toggle_action_play_reattest
+# (default 1); the report is always written. Nothing is cleared on first boot.
 : # no `set -e`: always finish and write the report
 MODDIR=${0%/*}
 . "$MODDIR/../lib/common.sh"
+. "$MODDIR/../lib/integrity.sh"
+detect_keystore_manager
 
 OUT="${SPECTER_PLAY_REPORT:-$MODDIR/../webroot/json/play_report.json}"
 GMS=com.google.android.gms
@@ -41,20 +42,23 @@ unset _p
 _reattest=$(cfg_get toggle_action_play_reattest 1)
 _did=skipped
 if [ "$_reattest" != "0" ] && [ "$_first_boot" = "0" ]; then
-  log_i "PLAY" "Re-attest: force-stop GMS/Play, clear Play Store data + GMS cache"
+  log_i "PLAY" "Re-attest: force-stop GMS/Play, clear their cache"
   for _pid in $(pgrep -f 'droidguard\|com\.google\.android\.gms\b' 2>/dev/null); do kill -9 "$_pid" 2>/dev/null || true; done
   unset _pid
   am force-stop "$GMS" >/dev/null 2>&1 || true
   am force-stop "$VENDING" >/dev/null 2>&1 || true
-  # Play Store data -> re-login + re-attest on next open (Wear pairing is in GMS data, untouched).
-  _pkg_on "$VENDING" && pm clear "$VENDING" >/dev/null 2>&1 || true
+  if integrity_google_failed && _pkg_on "$VENDING"; then
+    log_i "PLAY" "Play Store: Google reported incomplete attestation, clearing the store data"
+    pm clear "$VENDING" >/dev/null 2>&1 || true
+  fi
   # GMS cache only (DroidGuard), never GMS data.
-  for _d in "/data/data/$GMS/cache" "/data/data/$GMS/code_cache" "/data/data/$GMS/app_dg_cache" "/data/data/$GMS/files/dg_cache"; do
+  for _d in "/data/data/$GMS/cache" "/data/data/$GMS/code_cache" "/data/data/$GMS/app_dg_cache" "/data/data/$GMS/files/dg_cache" \
+            "/data/data/$VENDING/cache" "/data/data/$VENDING/code_cache"; do
     [ -d "$_d" ] && rm -rf "$_d" 2>/dev/null || true
   done
   unset _d
   _did=done
-  log_i "PLAY" "Re-attest complete — reopen Play Store; it will ask to sign in again"
+  log_i "PLAY" "Re-attest complete, accounts and data kept"
 elif [ "$_first_boot" = "1" ]; then
   _did=first_boot_skip
   log_i "PLAY" "First boot — reporting Play/GMS state only (no re-attest clear)"

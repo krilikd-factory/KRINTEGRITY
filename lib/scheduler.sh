@@ -133,6 +133,7 @@ while true; do
   _now=$(date +%s 2>/dev/null || echo "0")
 
   for _task_line in keybox_watch:keybox_watch.sh:3600:toggle_keybox_info \
+                    live_status:live_status.sh:900:toggle_keybox_info \
                     auto_target:auto_target.sh:300:toggle_auto_target \
                     hma:hma.sh:21600:toggle_auto_hma \
                     autopif:pif.sh:86400:toggle_autopif; do
@@ -174,6 +175,8 @@ while true; do
       _task_rc=0
       if [ "$_name" = "hma" ]; then
         sh "$MODDIR/features/$_script" >"$SPECTER_DIR/log/sched_${_name}.log" 2>&1 || _task_rc=$?
+      elif [ "$_name" = "live_status" ]; then
+        sh "$MODDIR/features/$_script" --watch >"$SPECTER_DIR/log/sched_${_name}.log" 2>&1 || _task_rc=$?
       else
         sh "$MODDIR/features/$_script" >"$SPECTER_DIR/log/sched_${_name}.log" 2>&1 || _task_rc=$?
       fi

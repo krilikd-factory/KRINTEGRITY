@@ -164,35 +164,19 @@ _force_keybox=$(cfg_get toggle_action_force_keybox 0)
   fi
   unset _ki
 
-  # Google Play re-attestation + report (owner request): the final rite step
-  # reports the live Play/GMS state and, off first boot, force-stops GMS/Play and
-  # clears Play Store data so the next Play open re-runs the integrity check and
-  # asks to sign in again — the visible proof the fix took. Governed by
-  # toggle_action_play_reattest (default 1); account + Wear pairing are preserved.
+  # Google Play: report the state and let Play Integrity re-attest from a clean cache. The data
+  # of Play services is never cleared here: that signs the accounts out, drops Wallet cards and
+  # unpairs a watch. It is only offered in the WebUI (features/gms_reset.sh), with a warning.
   if _feature_should_run "play_report" 1; then
     log_u "ACTION" ""
     log_u "ACTION" "-> Google Play:"
     SPECTER_FIRST_BOOT=$_first_boot sh "$MODDIR/features/play_report.sh" || log_w "ACTION" "Play report failed"
   fi
 
-  # One-time only, on the FIRST consecration rite: fully clear Play services so it
-  # drops the stale "not certified" verdict and re-attests on the new chain (makes
-  # Wallet show "phone meets security standards"). Marker-gated inside the script —
-  # it fires exactly once, ever; every later rite skips it and the cache-only
-  # refresh above is all that runs. Signs Google accounts out that one time.
-  if _feature_should_run "firstboot_gms_clear" 1; then
-    # Gate the one-time full clear (it signs Google accounts out) on a valid
-    # device fingerprint actually being present. If the PIF step wrote no usable
-    # profile, a full GMS wipe only signs the user out and leaves Play with an
-    # empty verdict — every check red, nothing new to attest (the reported
-    # "pinned device + Освятить -> всё красное" state). Skip it; the marker stays
-    # unset so a later rite runs it once a real fingerprint is in place.
-    if _pif_validate_fingerprint; then
-      sh "$MODDIR/features/gms_firstclear.sh" || log_w "ACTION" "one-time Play re-cert skipped"
-    else
-      log_w "ACTION" "One-time Play re-cert deferred: no valid device fingerprint yet (not signing Google out for nothing)"
-    fi
-  fi
+  # The rite changed what Google evaluates: an earlier verdict no longer counts.
+  rm -f "$SPECTER_DIR/google_verdict" 2>/dev/null || true
+  # The main card shows what is true after the rite, not what was true at boot.
+  sh "$MODDIR/features/live_status.sh" >/dev/null 2>&1 || true
 
   write_webui_state
   # Build the setup snapshot in a detached background process; the WebUI

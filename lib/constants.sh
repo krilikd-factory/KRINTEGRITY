@@ -54,7 +54,6 @@ pif_module_id() {
 : "${GMS_PROPS_FILE:=/data/system/gms_certified_props.json}"
 : "${BACKUP_DIR:=$SPECTER_DIR/backup}"
 # Stamped once the first-boot GMS data clear has run, so later fixes skip it.
-: "${GMS_FIRSTCLEAR_MARKER:=$SPECTER_DIR/.gms_firstclear_done}"
 
 pif_prop_for_module() {
   case "$1" in
@@ -291,11 +290,6 @@ cfg_set() {
 }
 
 # gms_clear_data:0 — per-fix pm clear of GMS data (off: keeps login/Wallet/watch).
-# firstboot_gms_clear:1 — ONE pm clear of com.google.android.gms AFTER the first
-#   install's pipeline, so Play/Wallet drop the stale "device not certified" verdict
-#   and re-evaluate on the new attestation (shows "phone meets security standards").
-#   It logs the accounts out once; cards + Bluetooth watch are re-added after. Runs
-#   exactly once (guarded by $SPECTER_DIR/.gms_firstclear_done); later fixes never clear.
 # patch_pin_mode: device (use the device's own build.prop patch) | fixed (use patch_pin_date).
 SPECTER_TOGGLE_DEFAULTS="
 toggle_prop_handler:1 toggle_boot_state_props:1 toggle_bootmode_spoof:1
@@ -316,7 +310,6 @@ toggle_action_force_keybox:0
 toggle_action_security_patch_device:1 toggle_action_security_patch_bulletin:1
 toggle_action_security_patch_synthetic:1
 toggle_action_gms_force_stop:1 toggle_action_gms_clear_data:0
-toggle_firstboot_gms_clear:1
 patch_pin_mode:device patch_pin_date:
 toggle_auto_hma:0
 hma_scope_mode:detectors hma_prune_non_detectors:0

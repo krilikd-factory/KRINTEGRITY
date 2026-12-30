@@ -1,13 +1,14 @@
 <p align="center"><img src="https://raw.githubusercontent.com/krilikd-factory/KRINTEGRITY/main/docs/assets/social-preview.png" alt="KRINTEGRITY — Play Integrity · TEE · Keystore" width="100%"></p>
 
-<h2 align="center">🔑 KRINTEGRITY V3</h2>
-<p align="center"><b>Маска StrongBox без побочки на цвета экрана.<br>
-StrongBox mask without the display-colour side effect.</b></p>
+<h2 align="center">🔑 KRINTEGRITY V4</h2>
+<p align="center"><b>Данные Google остаются на месте, а главная карточка показывает правду.<br>
+Google data stays in place, and the main card tells the truth.</b></p>
 <p align="center"><a href="#-english">🇬🇧 English</a> · <a href="#-русский">🇷🇺 Русский</a></p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Release-V3-16a34a?style=for-the-badge" alt="Release V3">
-  <img src="https://img.shields.io/badge/Fix-Display colour-f59e0b?style=for-the-badge" alt="Display colour fix">
+  <img src="https://img.shields.io/badge/Release-V4-16a34a?style=for-the-badge" alt="Release V4">
+  <img src="https://img.shields.io/badge/Google%20data-kept-0ea5e9?style=for-the-badge" alt="Google data kept">
+  <img src="https://img.shields.io/badge/Status-live-f59e0b?style=for-the-badge" alt="Live status">
   <img src="https://img.shields.io/badge/Root-KernelSU · APatch · Magisk-8b5cf6?style=for-the-badge" alt="Root managers">
 </p>
 
@@ -16,40 +17,50 @@ StrongBox mask without the display-colour side effect.</b></p>
 # 🇬🇧 English
 
 > [!IMPORTANT]
-> ### 🕯️ Install over V2 and reboot
-> Flash **`KRINTEGRITY-V3.zip`** over V2 and reboot. Keybox, fingerprint and settings are kept. The StrongBox mask is switched off once on the first boot; turn it on again in Engine → StrongBox level if you want it.
+> ### 🕯️ Install over V3 and reboot
+> Flash **`KRINTEGRITY-V4.zip`** over the installed version and reboot. Keybox, fingerprint and settings are kept.
 
-## 🎨 StrongBox mask without the colour side effect
+## ♻️ Google data is never cleared behind your back
 
-- **What went wrong in V2.** With the mask on, a Zygisk DEX helper built `SystemConfig` inside system_server while it was still specializing, ahead of the framework, and removed StrongBox from the finished map. On ColorOS/OxygenOS the screen colour rendering changed with it.
-- **The new path.** PackageManager now drops `android.hardware.strongbox_keystore` through Android's own `<unavailable-feature>` entry in the module's `system/etc/permissions`. SystemConfig applies it itself, at its normal time. With the mask off, the module's `system/` tree is removed and nothing is mounted.
-- **system_server is not touched.** The bundled Zygisk payload no longer acts on `mask_strongbox_feature`; OMK keymint still reads it, so Keystore reports TEE-only. Play Integrity is unaffected: STRONG comes from TEE.
-- **Applies after a reboot.** Both halves follow the WebUI switch on every boot, before zygote.
+- **What V3 did.** The very first rite cleared all data of Google Play services, not just the cache: accounts were signed out, Wallet cards and the watch pairing were lost, and nothing warned about it. Thank you to everyone who reported it.
+- **Now the rite clears caches only.** Accounts, Wallet and the watch stay.
+- **Reset by hand, as a last resort.** Engine → “Reset Play services data”. It lists the consequences first, and refuses when Google already confirms all three checks. Google usually refreshes the verdict by itself in a few days.
 
-## 🔍 Self-test and WebUI
+## 🎯 The main card is live
 
-- The **StrongBox mask** check compares the switch, `config.toml`, the XML and the live `pm list features`.
-- The StrongBox section is short again: no long notes.
+- The state is measured on open, on return, every minute on screen and every 15 minutes in the background. A stopped engine is started again.
+- **STRONG READY**: keybox, engine and fingerprint are fine. **FULL INTEGRITY**: Google itself confirmed three checks.
+- The new **Google** button reads the real answer through Play Integrity API Checker (install it from the Play Store).
+- When attestation drops, the card names the cause: revoked or expired keybox, stopped engine, missing fingerprint, no STRONG from Google.
+
+## 🏛️ The lodge
+
+- The rite opens a full-screen scene: the chequered floor, pillars B and J, the pyramid, square and compasses, the all-seeing eye, five degrees and the seal.
 
 ---
 
 # 🇷🇺 Русский
 
 > [!IMPORTANT]
-> ### 🕯️ Поставь поверх V2 и перезагрузись
-> Прошей **`KRINTEGRITY-V3.zip`** поверх V2 и перезагрузись. Keybox, отпечаток и настройки сохраняются. Маска StrongBox один раз выключается на первой загрузке; при желании включи её снова: Движок → Уровень StrongBox.
+> ### 🕯️ Поставь поверх V3 и перезагрузись
+> Прошей **`KRINTEGRITY-V4.zip`** поверх установленной версии и перезагрузись. Keybox, отпечаток и настройки сохраняются.
 
-## 🎨 Маска StrongBox без побочки на цвета
+## ♻️ Данные Google больше не сбрасываются без спроса
 
-- **Что было в V2.** При включённой маске Zygisk-помощник строил `SystemConfig` внутри system_server ещё во время его специализации, раньше фреймворка, и вырезал StrongBox из готовой Map. На ColorOS/OxygenOS вместе с этим менялась цветопередача экрана.
-- **Новый путь.** PackageManager теперь убирает `android.hardware.strongbox_keystore` штатной записью Android `<unavailable-feature>` в `system/etc/permissions` модуля. SystemConfig применяет её сам, в своё обычное время. При выключенной маске каталог `system/` модуля удаляется, и монтировать нечего.
-- **system_server не трогается.** Zygisk payload больше не реагирует на `mask_strongbox_feature`; OMK keymint по-прежнему читает это поле, поэтому Keystore отвечает только TEE. Play Integrity не затронут: STRONG даёт TEE.
-- **Срабатывает после перезагрузки.** Обе половины на каждой загрузке приводятся к переключателю WebUI до старта zygote.
+- **Что делала V3.** Самый первый обряд очищал все данные сервисов Google Play, а не только кэш: выход из аккаунтов, потеря карт Wallet и сопряжения часов, и всё это без предупреждения. Спасибо всем, кто сообщил.
+- **Теперь обряд чистит только кэш.** Аккаунты, Wallet и часы остаются.
+- **Сброс вручную, крайняя мера.** Движок → «Сбросить данные Play services». Сначала показывает последствия, а при трёх подтверждённых галочках отказывает. Обычно Google обновляет вердикт сам за несколько дней.
 
-## 🔍 Самопроверка и WebUI
+## 🎯 Живая главная карточка
 
-- Проверка **«Маска StrongBox»** сверяет переключатель, `config.toml`, XML и живой `pm list features`.
-- Раздел StrongBox снова короткий, без длинных пояснений.
+- Состояние измеряется при открытии, при возврате, раз в минуту на экране и раз в 15 минут в фоне. Остановленный движок запускается снова.
+- **STRONG ГОТОВ**: keybox, движок и отпечаток в порядке. **ПОЛНАЯ ЦЕЛОСТНОСТЬ**: три галочки подтвердил сам Google.
+- Новая кнопка **Google** читает настоящий ответ через Play Integrity API Checker (установите из Play Store).
+- Если аттестация пропала, карточка называет причину: keybox отозван или истёк, движок остановлен, нет отпечатка, Google не дал STRONG.
+
+## 🏛️ Ложа
+
+- Обряд раскрывается на весь экран: шахматный пол, колонны B и J, пирамида, наугольник и циркуль, всевидящее око, пять степеней и печать.
 
 ---
 

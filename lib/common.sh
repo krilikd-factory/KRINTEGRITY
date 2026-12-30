@@ -48,6 +48,8 @@ write_webui_state() {
   [ -n "$_ws_keybox" ] || _ws_keybox=null
   [ -n "$_ws_keystore" ] || _ws_keystore=null
   [ -n "$_ws_monet" ] || _ws_monet=null
+  _ws_integrity=$(cat "$_ws_dir/integrity.json" 2>/dev/null || true)
+  [ -n "$_ws_integrity" ] || _ws_integrity=null
 
   # Snapshot config too, avoiding a startup shell read.
   _ws_cfg='{'
@@ -71,8 +73,8 @@ write_webui_state() {
   _ws_cfg="${_ws_cfg}}"
 
   _ws_tmp="$_ws_dir/.state.json.tmp"
-  if printf '{"info":%s,"modules":%s,"keybox":%s,"keystore":%s,"monet":%s,"config":%s,"config_ts":%s}\n' \
-      "$_ws_info" "$_ws_modules" "$_ws_keybox" "$_ws_keystore" "$_ws_monet" "$_ws_cfg" "$(date +%s)" > "$_ws_tmp" 2>/dev/null; then
+  if printf '{"info":%s,"modules":%s,"keybox":%s,"keystore":%s,"monet":%s,"integrity":%s,"config":%s,"config_ts":%s}\n' \
+      "$_ws_info" "$_ws_modules" "$_ws_keybox" "$_ws_keystore" "$_ws_monet" "$_ws_integrity" "$_ws_cfg" "$(date +%s)" > "$_ws_tmp" 2>/dev/null; then
     mv "$_ws_tmp" "$_ws_dir/state.json" 2>/dev/null || rm -f "$_ws_tmp" 2>/dev/null
     chmod 644 "$_ws_dir/state.json" 2>/dev/null || true
   fi

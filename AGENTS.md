@@ -17,7 +17,7 @@ KRINTEGRITY — слой **аттестации** стека KRILIKD: Play Integ
   `keystore_toml.sh` ([trust]/scoop), `keybox.sh` (каталог/валидность/RKP),
   `props.sh` (boot-state), `pif_preferred.sh`, `constants.sh`, `common.sh`.
 - `features/` — действия WebUI и пайплайна (keybox, pif, security_patch, gms,
-  gms_firstclear, omk_early, play_report…).
+  gms_reset, live_status, google_check, omk_early, play_report…).
 - `krintegrity_backends/` — вендоренные движки, запускаются ИЗ самого модуля
   (не отдельные модули): `omk/` (KriKey — keystore2-демоны `daemon`+`daemon-injector`,
   данные в `/data/misc/keystore/omk`; SELinux-правила слиты в корневой `sepolicy.rule`),
