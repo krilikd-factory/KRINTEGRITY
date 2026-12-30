@@ -51,6 +51,12 @@ KRINTEGRITY is not another bundle of attestation modules — it is a single, sel
 
 It all lives in one honest **masonic WebUI** — the attestation verdict, keybox management, the device profile and the security patch — and the Overview shows where the device truly stands, never a level it has not reached. Open attribution for the vendored components is in [CREDITS.md](CREDITS.md).
 
+## 🎛 WebUI
+
+<p align="center"><img src="docs/assets/webui-en.jpg" alt="KRINTEGRITY WebUI: Overview, Keybox, Engine and Device, sample data" width="100%"></p>
+
+Four tabs: **Overview** (the integrity verdict and the one‑tap **Consecrate device**), **Keybox**, **Engine** and **Device**. Dark, light and glass themes. Step by step: [How to use](#-how-to-use).
+
 ## ✨ Highlights
 
 | Area | What you get |
@@ -112,8 +118,6 @@ Install from the bottom layer up — only the kernel has to come first; the modu
 </details>
 
 ## 📖 How to use
-
-<p align="center"><img src="docs/assets/webui-en.jpg" alt="KRINTEGRITY WebUI: Overview, Keybox, Engine and Device, sample data" width="100%"></p>
 
 Everything lives in the **KRINTEGRITY WebUI** — open it from your root manager (KernelSU / APatch: the module's **Open / WebUI** action; Magisk: via a WebUI loader).
 
