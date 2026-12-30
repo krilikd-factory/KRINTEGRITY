@@ -147,6 +147,10 @@ def main():
         print("TG: delivered to", where)
     else:
         print("TG: not sent -", ddesc)
+        # After a published release a lost post must be visible (TG_STRICT=1), not a green run.
+        if os.environ.get("TG_STRICT", "") == "1":
+            print("::error::the Telegram post was not delivered: " + ddesc)
+            return 1
     return 0
 
 

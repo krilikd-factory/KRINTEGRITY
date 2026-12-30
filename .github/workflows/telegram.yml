@@ -19,6 +19,10 @@ on:
         description: 'Target chat (blank = your DM via TELEGRAM_PRIVATE_CHAT, else the group)'
         required: false
         default: ''
+      release:
+        description: 'Post this published release (tag, e.g. V4) in the group: its zip, banner and button'
+        required: false
+        default: ''
       topic:
         description: 'Forum topic id (optional, groups only)'
         required: false
@@ -40,13 +44,28 @@ jobs:
         id: v
         run: echo "ver=$(sed -n 's/^version=//p' module.prop | head -1)" >> "$GITHUB_OUTPUT"
 
+      - name: Post a published release in the group
+        if: ${{ env.TG_TOKEN != '' && github.event.inputs.release != '' }}
+        env:
+          TAG: ${{ github.event.inputs.release }}
+          TG_CHAT: '@KRILIKD'
+          TG_TOPIC: ${{ secrets.TELEGRAM_TOPIC_KRINTEGRITY }}
+          TG_BANNER: docs/assets/social-preview.png
+          TG_STRICT: '1'
+        run: |
+          [[ "$TAG" =~ ^V[0-9.]+$ ]] || { echo "::error::not a release tag: $TAG"; exit 1; }
+          base="https://github.com/$GITHUB_REPOSITORY/releases"
+          curl -fsSL --retry 3 -o "KRINTEGRITY-$TAG.zip" "$base/download/$TAG/KRINTEGRITY-$TAG.zip"
+          RELEASE_URL="$base/tag/$TAG" python3 .github/scripts/tg_send.py "KRINTEGRITY-$TAG.zip" "$TAG"
+
       - name: Build flashable zip
+        if: ${{ github.event.inputs.release == '' }}
         run: |
           chmod +x scripts/build-zip.sh
           scripts/build-zip.sh "KRINTEGRITY-${{ steps.v.outputs.ver }}.zip"
 
       - name: Send to Telegram
-        if: ${{ env.TG_TOKEN != '' && env.TG_CHAT != '' }}
+        if: ${{ github.event.inputs.release == '' && env.TG_TOKEN != '' && env.TG_CHAT != '' }}
         env:
           TG_TOPIC: ${{ github.event.inputs.topic }}
         run: python3 .github/scripts/tg_send.py "KRINTEGRITY-${{ steps.v.outputs.ver }}.zip" "${{ steps.v.outputs.ver }}"

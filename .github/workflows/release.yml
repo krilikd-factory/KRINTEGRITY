@@ -65,8 +65,10 @@ jobs:
       - name: Announce in the group
         if: ${{ env.TG_TOKEN != '' }}
         env:
-          # Org-level secret used across the family; falls back to the handle.
-          TG_CHAT: ${{ secrets.TELEGRAM_CHAT_ID != '' && secrets.TELEGRAM_CHAT_ID || '@KRILIKD' }}
+          # The public handle, as in the other projects: it stays valid when the numeric id changes.
+          TG_CHAT: '@KRILIKD'
+          # The release is already out here, so a post that did not arrive turns the run red.
+          TG_STRICT: '1'
           # Optional dedicated forum topic for KRINTEGRITY; General topic if unset.
           TG_TOPIC: ${{ secrets.TELEGRAM_TOPIC_KRINTEGRITY }}
           RELEASE_URL: ${{ steps.release.outputs.url }}
