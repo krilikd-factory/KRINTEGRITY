@@ -108,8 +108,8 @@ keybox_pin_write "${_serial:-}" "${2:-Imported}" "${3:-}" "$KSM_KEYBOX"
 # so surface a loud warning and let the user pick another entry from the catalog.
 _rkp_prov=$(keybox_rkp_provisioning "$KSM_KEYBOX" 2>/dev/null || true)
 if [ -n "$_rkp_prov" ]; then
-  _rkp_brand="${_rkp_prov%%|*}"
-  _rkp_vb="${_rkp_prov#*|}"
+  _rkp_brand="${_rkp_prov%%\|*}"
+  _rkp_vb="${_rkp_prov#*\|}"
   [ "$_rkp_vb" = "$_rkp_prov" ] && _rkp_vb=""
   _manufacturer=$(getprop ro.product.manufacturer 2>/dev/null | tr '[:upper:]' '[:lower:]' 2>/dev/null || echo "")
   _rkp_brand_lc=$(printf '%s' "$_rkp_brand" | tr '[:upper:]' '[:lower:]' 2>/dev/null || echo "")

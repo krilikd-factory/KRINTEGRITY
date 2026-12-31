@@ -1,13 +1,13 @@
 <p align="center"><img src="https://raw.githubusercontent.com/krilikd-factory/KRINTEGRITY/main/docs/assets/social-preview.png" alt="KRINTEGRITY — Play Integrity · TEE · Keystore" width="100%"></p>
 
-<h2 align="center">🔑 KRINTEGRITY V5</h2>
-<p align="center"><b>Кнопка «Google» сама нажимает Check и показывает каждую галочку.<br>
-The Google button presses Check by itself and shows every mark.</b></p>
+<h2 align="center">🔑 KRINTEGRITY V6</h2>
+<p align="center"><b>У каждого keybox знак его марки, а «Проверить» больше не стирает данные.<br>
+Every keybox shows its phone brand, and Check no longer wipes its details.</b></p>
 <p align="center"><a href="#-english">🇬🇧 English</a> · <a href="#-русский">🇷🇺 Русский</a></p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Release-V5-16a34a?style=for-the-badge" alt="Release V5">
-  <img src="https://img.shields.io/badge/Google%20check-automatic-0ea5e9?style=for-the-badge" alt="Automatic Google check">
+  <img src="https://img.shields.io/badge/Release-V6-16a34a?style=for-the-badge" alt="Release V6">
+  <img src="https://img.shields.io/badge/Keybox-real%20brands-0ea5e9?style=for-the-badge" alt="Real keybox brands">
   <img src="https://img.shields.io/badge/Root-KernelSU · APatch · Magisk-8b5cf6?style=for-the-badge" alt="Root managers">
 </p>
 
@@ -17,25 +17,23 @@ The Google button presses Check by itself and shows every mark.</b></p>
 
 > [!IMPORTANT]
 > ### 🕯️ Install over the previous version and reboot
-> Flash **`KRINTEGRITY-V5.zip`** over the installed version and reboot. Keybox, fingerprint and settings are kept.
+> Flash **`KRINTEGRITY-V6.zip`** over the installed version and reboot. Keybox, fingerprint and settings are kept.
 
-## ✅ The Google button works by itself
+## 🏷️ Real brands in the keybox list
 
-- **Before:** Play Integrity API Checker opened, but on some phones Check had to be pressed by hand. Android froze the manager in the background together with our check.
-- **Now** the check runs apart from the manager, finds the button in several ways and presses it. Then return to the module: the answer is there.
-- A slow start of the checker or a stuck system command no longer stops it.
+- Every keybox shows the logo of the phone it comes from: Xiaomi, OnePlus, Google, Samsung and others.
+- The maker is recorded inside the keybox. The module reads it from the open catalog once and remembers it. If the catalog names none, you see a plain key.
+- The installed keybox shows its brand too.
 
-## 🎨 Clearer answers
+## 🔎 Check keeps everything
 
-- The result names each mark: BASIC, DEVICE, STRONG.
-- A failure names its reason: Google's request limit, no internet, a locked screen, no answer in time.
-- The card says **PROTECTION IS ON** while everything runs, and **STRONG IS WORKING** once Google confirmed it.
-- The keybox list shows the phone brand of every keybox you have installed, and the days left.
-- The main card shows that a check is running, even after the manager reloads the page.
+- After **Check** the expiry date and the RKP donor could disappear. Fixed.
+- The same fault could hide that Google had revoked a keybox. Now it is noticed.
+- Without a network the last known data stays in place.
 
-## 🛠️ Also
+## 🛠️ The engineer app opens
 
-- PIF switches no longer hang when the storage is full.
+- The engine could crash `engineermode` with a memory error. Fixed.
 
 ---
 
@@ -43,25 +41,23 @@ The Google button presses Check by itself and shows every mark.</b></p>
 
 > [!IMPORTANT]
 > ### 🕯️ Поставь поверх прошлой версии и перезагрузись
-> Прошей **`KRINTEGRITY-V5.zip`** поверх установленной версии и перезагрузись. Keybox, отпечаток и настройки сохраняются.
+> Прошей **`KRINTEGRITY-V6.zip`** поверх установленной версии и перезагрузись. Keybox, отпечаток и настройки сохраняются.
 
-## ✅ Кнопка «Google» работает сама
+## 🏷️ Настоящие марки в списке keybox
 
-- **Раньше** Play Integrity API Checker открывался, но на части телефонов Check приходилось нажимать вручную. Android замораживал менеджер в фоне вместе с нашей проверкой.
-- **Теперь** проверка идёт отдельно от менеджера, находит кнопку несколькими способами и нажимает её. Потом вернись в модуль: ответ уже там.
-- Медленное открытие Checker или зависшая системная команда больше не мешают.
+- У каждого keybox виден логотип телефона, с которого он взят: Xiaomi, OnePlus, Google, Samsung и другие.
+- Производитель записан внутри keybox. Модуль один раз читает его из открытого каталога и запоминает. Если каталог его не назвал, остаётся обычный ключ.
+- У установленного keybox марка тоже видна.
 
-## 🎨 Понятные ответы
+## 🔎 «Проверить» ничего не стирает
 
-- В результате видна каждая галочка: BASIC, DEVICE, STRONG.
-- При ошибке названа причина: лимит запросов Google, нет интернета, экран заблокирован, нет ответа вовремя.
-- Карточка пишет **«ЗАЩИТА РАБОТАЕТ»**, когда всё действует, и **«STRONG РАБОТАЕТ»**, когда это подтвердил Google.
-- В списке keybox виден логотип марки у тех, что вы уже ставили, и сколько дней осталось.
-- Главная карточка показывает, что проверка идёт, даже если менеджер перезагрузил страницу.
+- После нажатия **«Проверить»** могли пропасть срок действия и RKP-донор. Исправлено.
+- По той же причине модуль мог не заметить, что Google отозвал keybox. Теперь замечает.
+- Без интернета остаются последние известные данные.
 
-## 🛠️ Ещё
+## 🛠️ Инженерное меню открывается
 
-- Переключатели PIF не зависают, когда память заполнена.
+- Движок мог уронить `engineermode` с ошибкой памяти. Исправлено.
 
 ---
 

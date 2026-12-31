@@ -1,12 +1,31 @@
 # KRINTEGRITY — Changelog
 
-## Next
+## V6 — настоящие марки у keybox и точная проверка / real phone brands and a check that keeps its data
 
+### Keybox
+- **Логотип марки у каждого keybox в списке.** Модуль берёт из открытого каталога производителя, который
+  записан внутри keybox, и показывает его знак: Xiaomi, OnePlus, Google, Samsung и другие. Ответ запоминается.
+  Если каталог производителя не назвал, остаётся ключ.
+- **«Проверить» больше не стирает данные.** После нажатия пропадали срок действия и строка «RKP-донор»:
+  оболочка Android иначе разбирала строки, чем та, что работает при загрузке.
+- **Отзыв keybox виден и при проверке из приложения:** по той же причине он мог остаться незамеченным.
+- **Без сети** проверка пользуется последним скачанным каталогом и списком отзыва: источник, версия и
+  состояние keybox не сбрасываются.
+- Знак марки есть и у установленного keybox, в строке «RKP-донор».
+
+### Движок
 - **Инженерное меню не падает.** Мост движка мог принять за код ART копию `libart.so`, открытую только для
   чтения, и приложение `engineermode` закрывалось с ошибкой памяти. Теперь учитывается только настоящая
   загруженная библиотека.
 
 ### English
+- **A brand logo next to every keybox in the list.** The maker is recorded inside the keybox and shown by the
+  open catalog; the module reads it once and remembers it. If the catalog names none, the key stays.
+- **"Check" no longer wipes data.** The expiry date and the "RKP donor" row disappeared after a tap: Android's
+  shell parsed these strings differently from the one used at boot.
+- **A revoked keybox is noticed when checked from the app too:** the same fault could hide it.
+- **Without a network** the check uses the last downloaded catalog and revocation list.
+- The installed keybox shows its brand as well, in the "RKP donor" row.
 - **The engineer app no longer crashes.** The engine bridge could take a read-only shared copy of `libart.so`
   for ART itself, and `engineermode` died with a memory error. Only the loaded library counts now.
 

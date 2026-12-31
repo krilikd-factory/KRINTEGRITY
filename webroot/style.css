@@ -478,6 +478,8 @@ main{flex:1;padding:4px var(--pad) 120px;display:flex;flex-direction:column;gap:
 .kb-tile svg{width:22px;height:22px}
 .kb-tile b{font-size:15px;font-weight:700;letter-spacing:-.02em}
 .kb-tile b.long{font-size:10.5px}
+.kb-tile.mini{display:inline-grid;width:22px;height:22px;border-radius:7px;margin-right:7px;vertical-align:middle}
+.kb-tile.mini svg{width:13px;height:13px}
 .kb-badges{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}
 /* An action button sitting inside a list row must size to its label, not grab
    the full width (the default .btn is width:100%) — otherwise it swallows the

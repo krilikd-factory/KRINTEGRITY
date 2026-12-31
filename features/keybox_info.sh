@@ -91,8 +91,8 @@ _sb_file_size=0
 _apply_google_revocation() {
   _agr_info=$(google_revocation_info "$1" 2>/dev/null || true)
   [ -n "$_agr_info" ] || return 0
-  _agr_status="${_agr_info%%|*}"
-  _agr_reason="${_agr_info#*|}"
+  _agr_status="${_agr_info%%\|*}"
+  _agr_reason="${_agr_info#*\|}"
   [ "$_agr_reason" = "$_agr_info" ] && _agr_reason=""
   _revocation_status="$_agr_status"
   _revocation_reason="$_agr_reason"
@@ -122,8 +122,8 @@ if [ -f "$KEYBOX_FILE" ]; then
   # donor. Surface the fields so the user can make that choice.
   _rkp_prov=$(keybox_rkp_provisioning "$KEYBOX_FILE" 2>/dev/null || true)
   if [ -n "$_rkp_prov" ]; then
-    _rkp_brand="${_rkp_prov%%|*}"
-    _rkp_vb_state="${_rkp_prov#*|}"
+    _rkp_brand="${_rkp_prov%%\|*}"
+    _rkp_vb_state="${_rkp_prov#*\|}"
     [ "$_rkp_vb_state" = "$_rkp_prov" ] && _rkp_vb_state=""
   fi
 
@@ -198,7 +198,10 @@ _KRCEOF
     if [ "$KSM" = "omk" ] && cmp -s "$OMK_MODULE/keybox.xml" "$KEYBOX_FILE"; then
       _source="KriKey"
       _text="Default keybox"
-    elif keybox_catalog_fresh || check_network; then
+    elif keybox_catalog_fresh || check_network ||
+         { [ -s "$SPECTER_DIR/cache/keybox_catalog.json" ] && KEYBOX_CATALOG_TTL=999999999; }; then
+      # Without a network the last downloaded catalog still names this keybox: a check
+      # must not wipe its source, version and expiry.
       _history_json=$(keybox_catalog 2>/dev/null || true)
       if [ -n "$_history_json" ]; then
         log_d "KEYBOX_INFO" "Catalog response length: ${#_history_json}"

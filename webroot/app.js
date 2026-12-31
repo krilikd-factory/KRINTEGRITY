@@ -749,6 +749,8 @@
       rkpRow.hidden = !rkpTxt;
       setText("kb-rkp", rkpTxt || "—",
         (kb.rkp_vb_state === "green" && kb.rkp_distinct_intermediates !== false) ? "good" : "warn");
+      var rkpMaker = rkpTxt && brandInfo(kb.rkp_brand);
+      if (rkpMaker && rkpMaker.d) $("kb-rkp").insertAdjacentHTML("afterbegin", brandTile(rkpMaker).replace('kb-tile brand', 'kb-tile brand mini'));
     }
     var kbPin = $("kb-pinned"); if (kbPin) kbPin.innerHTML = keyboxPinBadge(kb);
     $("kb-source-tail").textContent = kb.up_to_date ? "latest" : (kb.latest_version && kb.source_version && kb.latest_version !== kb.source_version ? "→ " + kb.latest_version : "");
@@ -1196,17 +1198,34 @@
   }
 
   /* ------------------------------------------------------- keybox storage */
-  // The catalogs do not say which phone a keybox comes from; the maker is written inside the keybox
-  // itself and is read after an install. It is remembered here, so the list shows it from then on.
+  // The maker is written inside the keybox itself. The open catalog shows it per entry (/rkp); an
+  // installed keybox is read on the phone. Both are remembered, so a logo needs one request at most.
   // An unknown maker keeps the neutral key: never a guess.
   function kbBrands() { try { return JSON.parse(localStorage.getItem("krintegrity.kbBrands")) || {}; } catch (e) { return {}; } }
-  function kbBrandRemember(kb) {
-    if (!kb || !kb.installed || !kb.rkp_brand || !kb.source || !kb.source_version) return;
-    var m = kbBrands(), k = String(kb.source).toUpperCase() + ":" + kb.source_version;
-    if (m[k] === kb.rkp_brand) return;
-    m[k] = String(kb.rkp_brand).slice(0, 32);
+  function kbBrandPut(src, ver, brand) {
+    var m = kbBrands(), k = String(src).toUpperCase() + ":" + ver;
+    brand = String(brand).trim().slice(0, 32);
+    if (!brand || m[k] === brand) return;
+    m[k] = brand;
     var keys = Object.keys(m); while (keys.length > 200) delete m[keys.shift()];
     try { localStorage.setItem("krintegrity.kbBrands", JSON.stringify(m)); } catch (e) {}
+  }
+  function kbBrandRemember(kb) {
+    if (kb && kb.installed && kb.rkp_brand && kb.source && kb.source_version) kbBrandPut(kb.source, kb.source_version, kb.rkp_brand);
+  }
+  var makerAsked = {};
+  function takrMakers(entries) {
+    Promise.all(entries.map(function (e) {
+      var id = String(e.id);
+      if (!/^[0-9]+$/.test(id) || makerAsked[id] || kbBrandOf("TAKR", id)) return false;
+      makerAsked[id] = true;
+      return fetch(TAKR_URL + "/api/keyboxes/" + id + "/rkp").then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+        .then(function (d) {
+          var b = d && (d.manufacturer || (d.cbor && d.cbor["3"]));
+          if (typeof b !== "string" || !b.trim()) return false;
+          kbBrandPut("TAKR", id, b); return true;
+        }).catch(function () { delete makerAsked[id]; return false; });
+    })).then(function (got) { if (got.indexOf(true) >= 0) renderTakrList(true); });
   }
   function kbBrandOf(src, ver) { return kbBrands()[String(src).toUpperCase() + ":" + ver] || ""; }
   function brandInfo(raw) {
@@ -1346,7 +1365,7 @@
             function () { S.takr = { ok: false, entries: [] }; renderTakrList(); });
       });
   }
-  function renderTakrList() {
+  function renderTakrList(again) {
     var box = $("kb-store-list"); if (!box) return;
     var d = S.takr;
     if (!d) { box.innerHTML = '<div class="note">' + t("kb_store_hint") + "</div>"; return; }
@@ -1364,11 +1383,12 @@
       var sub = kbExpiry(e.expires_at);
       var cur = !!(kb.installed && String(kb.source || "").toUpperCase() === "TAKR" && String(kb.source_version || "") === id);
       var br = brandInfo(kbBrandOf("TAKR", id));
-      return '<div class="row">' + brandTile(br) + '<div class="row-main"><div class="row-title">' + t("takr_tag") + ' · ' + escapeHTML(id) + (br ? " · " + escapeHTML(br.n) : "") +
+      return '<div class="row">' + brandTile(br) + '<div class="row-main"><div class="row-title">' + (br ? escapeHTML(br.n) : t("takr_tag")) + ' · ' + escapeHTML(id) +
         '</div>' + (badges ? '<div class="kb-badges">' + badges + "</div>" : "") + '<div class="row-sub">' + escapeHTML(sub) + '</div></div>' +
         '<button class="btn' + (cur ? " primary" : "") + '" data-takr-id="' + escapeHTML(id) +
         '"><span class="spin"></span><span>' + t(cur ? "kb_store_current" : "kb_get") + "</span></button></div>";
     }).join("");
+    if (!again) takrMakers(entries.slice(0, 5));
   }
 
   /* ------------------------------------------------ TAKR keybox repo */

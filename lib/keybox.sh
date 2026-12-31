@@ -159,7 +159,7 @@ keybox_leaf_expiry() {
           print after "|" (issuer==subject?"root":"leaf")
         }
       ') || continue
-      _ke_after=${_ke_line%|*}
+      _ke_after=${_ke_line%\|*}
       case "$_ke_after" in *[!0-9]*|"") continue ;; esac
       if [ -z "$_ke_best_any" ] || [ "$_ke_after" -lt "$_ke_best_any" ]; then _ke_best_any=$_ke_after; fi
       case "$_ke_line" in
@@ -373,6 +373,9 @@ _google_revocation_cache_file() {
 $_grc_resp
 EOF
       if ! mv -f "$_grc_tmp" "$_grc_cache" 2>/dev/null; then rm -f "$_grc_tmp" 2>/dev/null || true; fi
+      _grc_file="$_grc_cache"
+    elif [ -s "$_grc_cache" ]; then
+      # No answer: the last list still counts, a revoked keybox must not turn valid offline.
       _grc_file="$_grc_cache"
     fi
   fi

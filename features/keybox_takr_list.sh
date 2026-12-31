@@ -65,11 +65,11 @@ _oldifs=$IFS; IFS='
 '
 for _r in $_rows; do
   [ -n "$_r" ] || continue
-  _id=${_r%%|*};      _rest=${_r#*|}
-  _rt=${_rest%%|*};   _rest=${_rest#*|}
-  _kf=${_rest%%|*};   _rest=${_rest#*|}
-  _rk=${_rest%%|*};   _rest=${_rest#*|}
-  _sb=${_rest%%|*};   _ex=${_rest##*|}
+  _id=${_r%%\|*};      _rest=${_r#*\|}
+  _rt=${_rest%%\|*};   _rest=${_rest#*\|}
+  _kf=${_rest%%\|*};   _rest=${_rest#*\|}
+  _rk=${_rest%%\|*};   _rest=${_rest#*\|}
+  _sb=${_rest%%\|*};   _ex=${_rest##*\|}
   [ "$_n" -gt 0 ] && _entries="$_entries,"
   _entries="$_entries{\"id\":$_id,\"root_type\":\"$_rt\",\"key_format\":\"$_kf\",\"is_rkp\":$_rk,\"strongbox\":$_sb,\"expires_at\":\"$_ex\"}"
   _n=$((_n + 1))
