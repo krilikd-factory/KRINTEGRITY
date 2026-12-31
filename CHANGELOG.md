@@ -1,5 +1,16 @@
 # KRINTEGRITY — Changelog
 
+## Не выпущено / Unreleased
+
+- **Кнопка «Google» сама нажимает Check.** Если uiautomator на прошивке видит только системные
+  окна, кнопка находится по дереву View приложения (`dumpsys activity top`). Если прошивка не даёт
+  нажимать от имени shell, нажатие повторяется под root.
+- **Переключатели PIF не зависают**, когда блокировку нельзя создать (например, диск заполнен):
+  после обычного ожидания команда сообщает об ошибке.
+- *EN:* the Google button finds and presses Check through the app's View tree when uiautomator sees
+  only system windows, and repeats a refused tap as root. A PIF flag lock that cannot be created ends
+  in an error instead of an endless retry.
+
 ## V4 — данные Google не сбрасываются, карточка показывает правду / Google data is kept, the card tells the truth
 
 ### Данные Google

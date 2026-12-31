@@ -503,6 +503,48 @@ restore_keybox() {
 # ---------------------------------------------------------------------------------------------
 # UI automation primitives
 # ---------------------------------------------------------------------------------------------
+# Second source for the same screen: the app's own View tree from `dumpsys activity top`. It needs no
+# accessibility service and no shell uid, so it works where uiautomator returns only system windows.
+# Bounds there are relative to the parent, so they are summed down the tree; hidden branches are
+# skipped. Written in the uiautomator node format; texts and content-desc are not in it.
+UI_VIEWS=0
+view_nodes() {  # <package> on stdin: dumpsys activity top
+    awk -v pkg="$1" '
+        /^[ ]*ACTIVITY / { on = index($0, " " pkg "/") > 0; tree = 0; next }
+        on && /View Hierarchy:/ { if (!done) { tree = 1; done = 1; match($0, /[^ ]/); base = RSTART; n = 0 } next }
+        !tree { next }
+        {
+            if (!match($0, /[^ ]/) || RSTART <= base) { tree = 0; next }
+            ind = RSTART
+            while (n > 0 && lvl[n] >= ind) n--
+            px = n ? X[n] : 0; py = n ? Y[n] : 0; vis = n ? V[n] : 1
+            n++; lvl[n] = ind; X[n] = px; Y[n] = py; V[n] = vis
+            if (!match($0, /[{][0-9a-f]+ [VIG]/)) next
+            if (substr($0, RSTART + RLENGTH - 1, 1) != "V") V[n] = 0
+            if (!match($0, / -?[0-9]+,-?[0-9]+--?[0-9]+,-?[0-9]+/)) next
+            b = substr($0, RSTART + 1, RLENGTH - 1)
+            match(b, /^-?[0-9]+,-?[0-9]+/)
+            split(substr(b, 1, RLENGTH), p, ","); split(substr(b, RLENGTH + 2), q, ",")
+            X[n] = px + p[1]; Y[n] = py + p[2]
+            if (!V[n] || q[1] <= p[1] || q[2] <= p[2]) next
+            if (!match($0, / app:id\/[A-Za-z0-9_]+/)) next
+            id = substr($0, RSTART + 8, RLENGTH - 8)
+            printf "<node resource-id=\"%s:id/%s\" package=\"%s\" bounds=\"[%d,%d][%d,%d]\" />\n", pkg, id, pkg, X[n], Y[n], px + q[1], py + q[2]
+        }'
+}
+dump_views() {  # <package> -> $UIXML from the View tree, only if the package is on top
+    { echo '<hierarchy>'; dumpsys activity top 2>/dev/null | view_nodes "$1"; echo '</hierarchy>'; } > "$UIXML" 2>/dev/null
+    grep -q "package=\"$1\"" "$UIXML" 2>/dev/null
+}
+
+# Event injection. ColorOS refuses it to the shell uid until "Disable permission monitoring" is on in
+# the developer options, and `input` then ends with a SecurityException: repeat it as root.
+inject() {  # <input arguments>
+    _inj="$(as_shell "input $1" 2>&1)" && case "$_inj" in *Exception*|*"not allowed"*|*denied*) false ;; esac && return 0
+    log "    [i] input $1: shell uid отклонён, повторяю под root" >&2
+    eval "input $1" >/dev/null 2>&1
+}
+
 dump_ui() {
     # $1 (optional): keep retrying until the dump actually CONTAINS this package. On ColorOS the status
     # bar / smart-sidebar accessibility overlay can win the "active window" and the foreground app goes
@@ -513,6 +555,10 @@ dump_ui() {
     # Uncompressed first (--compressed prunes nodes and can drop the button/icon), --windows as a
     # fallback, root uiautomator only if the shell one produced nothing. Gate on a real <hierarchy>.
     want="$1"; i=0
+    if [ "$UI_VIEWS" = 1 ] && [ -n "$want" ]; then
+        dump_views "$want" && return 0
+        sleep 1; dump_views "$want"; return
+    fi
     while [ "$i" -lt 6 ]; do
         rm -f "$UIXML" 2>/dev/null
         as_shell "uiautomator dump $UIXML" >/dev/null 2>&1
@@ -522,7 +568,13 @@ dump_ui() {
             [ -z "$want" ] && return 0
             grep -q "package=\"$want\"" "$UIXML" 2>/dev/null && return 0
         fi
-        i=$((i+1)); [ "$i" -lt 6 ] && sleep 1
+        i=$((i+1))
+        if [ "$i" -ge 2 ] && [ -n "$want" ] && dump_views "$want"; then
+            UI_VIEWS=1
+            log "    [i] uiautomator не видит $want, читаю дерево View" >&2
+            return 0
+        fi
+        [ "$i" -lt 6 ] && sleep 1
     done
     # wanted package never surfaced -> fail (caller reports it); with no $want, any hierarchy is enough
     [ -n "$want" ] && return 1
@@ -570,11 +622,11 @@ dialog_present() { grep -q 'Integrity API Error\|Server API Request Error' "$UIX
 dialog_code() { grep -o '[A-Z_]*_ERROR\|TOO_MANY_REQUESTS\|CANNOT_BIND_TO_SERVICE\|NETWORK_ERROR\|API_NOT_AVAILABLE\|APP_[A-Z_]*' "$UIXML" 2>/dev/null | head -n1; }
 dismiss_dialog() {
     c="$(node_center 'android:id/button1')"
-    if [ -n "$c" ]; then as_shell "input tap $c" >/dev/null 2>&1; else as_shell "input keyevent 4" >/dev/null 2>&1; fi
+    if [ -n "$c" ]; then inject "tap $c"; else inject "keyevent 4"; fi
     sleep 1
 }
 wake_unlock() {
-    as_shell "input keyevent KEYCODE_WAKEUP" >/dev/null 2>&1
+    inject "keyevent KEYCODE_WAKEUP"
     command -v wm >/dev/null 2>&1 && wm dismiss-keyguard >/dev/null 2>&1
 }
 
@@ -599,7 +651,7 @@ ensure_foreground() {
     case "$_r" in "$_pkg/"*) _act="$_r" ;; esac
     while [ "$e" -lt "$tmo" ]; do
         wake_unlock
-        as_shell "input keyevent KEYCODE_HOME" >/dev/null 2>&1   # drop the terminal from the foreground
+        inject "keyevent KEYCODE_HOME"   # drop the terminal from the foreground
         sleep 1
         as_shell "am start -n $_act -f 0x10020000" >/dev/null 2>&1 \
             || as_shell "monkey -p $_pkg -c android.intent.category.LAUNCHER 1" >/dev/null 2>&1 \
@@ -631,6 +683,7 @@ px_capture() {
 }
 px_classify() {  # $1 cx $2 cy -> pass|fail|unknown (green-dominant vs red-dominant)
     off=$(( PX_HDR + $2*PX_ROW + $1*4 ))
+    [ "$off" -ge 0 ] || { echo unknown; return; }
     set -- $(dd if="$PXRAW" bs=1 skip="$off" count=4 2>/dev/null | od -An -tu1)
     R="${1:-0}"; G="${2:-0}"; B="${3:-0}"
     [ "$PX_FMT" = 5 ] && { t="$R"; R="$B"; B="$t"; }
@@ -640,8 +693,12 @@ px_classify() {  # $1 cx $2 cy -> pass|fail|unknown (green-dominant vs red-domin
 }
 pxv() {  # <icon id fragment> -> Pass|Fail|Unknown via pixel at the icon centre (needs px_capture)
     c="$(node_center "$1")"; [ -n "$c" ] || { echo Unknown; return; }
-    set -- $c; r="$(px_classify "$1" "$2")"
-    case "$r" in pass) echo Pass ;; fail) echo Fail ;; *) echo Unknown ;; esac
+    # the centre can be the white check stroke: look around it too
+    for _o in "0 0" "-14 0" "14 0" "0 -14" "0 14"; do
+        set -- $c $_o; r="$(px_classify $(( $1 + $3 )) $(( $2 + $4 )))"
+        case "$r" in pass) echo Pass; return ;; fail) echo Fail; return ;; esac
+    done
+    echo Unknown
 }
 
 pi_read() {  # read B D S from the current dump; pixel-fallback any Unknown. prints "B D S"
@@ -705,8 +762,11 @@ check_pi() {
     dialog_present && dismiss_dialog
     c="$(find_check)"
     [ -z "$c" ] && { sleep 2; dump_ui "$PI_PKG"; c="$(find_check)"; }
+    # uiautomator showed the package but not its button: ask the View tree
+    [ -z "$c" ] && dump_views "$PI_PKG" && c="$(node_center 'check_btn')" && UI_VIEWS=1
+    log "    [i] Check: ${c:-не найдена} (дерево View: $UI_VIEWS)" >&2
     [ -n "$c" ] || { save_dump pi_nocheck; echo "ERR no_check_btn"; return 1; }
-    as_shell "input tap $c" >/dev/null 2>&1    # tapping resets icons to content-desc="Unknown"
+    inject "tap $c"    # tapping resets icons to content-desc="Unknown"
     t=0; _miss=0
     while [ "$t" -lt "$POLL_MAX" ]; do
         sleep 3; t=$((t+3))
@@ -720,6 +780,10 @@ check_pi() {
         if [ -n "$sraw" ] && [ "$(norm_desc "$sraw")" != Unknown ]; then
             set -- $(pi_read); echo "OK ${1:-?} ${2:-?} ${3:-?}"; return 0
         fi
+        if [ "$UI_VIEWS" = 1 ]; then    # no content-desc in the View tree: read the colours
+            set -- $(pi_read)
+            case "$*" in *Unknown*) ;; *) echo "OK $1 $2 $3"; return 0 ;; esac
+        fi
     done
     # desc never resolved — last attempt via pixel
     if px_capture; then
@@ -731,13 +795,13 @@ check_pi() {
 
 # tap a popup/overflow menu row by its visible text (best-effort; each tap re-attests)
 ka_menu_tap() {
-    as_shell "input keyevent 82" >/dev/null 2>&1    # KEYCODE_MENU opens the overflow
+    inject "keyevent 82"    # KEYCODE_MENU opens the overflow
     sleep 1; dump_ui || return 1
     tr '>' '\n' < "$UIXML" > "$UILINES" 2>/dev/null
     node="$(grep -F "text=\"$1\"" "$UILINES" 2>/dev/null | head -n1)"
-    [ -n "$node" ] || { as_shell "input keyevent 4" >/dev/null 2>&1; return 1; }
+    [ -n "$node" ] || { inject "keyevent 4"; return 1; }
     c="$(bounds_center "$node")"; [ -n "$c" ] || return 1
-    as_shell "input tap $c" >/dev/null 2>&1; sleep 3
+    inject "tap $c"; sleep 3
     return 0
 }
 
@@ -1129,7 +1193,7 @@ if [ "$MODE" = "verdict" ]; then
     am force-stop "$PI_PKG" >/dev/null 2>&1    # marks of an earlier check must not be read as new
     POLL_MAX=60
     echo "VERDICT $(check_pi | tail -n1)"
-    as_shell "input keyevent KEYCODE_HOME" >/dev/null 2>&1
+    inject "keyevent KEYCODE_HOME"
     exit 0
 fi
 

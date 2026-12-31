@@ -536,6 +536,19 @@ grep -qx 'spoofProps=1' "$PIF_DIR/custom.pif.prop" || fail "the waiting update w
 pf_lock_free || fail "PIF flag lock was not released after waiting for a live owner"
 pass "a held PIF flag lock always names its live owner and is waited for"
 
+# A lock that can never be linked (full disk, no hard links) must end in an
+# error after the usual wait. It must not spin: count the link attempts.
+rm -rf "$SPECTER_DIR/.lock"
+mkdir -p "$T/badln"
+printf '#!/bin/sh\necho x >> "%s"\nexit 1\n' "$T/badln.calls" > "$T/badln/ln"
+printf '#!/bin/sh\nexit 0\n' > "$T/badln/sleep"
+chmod +x "$T/badln/ln" "$T/badln/sleep"
+pf_out=$(PATH="$T/badln:$PATH" timeout 20 sh "$ROOT/features/pif_flags.sh" set spoofProps 0 2>/dev/null) && fail "an update ran without the lock"
+[ "$pf_out" = err ] || fail "a lock that cannot be linked did not end in an error"
+[ "$(wc -l < "$T/badln.calls")" -le 30 ] || fail "a lock that cannot be linked was retried without a pause"
+grep -qx 'spoofProps=1' "$PIF_DIR/custom.pif.prop" || fail "a failed lock changed the prop"
+pass "a PIF flag lock that cannot be linked fails cleanly"
+
 # Early-boot digest tests run the real feature with only Android tools stubbed.
 EARLY="$T/early"
 mkdir -p "$EARLY/bin" "$EARLY/props"

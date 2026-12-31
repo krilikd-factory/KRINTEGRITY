@@ -99,8 +99,11 @@ _pf_lock_take() {
           break
         fi
         rm -f "$_PF_LOCK.g.$_pfl_next"   # an old generation number: retry
+        continue
       fi
-      continue
+      [ -e "$_PF_LOCK.g.$_pfl_next" ] && continue   # another caller won it
+      # link(2) itself failed (full disk, no hard links): wait and give up in
+      # the end like for a held lock, never spin.
     fi
     _pfl_n=$((_pfl_n + 1))
     [ "$_pfl_n" -ge 30 ] && { rm -f "$_pfl_own"; unset _pfl_own _pfl_n _pfl_g _pfl_free _pfl_pid _pfl_next; return 1; }

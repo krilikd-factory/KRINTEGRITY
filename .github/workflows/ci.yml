@@ -39,6 +39,9 @@ jobs:
       - name: Live status and Google data tests
         run: sh tests/live_status.sh
 
+      - name: Google check button tests
+        run: sh tests/google_tap.sh
+
       - name: StrongBox keybox regressions
         run: bash tests/strongbox_keybox.sh
 
