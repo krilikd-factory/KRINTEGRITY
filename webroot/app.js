@@ -60,9 +60,10 @@
       r_google_none: "Google не засчитал ни одной галочки", r_fp_old: "Отпечаток, вероятно, устарел: обновите его и сверьте с Google",
       r_crl_old: "Список отзыва Google старше суток: нужна сеть", 
       gc_btn: "Сверить с Google", gc_sub: "Живой ответ Google через приложение Play Integrity API Checker. Настройки не меняются",
-      gc_confirm: "Откроется Play Integrity API Checker, модуль сам нажмёт Check и прочитает три галочки. Это займёт до минуты: не гасите экран и ничего не нажимайте. Потом вернитесь сюда.",
+      gc_confirm: "Откроется Play Integrity API Checker, модуль сам нажмёт Check и прочитает три галочки. Обычно это меньше минуты: не гасите экран и ничего не нажимайте. Потом вернитесь сюда.",
       gc_no_app: "Установите Play Integrity API Checker из Play Store и повторите", gc_running: "Спрашиваю Google…", gc_error: "Ответ не прочитан. Повторите позже",
-      gc_ok: "Google: три галочки", gc_bad: "Google: полной аттестации нет",
+      gc_e_limit: "Google просит паузу: слишком много проверок. Повторите позже", gc_e_net: "Нет связи с Google. Проверьте интернет",
+      gc_e_window: "Checker не удержался на экране. Разблокируйте телефон и повторите", gc_e_time: "Google не ответил вовремя. Повторите ещё раз",
       gr_btn: "Сбросить данные Play services", gr_sub: "Крайняя мера. Обычно Google обновляет статус сам за несколько дней. Сам модуль данные не сбрасывает",
       gr_confirm: "Внимание: удалятся ВСЕ данные Google Play services, а не только кэш.\n\n• выход из всех аккаунтов Google\n• карты Wallet придётся добавить заново\n• часы придётся сопрягать заново, иногда со сбросом\n• слетят настройки Google\n\nЧаще достаточно подождать 3–4 дня или нажать «Обновить Play/GMS». Продолжать, только если статус так и не вернулся.",
       gr_go: "Сбросить данные", gr_not_needed: "Google подтверждает полную аттестацию, сброс не нужен", gr_fix_first: "Сначала устраните причину на главной карточке: сброс её не исправит",
@@ -205,9 +206,10 @@
       r_google_none: "Google granted none of the checks", r_fp_old: "The fingerprint has probably expired: update it and ask Google",
       r_crl_old: "Google's revocation list is older than a day: network needed",
       gc_btn: "Ask Google", gc_sub: "Google's live answer through the Play Integrity API Checker app. No setting is changed",
-      gc_confirm: "Play Integrity API Checker will open; the module taps Check by itself and reads the three marks. It takes up to a minute: keep the screen on and do not touch it. Then come back here.",
+      gc_confirm: "Play Integrity API Checker will open; the module taps Check by itself and reads the three marks. It usually takes under a minute: keep the screen on and do not touch it. Then come back here.",
       gc_no_app: "Install Play Integrity API Checker from the Play Store and try again", gc_running: "Asking Google…", gc_error: "No answer was read. Try again later",
-      gc_ok: "Google: three checks", gc_bad: "Google: attestation is not complete",
+      gc_e_limit: "Google asks for a pause: too many checks. Try again later", gc_e_net: "No connection to Google. Check the internet",
+      gc_e_window: "The checker did not stay on screen. Unlock the phone and try again", gc_e_time: "Google did not answer in time. Try once more",
       gr_btn: "Reset Play services data", gr_sub: "Last resort. Google usually refreshes the status by itself in a few days. The module never resets data on its own",
       gr_confirm: "Warning: this deletes ALL data of Google Play services, not just the cache.\n\n• every Google account is signed out\n• Wallet cards have to be added again\n• a watch has to be paired again, sometimes after a wipe\n• Google settings are lost\n\nWaiting 3–4 days or “Refresh Play/GMS” is usually enough. Continue only if the status never came back.",
       gr_go: "Reset data", gr_not_needed: "Google confirms full attestation, no reset is needed", gr_fix_first: "Fix the cause shown on the main card first: a reset will not help",
@@ -518,7 +520,8 @@
     el.classList.toggle("err", kind === "err");
     el.classList.remove("hidden");
     clearTimeout(toast._t);
-    toast._t = setTimeout(function () { el.classList.add("hidden"); }, 2600);
+    // Long messages stay long enough to be read.
+    toast._t = setTimeout(function () { el.classList.add("hidden"); }, Math.min(6500, Math.max(2600, String(msg).length * 75)));
   }
 
   function setBusy(btn, on) {
@@ -670,6 +673,7 @@
       } else { verdictKey = "v_basic"; tone = "tone-down"; descText = why; chips = ["ready", "off", "off"]; }
       if (live.confirmed && G.ts) descText += " · " + relTime(G.ts);
     }
+    if (gcSince) descText = t("gc_running");
     hero.classList.add(tone);
     var hv = $("hero-verdict"); hv.classList.remove("sk"); hv.textContent = t(verdictKey);
     if (!hero.classList.contains("rite-active")) $("hero-desc").textContent = descText;
@@ -969,18 +973,40 @@
   }
 
   // The outcome is written by features/google_check.sh; the page is usually hidden meanwhile.
+  // The start time is kept: some managers reload this page when it returns to the screen.
   var gcSince = 0;
+  function gcSet(v) {
+    gcSince = v; setBusy($("btn-google"), v > 0);
+    try { if (v) localStorage.setItem("krintegrity.gcSince", String(v)); else localStorage.removeItem("krintegrity.gcSince"); } catch (e) {}
+  }
+  function gcRestore() {
+    var v = 0;
+    try { v = parseInt(localStorage.getItem("krintegrity.gcSince"), 10) || 0; } catch (e) {}
+    if (!v) return;
+    gcSet(Date.now() / 1000 - v < 600 ? v : 0); pollGoogle();
+  }
+  function gcMarks(detail) {
+    var m = String(detail || "").split(" ");
+    return "Google: " + ["BASIC", "DEVICE", "STRONG"].map(function (n, i) { return n + (m[i] === "Pass" ? "\u00a0✓" : "\u00a0✗"); }).join(" · ");
+  }
+  function gcError(code) {
+    code = String(code || "");
+    if (/TOO_MANY|QUOTA/.test(code)) return "gc_e_limit";
+    if (/NETWORK/.test(code)) return "gc_e_net";
+    if (/pi_nowin|no_check_btn/.test(code)) return "gc_e_window";
+    return code === "timeout" ? "gc_e_time" : "gc_error";
+  }
   function pollGoogle() {
     if (!gcSince) return;
     readJSON(JSON_DIR + "/google_check.json").then(function (r) {
-      var btn = $("btn-google");
+      if (!gcSince) return;
       if (r && r.ts >= gcSince && r.state !== "running") {
-        gcSince = 0; setBusy(btn, false);
-        if (r.state === "done") toast(t(r.detail === "Pass Pass Pass" ? "gc_ok" : "gc_bad"), r.detail === "Pass Pass Pass" ? "" : "err");
-        else toast(t(r.state === "no_app" ? "gc_no_app" : "gc_error"), "err");
+        gcSet(0);
+        if (r.state === "done") toast(gcMarks(r.detail), r.detail === "Pass Pass Pass" ? "" : "err");
+        else toast(t(r.state === "no_app" ? "gc_no_app" : gcError(r.detail)), "err");
         loadState().then(render);
       } else if (Date.now() / 1000 - gcSince > 240) {
-        gcSince = 0; setBusy(btn, false); toast(t("gc_error"), "err");
+        gcSet(0); toast(t("gc_error"), "err"); render();
       } else window.setTimeout(pollGoogle, 2500);
     });
   }
@@ -991,7 +1017,7 @@
       if ((r.stdout || "").indexOf("yes") < 0) { toast(t("gc_no_app"), "err"); return; }
       confirmSheet(t("gc_btn"), t("gc_confirm"), t("gc_btn")).then(function (ok) {
         if (!ok) return;
-        setBusy(btn, true); gcSince = Math.floor(Date.now() / 1000);
+        gcSet(Math.floor(Date.now() / 1000)); render();
         run("(setsid sh " + MOD + "/features/google_check.sh >/dev/null 2>&1 &)");
         window.setTimeout(pollGoogle, 4000);
       });
@@ -2080,6 +2106,7 @@
     }).then(function (ok) {
       render(); loadSetup(); loadCredits().then(render);
       nextPaint().then(function () { return liveCheck(true); });
+      gcRestore();
       document.addEventListener("visibilitychange", function () { if (!document.hidden) { pollGoogle(); liveCheck(false); } });
       window.setInterval(function () { if (!$("v-overview").hidden) liveCheck(false); }, 60000);
       // Self-heal: the bridge works but there is no snapshot yet (the boot

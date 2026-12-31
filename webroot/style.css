@@ -543,7 +543,7 @@ main{flex:1;padding:4px var(--pad) 120px;display:flex;flex-direction:column;gap:
 .toast{
   position:fixed;left:50%;transform:translateX(-50%);
   bottom:calc(env(safe-area-inset-bottom) + 92px);z-index:60;
-  max-width:min(var(--maxw),calc(100vw - 32px));
+  width:max-content;max-width:min(var(--maxw),calc(100vw - 32px));
   display:flex;align-items:center;gap:10px;
   padding:12px 16px;border-radius:var(--r-pill);
   background:var(--bg-elev);border:1px solid var(--line);

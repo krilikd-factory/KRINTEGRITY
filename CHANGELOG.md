@@ -1,19 +1,33 @@
 # KRINTEGRITY — Changelog
 
-## Не выпущено / Unreleased
+## V5 — кнопка «Google» сама нажимает Check / the Google button presses Check by itself
 
-- **Кнопка «Google» сама нажимает Check.** Если Checker открывался дольше двух секунд, скрипт
-  завершался с ошибкой до нажатия. Если uiautomator на прошивке видит только системные
-  окна, кнопка находится по дереву View приложения (`dumpsys activity top`). Если прошивка не даёт
-  нажимать от имени shell, нажатие повторяется под root.
-  Проверка выходит из группы процессов менеджера, которую Android замораживает в фоне, и у каждой
-  её команды есть предел времени. Жёлтый знак вопроса больше не читается как «Fail».
-- **Переключатели PIF не зависают**, когда блокировку нельзя создать (например, диск заполнен):
-  после обычного ожидания команда сообщает об ошибке.
-- **Отдельный скрипт** (`scripts/make-check-script.sh`) открывает Checker и нажимает Check без модуля.
-- *EN:* the Google button no longer stops before the tap when the checker opens slowly, finds and presses Check through the app's View tree when uiautomator sees
-  only system windows, and repeats a refused tap as root. A PIF flag lock that cannot be created ends
-  in an error instead of an endless retry.
+### Кнопка «Google»
+- **Check нажимается сам.** Checker уводит менеджер в фон, а Android замораживает фоновые
+  приложения вместе с запущенными из них скриптами: приложение открывалось, до нажатия не доходило.
+  Проверка теперь выходит из группы процессов менеджера.
+- **Без зависаний:** у внешних команд есть предел времени. Медленное открытие Checker больше не
+  обрывает проверку.
+- **Кнопка находится разными способами:** дерево View приложения, uiautomator, известное расположение
+  (только если на экране видны три значка). Отклонённое системой нажатие повторяется под root.
+- **Жёлтый знак вопроса** не читается как «Fail».
+
+### Интерфейс
+- После проверки видно каждую галочку: BASIC, DEVICE, STRONG.
+- При ошибке названа причина: лимит Google, нет сети, экран заблокирован, нет ответа.
+- Ход проверки виден на главной карточке и не теряется, если менеджер перезагрузил страницу.
+- Длинные сообщения дольше остаются на экране.
+
+### Прочее
+- Переключатели PIF не зависают, когда блокировку нельзя создать (например, диск заполнен).
+- `scripts/make-check-script.sh` собирает отдельный скрипт проверки для запуска без модуля.
+
+### English
+- The Google button presses Check by itself: the check leaves the manager's process group, which
+  Android freezes in the background; every outside command has a time limit; the button is found
+  through the View tree, uiautomator or the known layout; a refused tap is repeated as root.
+- The page shows each mark, names the reason of a failure, and keeps the progress after a reload.
+- PIF switches no longer hang when their lock cannot be created.
 
 ## V4 — данные Google не сбрасываются, карточка показывает правду / Google data is kept, the card tells the truth
 
