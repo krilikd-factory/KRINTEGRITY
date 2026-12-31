@@ -1,5 +1,15 @@
 # KRINTEGRITY — Changelog
 
+## Next
+
+- **Инженерное меню не падает.** Мост движка мог принять за код ART копию `libart.so`, открытую только для
+  чтения, и приложение `engineermode` закрывалось с ошибкой памяти. Теперь учитывается только настоящая
+  загруженная библиотека.
+
+### English
+- **The engineer app no longer crashes.** The engine bridge could take a read-only shared copy of `libart.so`
+  for ART itself, and `engineermode` died with a memory error. Only the loaded library counts now.
+
 ## V5 — кнопка «Google» сама нажимает Check / the Google button presses Check by itself
 
 ### Кнопка «Google»
