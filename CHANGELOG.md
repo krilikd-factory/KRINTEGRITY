@@ -2,12 +2,14 @@
 
 ## Не выпущено / Unreleased
 
-- **Кнопка «Google» сама нажимает Check.** Если uiautomator на прошивке видит только системные
+- **Кнопка «Google» сама нажимает Check.** Если Checker открывался дольше двух секунд, скрипт
+  завершался с ошибкой до нажатия. Если uiautomator на прошивке видит только системные
   окна, кнопка находится по дереву View приложения (`dumpsys activity top`). Если прошивка не даёт
   нажимать от имени shell, нажатие повторяется под root.
 - **Переключатели PIF не зависают**, когда блокировку нельзя создать (например, диск заполнен):
   после обычного ожидания команда сообщает об ошибке.
-- *EN:* the Google button finds and presses Check through the app's View tree when uiautomator sees
+- **Отдельный скрипт** (`scripts/make-check-script.sh`) открывает Checker и нажимает Check без модуля.
+- *EN:* the Google button no longer stops before the tap when the checker opens slowly, finds and presses Check through the app's View tree when uiautomator sees
   only system windows, and repeats a refused tap as root. A PIF flag lock that cannot be created ends
   in an error instead of an endless retry.
 

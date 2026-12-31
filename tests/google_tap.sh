@@ -70,4 +70,21 @@ pass "a refused shell tap is repeated as root, exactly once"
 dump_ui com.absent.app && fail "an absent app was reported as visible"
 UI_VIEWS=0; dump_ui com.absent.app && fail "an absent app was reported as visible"
 pass "another app on top is never taken for the checker"
+# The standalone script, start to end: opens the app, presses Check, reads the marks.
+bash "$ROOT/scripts/make-check-script.sh" "$T/run.sh" >/dev/null || fail "standalone script not built"
+printf '#!/bin/sh\necho 0\n' > "$T/bin/id"
+printf '#!/bin/sh\nexit 1\n' > "$T/bin/su"
+printf '#!/bin/sh\nexit 0\n' | tee "$T/bin/pm" "$T/bin/am" "$T/bin/wm" "$T/bin/cmd" "$T/bin/screencap" >/dev/null
+cat > "$T/bin/uiautomator" <<X
+#!/bin/sh
+for f; do :; done
+m=Unknown; grep -q '^tap 620 1590' "$T/taps" 2>/dev/null && m=Pass
+{ echo '<hierarchy><node resource-id="$PI:id/check_btn" package="$PI" bounds="[100,1520][1140,1660]"/>'
+for i in basic device strong; do echo "<node resource-id=\"$PI:id/\${i}_integrity_icon\" package=\"$PI\" content-desc=\"\$m\" bounds=\"[0,0][9,9]\"/>"; done; echo '</hierarchy>'; } > "\$f"
+X
+chmod +x "$T/bin/"*; : > "$T/taps"
+out=$(KCHECK_TMP="$T" KCHECK_OUT="$T/out" sh "$T/run.sh" 2>&1) || fail "standalone run: $out"
+case "$out" in *"BASIC: Pass   DEVICE: Pass   STRONG: Pass"*) ;; *) fail "standalone verdict: $out" ;; esac
+[ "$(grep -c '^tap 620 1590' "$T/taps")" = 1 ] || fail "Check must be pressed once"
+pass "the standalone script opens the checker, presses Check and reads the marks"
 echo "ALL GOOGLE TAP TESTS PASSED"

@@ -554,7 +554,7 @@ dump_ui() {
     # from the terminal's own context is degraded on this ROM and returns only system/overlay windows.
     # Uncompressed first (--compressed prunes nodes and can drop the button/icon), --windows as a
     # fallback, root uiautomator only if the shell one produced nothing. Gate on a real <hierarchy>.
-    want="$1"; i=0
+    want="${1:-}"; i=0
     if [ "$UI_VIEWS" = 1 ] && [ -n "$want" ]; then
         dump_views "$want" && return 0
         sleep 1; dump_views "$want"; return
