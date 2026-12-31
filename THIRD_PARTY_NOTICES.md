@@ -15,6 +15,10 @@ KRINTEGRITY is a modified and extended version of the [Specter](https://github.c
 
 The full General License Agreement v4 for CustomMyKeymint (© James Clef) ships at [`krintegrity_backends/omk/LICENSE.md`](krintegrity_backends/omk/LICENSE.md).
 
+## Brand marks
+
+Phone brand outlines in `webroot/brands.js` come from [Simple Icons](https://github.com/simple-icons/simple-icons) 16.42.0 (CC0-1.0). The marks are trademarks of their owners and are used only to name the maker recorded inside a keybox.
+
 ## Keybox & catalog data
 
 The keybox catalog and keybox payloads are fetched at runtime from an external source (`keybox.kowx712.cc`, by KOWX712); they are **not** vendored in this repository and are the property of their respective sources. KRINTEGRITY only lists catalog entries and applies the one you select.

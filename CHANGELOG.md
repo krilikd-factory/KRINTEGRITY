@@ -16,7 +16,12 @@
 - После проверки видно каждую галочку: BASIC, DEVICE, STRONG.
 - При ошибке названа причина: лимит Google, нет сети, экран заблокирован, нет ответа.
 - Ход проверки виден на главной карточке и не теряется, если менеджер перезагрузил страницу.
+- **Понятный статус:** «ЗАЩИТА РАБОТАЕТ» — keybox, движок и отпечаток действуют; «STRONG РАБОТАЕТ» —
+  три галочки подтвердил Google. Раньше писалось «STRONG ГОТОВ» и «ПОЛНАЯ ЦЕЛОСТНОСТЬ».
 - Длинные сообщения дольше остаются на экране.
+- **Значок марки у keybox в списке.** Каталог не сообщает, с какого телефона keybox; производитель
+  записан внутри и читается после установки. Модуль запоминает его и дальше показывает логотип
+  слева, у остальных нейтральный ключ. Рядом со сроком виден остаток дней.
 
 ### Прочее
 - Переключатели PIF не зависают, когда блокировку нельзя создать (например, диск заполнен).
@@ -27,6 +32,7 @@
   Android freezes in the background; every outside command has a time limit; the button is found
   through the View tree, uiautomator or the known layout; a refused tap is repeated as root.
 - The page shows each mark, names the reason of a failure, and keeps the progress after a reload.
+- The keybox list shows the maker of every keybox you have installed and the days left.
 - PIF switches no longer hang when their lock cannot be created.
 
 ## V4 — данные Google не сбрасываются, карточка показывает правду / Google data is kept, the card tells the truth

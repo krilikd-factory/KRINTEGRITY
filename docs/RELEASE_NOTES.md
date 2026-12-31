@@ -29,6 +29,8 @@ The Google button presses Check by itself and shows every mark.</b></p>
 
 - The result names each mark: BASIC, DEVICE, STRONG.
 - A failure names its reason: Google's request limit, no internet, a locked screen, no answer in time.
+- The card says **PROTECTION IS ON** while everything runs, and **STRONG IS WORKING** once Google confirmed it.
+- The keybox list shows the phone brand of every keybox you have installed, and the days left.
 - The main card shows that a check is running, even after the manager reloads the page.
 
 ## 🛠️ Also
@@ -53,6 +55,8 @@ The Google button presses Check by itself and shows every mark.</b></p>
 
 - В результате видна каждая галочка: BASIC, DEVICE, STRONG.
 - При ошибке названа причина: лимит запросов Google, нет интернета, экран заблокирован, нет ответа вовремя.
+- Карточка пишет **«ЗАЩИТА РАБОТАЕТ»**, когда всё действует, и **«STRONG РАБОТАЕТ»**, когда это подтвердил Google.
+- В списке keybox виден логотип марки у тех, что вы уже ставили, и сколько дней осталось.
 - Главная карточка показывает, что проверка идёт, даже если менеджер перезагрузил страницу.
 
 ## 🛠️ Ещё

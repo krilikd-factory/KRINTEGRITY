@@ -48,8 +48,8 @@
       rite_done: "Ритуал завершён — целостность восстановлена",
       rite_bg: "Ритуал продолжается в фоне — обновите через минуту",
       rite_stages: ["Освящение: таргеты…", "Освящение: keybox…", "Освящение: отпечаток…", "Освящение: патч…", "Освящение: сверка…"],
-      v_ready: "STRONG ГОТОВ", v_wait: "ДВИЖОК ЗАПУСКАЕТСЯ", v_google_fail: "GOOGLE НЕ ДАЛ STRONG", v_google_none: "GOOGLE ОТКЛОНИЛ",
-      d_confirmed: "Google подтвердил три галочки", d_ready: "Keybox, движок и отпечаток в порядке. Ответ Google ещё не сверен",
+      v_ready: "ЗАЩИТА РАБОТАЕТ", v_wait: "ДВИЖОК ЗАПУСКАЕТСЯ", v_google_fail: "GOOGLE НЕ ДАЛ STRONG", v_google_none: "GOOGLE ОТКЛОНИЛ",
+      d_confirmed: "Google подтвердил три галочки", d_ready: "Keybox, движок и отпечаток работают. Нажмите «Google», чтобы подтвердить STRONG",
       d_wait: "Движок подключается к keystore, проверю снова через несколько секунд",
       r_engine_down: "Движок аттестации остановлен: DEVICE и STRONG сейчас не проходят. Нажмите «Освятить устройство»",
       r_no_keybox: "Keybox не установлен: DEVICE и STRONG не пройдут", r_revoked: "Google отозвал keybox: нужен другой",
@@ -70,7 +70,7 @@
       gr_done: "Данные Play services сброшены", lodge_hide: "Свернуть", lodge_done: "Печать наложена",
       hero_loading: "Чтение состояния…",
       hero_nobridge: "Откройте WebUI через менеджер root (KernelSU/Magisk/APatch)",
-      v_strong: "ПОЛНАЯ ЦЕЛОСТНОСТЬ", v_device: "ЦЕЛОСТНОСТЬ УСТРОЙСТВА",
+      v_strong: "STRONG РАБОТАЕТ", v_device: "ЦЕЛОСТНОСТЬ УСТРОЙСТВА",
       v_basic: "БАЗОВАЯ ЦЕЛОСТНОСТЬ", v_none: "ЦЕЛОСТНОСТЬ НЕ ГОТОВА",
       v_await: "ОЖИДАЕТ ОСВЯЩЕНИЯ",
       d_strong: "STRONG достижим — keybox здоров, движок активен",
@@ -86,7 +86,7 @@
       kb_validity: "Сертификат", kb_expires: "Истекает", kb_serial: "Серийный №",
       kb_pinned: "Привязка", kb_pin_on: "Закреплён", kb_pin_off: "Выкл", kb_pin_none: "Не закреплён",
       kb_pin_title: "Привязка keybox к устройству", kb_pin_sub: "Держать один keybox; менять только при реальном отзыве/истечении",
-      kb_check: "Проверить", kb_update: "Обновить keybox", kb_rkp: "RKP-донор",
+      rt_now: "только что", rt_m: " мин назад", rt_h: " ч назад", rt_d: " дн. назад", kb_left_d: "%s дн. · до", kb_left_h: "%s ч · до", kb_check: "Проверить", kb_update: "Обновить keybox", kb_rkp: "RKP-донор",
       kb_auto_title: "Автоматика keybox",
       kb_auto_replace: "Автозамена нездорового keybox",
       kb_auto_replace_sub: "Менять AOSP/отозванный/просроченный при ритуале",
@@ -194,8 +194,8 @@
       rite_done: "Rite complete — integrity restored",
       rite_bg: "Rite continues in background — refresh in a minute",
       rite_stages: ["Rite: targets…", "Rite: keybox…", "Rite: fingerprint…", "Rite: patch…", "Rite: verify…"],
-      v_ready: "STRONG READY", v_wait: "ENGINE IS STARTING", v_google_fail: "NO STRONG FROM GOOGLE", v_google_none: "REJECTED BY GOOGLE",
-      d_confirmed: "Google confirmed all three checks", d_ready: "Keybox, engine and fingerprint are fine. Google has not been asked yet",
+      v_ready: "PROTECTION IS ON", v_wait: "ENGINE IS STARTING", v_google_fail: "NO STRONG FROM GOOGLE", v_google_none: "REJECTED BY GOOGLE",
+      d_confirmed: "Google confirmed all three checks", d_ready: "Keybox, engine and fingerprint work. Tap “Google” to confirm STRONG",
       d_wait: "The engine is attaching to keystore, checking again in a few seconds",
       r_engine_down: "The attestation engine is stopped: DEVICE and STRONG do not pass now. Tap “Consecrate device”",
       r_no_keybox: "No keybox installed: DEVICE and STRONG will not pass", r_revoked: "Google revoked the keybox: use another one",
@@ -216,7 +216,7 @@
       gr_done: "Play services data has been reset", lodge_hide: "Hide", lodge_done: "The seal is set",
       hero_loading: "Reading state…",
       hero_nobridge: "Open this WebUI from a root manager (KernelSU/Magisk/APatch)",
-      v_strong: "FULL INTEGRITY", v_device: "DEVICE INTEGRITY",
+      v_strong: "STRONG IS WORKING", v_device: "DEVICE INTEGRITY",
       v_basic: "BASIC INTEGRITY", v_none: "INTEGRITY NOT READY",
       v_await: "AWAITING CONSECRATION",
       d_strong: "STRONG reachable — keybox healthy, engine active",
@@ -232,7 +232,7 @@
       kb_validity: "Certificate", kb_expires: "Expires", kb_serial: "Serial №",
       kb_pinned: "Pinning", kb_pin_on: "Pinned", kb_pin_off: "Off", kb_pin_none: "Not pinned",
       kb_pin_title: "Pin keybox to this device", kb_pin_sub: "Keep one keybox; rotate only on a real revocation/expiry",
-      kb_check: "Check", kb_update: "Update keybox", kb_rkp: "RKP donor",
+      rt_now: "just now", rt_m: " min ago", rt_h: " h ago", rt_d: " d ago", kb_left_d: "%s days · until", kb_left_h: "%s h · until", kb_check: "Check", kb_update: "Update keybox", kb_rkp: "RKP donor",
       kb_auto_title: "Keybox automation",
       kb_auto_replace: "Auto-replace unhealthy keybox",
       kb_auto_replace_sub: "Swap AOSP/revoked/expired during the rite",
@@ -722,6 +722,7 @@
     if (seen) $("ov-updated").textContent = t("ov_updated") + " " + relTime(seen);
 
     // ---- keybox view
+    kbBrandRemember(kb);
     var kbState = $("kb-state");
     kbState.classList.remove("sk");
     kbState.innerHTML = keyboxBadge(kb, ver);
@@ -941,10 +942,10 @@
     var now = Math.floor(Date.now() / 1000);
     var diff = now - Number(ts);
     if (diff < 0 || !isFinite(diff)) return "";
-    if (diff < 60) return diff + "s";
-    if (diff < 3600) return Math.floor(diff / 60) + "m";
-    if (diff < 86400) return Math.floor(diff / 3600) + "h";
-    return Math.floor(diff / 86400) + "d";
+    if (diff < 60) return t("rt_now");
+    if (diff < 3600) return Math.floor(diff / 60) + t("rt_m");
+    if (diff < 86400) return Math.floor(diff / 3600) + t("rt_h");
+    return Math.floor(diff / 86400) + t("rt_d");
   }
 
   /* --------------------------------------------------------------- actions */
@@ -1195,6 +1196,38 @@
   }
 
   /* ------------------------------------------------------- keybox storage */
+  // The catalogs do not say which phone a keybox comes from; the maker is written inside the keybox
+  // itself and is read after an install. It is remembered here, so the list shows it from then on.
+  // An unknown maker keeps the neutral key: never a guess.
+  function kbBrands() { try { return JSON.parse(localStorage.getItem("krintegrity.kbBrands")) || {}; } catch (e) { return {}; } }
+  function kbBrandRemember(kb) {
+    if (!kb || !kb.installed || !kb.rkp_brand || !kb.source || !kb.source_version) return;
+    var m = kbBrands(), k = String(kb.source).toUpperCase() + ":" + kb.source_version;
+    if (m[k] === kb.rkp_brand) return;
+    m[k] = String(kb.rkp_brand).slice(0, 32);
+    var keys = Object.keys(m); while (keys.length > 200) delete m[keys.shift()];
+    try { localStorage.setItem("krintegrity.kbBrands", JSON.stringify(m)); } catch (e) {}
+  }
+  function kbBrandOf(src, ver) { return kbBrands()[String(src).toUpperCase() + ":" + ver] || ""; }
+  function brandInfo(raw) {
+    var k = String(raw || "").trim().toLowerCase(); if (!k) return null;
+    var B = window.KRI_BRANDS || {}, A = window.KRI_BRAND_ALIAS || {};
+    k = Object.prototype.hasOwnProperty.call(A, k) ? A[k] : k;
+    if (Object.prototype.hasOwnProperty.call(B, k)) return B[k];
+    return { n: String(raw).trim(), c: "", s: String(raw).trim().slice(0, 2).toUpperCase() };
+  }
+  function brandTile(b) {
+    if (!b) return '<span class="kb-tile" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#i-key"/></svg></span>';
+    return '<span class="kb-tile brand" aria-hidden="true"' + (b.c ? ' style="--tile:' + b.c + (b.ink ? ";--ink:" + b.ink : "") + '"' : "") + ">" +
+      (b.d ? '<svg viewBox="0 0 24 24"><path fill="currentColor" d="' + b.d + '"/></svg>'
+        : '<b' + (b.s.length > 3 ? ' class="long"' : "") + ">" + escapeHTML(b.s) + "</b>") + "</span>";
+  }
+  function kbExpiry(iso) {
+    if (!iso) return "";
+    var h = (Date.parse(iso) - Date.now()) / 3600000;
+    if (!(h > 0 && h < 24 * 60)) return t("kb_expires") + " " + fmtDate(iso);
+    return (h < 48 ? t("kb_left_h").replace("%s", Math.max(1, Math.floor(h))) : t("kb_left_d").replace("%s", Math.floor(h / 24))) + " " + fmtDate(iso);
+  }
   function loadCatalogCached() {
     return readJSON(JSON_DIR + "/keybox_catalog.json").then(function (c) {
       S.catalog = c; renderCatalog();
@@ -1234,16 +1267,17 @@
       return (e.source + " " + (e.text || e.version || "")).toLowerCase().indexOf(q) >= 0;
     }).slice(0, 5).map(function (e) {
       var ver = String(e.version == null ? "" : e.version);
-      var label = escapeHTML(e.source) + " · " + escapeHTML(String(e.text || ver));
+      var br = brandInfo(kbBrandOf(e.source, ver));
+      var label = escapeHTML(e.source) + " · " + escapeHTML(String(e.text || ver)) + (br ? " · " + escapeHTML(br.n) : "");
       var badges = "";
       if (e.rkp) badges += ' <span class="badge mute">RKP</span>';
       if (e.softbanned) badges += ' <span class="badge warn">soft-ban</span>';
       if (e.revoked) badges += ' <span class="badge bad">revoked</span>';
-      var sub = e.expires_at ? (t("kb_expires") + " " + fmtDate(e.expires_at)) : "";
+      var sub = kbExpiry(e.expires_at);
       var cur = !!(kb.installed && kb.source === e.source &&
         (String(kb.source_version || "") === ver || (e.text && String(kb.text || "") === String(e.text))));
-      return '<div class="row"><div class="row-main"><div class="row-title">' + label + badges +
-        '</div><div class="row-sub">' + escapeHTML(sub) + '</div></div>' +
+      return '<div class="row">' + brandTile(br) + '<div class="row-main"><div class="row-title">' + label +
+        '</div>' + (badges ? '<div class="kb-badges">' + badges + "</div>" : "") + '<div class="row-sub">' + escapeHTML(sub) + '</div></div>' +
         '<button class="btn' + (cur ? " primary" : "") + '" data-kb-src="' + escapeHTML(e.source) +
         '" data-kb-ver="' + escapeHTML(ver) + '"><span class="spin"></span><span>' +
         t(cur ? "kb_store_current" : "kb_store_apply") + "</span></button></div>";
@@ -1327,10 +1361,11 @@
       if (e.key_format) badges += ' <span class="badge mute">' + escapeHTML(String(e.key_format).toUpperCase()) + '</span>';
       if (e.strongbox) badges += ' <span class="badge good">STRONGBOX</span>';
       if (e.is_rkp) badges += ' <span class="badge mute">RKP</span>';
-      var sub = e.expires_at ? (t("kb_expires") + " " + fmtDate(e.expires_at)) : "";
+      var sub = kbExpiry(e.expires_at);
       var cur = !!(kb.installed && String(kb.source || "").toUpperCase() === "TAKR" && String(kb.source_version || "") === id);
-      return '<div class="row"><div class="row-main"><div class="row-title">' + t("takr_tag") + ' · ' + escapeHTML(id) + badges +
-        '</div><div class="row-sub">' + escapeHTML(sub) + '</div></div>' +
+      var br = brandInfo(kbBrandOf("TAKR", id));
+      return '<div class="row">' + brandTile(br) + '<div class="row-main"><div class="row-title">' + t("takr_tag") + ' · ' + escapeHTML(id) + (br ? " · " + escapeHTML(br.n) : "") +
+        '</div>' + (badges ? '<div class="kb-badges">' + badges + "</div>" : "") + '<div class="row-sub">' + escapeHTML(sub) + '</div></div>' +
         '<button class="btn' + (cur ? " primary" : "") + '" data-takr-id="' + escapeHTML(id) +
         '"><span class="spin"></span><span>' + t(cur ? "kb_store_current" : "kb_get") + "</span></button></div>";
     }).join("");

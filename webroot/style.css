@@ -467,6 +467,18 @@ main{flex:1;padding:4px var(--pad) 120px;display:flex;flex-direction:column;gap:
 .row .row-main{flex:1;min-width:0}
 .row .row-title{font-size:14.5px;font-weight:600;color:var(--text);overflow-wrap:anywhere}
 .row .row-sub{font-size:12px;color:var(--text-3);margin-top:2px;line-height:1.4}
+/* The maker of the phone a keybox comes from; a neutral key while it is not known. */
+.kb-tile{
+  --tile:var(--surface-2);--ink:var(--text-3);
+  flex:0 0 auto;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;
+  background:var(--tile);color:var(--ink);border:1px solid var(--line);
+}
+.kb-tile.brand{--ink:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.18)}
+.kb-tile.brand:not([style]){--ink:var(--text)}
+.kb-tile svg{width:22px;height:22px}
+.kb-tile b{font-size:15px;font-weight:700;letter-spacing:-.02em}
+.kb-tile b.long{font-size:10.5px}
+.kb-badges{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}
 /* An action button sitting inside a list row must size to its label, not grab
    the full width (the default .btn is width:100%) — otherwise it swallows the
    row and crushes the title into character-by-character wrapping. */
