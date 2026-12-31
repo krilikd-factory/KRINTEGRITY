@@ -4,7 +4,7 @@
 
 ### Keybox
 - **Логотип марки у каждого keybox в списке.** Модуль берёт из открытого каталога производителя, который
-  записан внутри keybox, и показывает его знак: Xiaomi, OnePlus, Google, Samsung и другие. Ответ запоминается.
+  записан внутри keybox, и показывает его знак в цветах модуля: Xiaomi, OnePlus, Google, Samsung и другие. Ответ запоминается.
   Если каталог производителя не назвал, остаётся ключ.
 - **«Проверить» больше не стирает данные.** После нажатия пропадали срок действия и строка «RKP-донор»:
   оболочка Android иначе разбирала строки, чем та, что работает при загрузке.
@@ -20,7 +20,7 @@
 
 ### English
 - **A brand logo next to every keybox in the list.** The maker is recorded inside the keybox and shown by the
-  open catalog; the module reads it once and remembers it. If the catalog names none, the key stays.
+  open catalog; the module reads it once and remembers it. The marks use the module's own colours. If the catalog names none, the key stays.
 - **"Check" no longer wipes data.** The expiry date and the "RKP donor" row disappeared after a tap: Android's
   shell parsed these strings differently from the one used at boot.
 - **A revoked keybox is noticed when checked from the app too:** the same fault could hide it.

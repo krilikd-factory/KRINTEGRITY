@@ -1233,11 +1233,11 @@
     var B = window.KRI_BRANDS || {}, A = window.KRI_BRAND_ALIAS || {};
     k = Object.prototype.hasOwnProperty.call(A, k) ? A[k] : k;
     if (Object.prototype.hasOwnProperty.call(B, k)) return B[k];
-    return { n: String(raw).trim(), c: "", s: String(raw).trim().slice(0, 2).toUpperCase() };
+    return { n: String(raw).trim(), s: String(raw).trim().slice(0, 2).toUpperCase() };
   }
   function brandTile(b) {
     if (!b) return '<span class="kb-tile" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#i-key"/></svg></span>';
-    return '<span class="kb-tile brand" aria-hidden="true"' + (b.c ? ' style="--tile:' + b.c + (b.ink ? ";--ink:" + b.ink : "") + '"' : "") + ">" +
+    return '<span class="kb-tile brand" aria-hidden="true">' +
       (b.d ? '<svg viewBox="0 0 24 24"><path fill="currentColor" d="' + b.d + '"/></svg>'
         : '<b' + (b.s.length > 3 ? ' class="long"' : "") + ">" + escapeHTML(b.s) + "</b>") + "</span>";
   }
