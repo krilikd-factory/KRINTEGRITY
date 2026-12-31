@@ -66,7 +66,7 @@ jobs:
             echo "TG: delivered to the owner: $(basename "$1")"
           }
           send "$RUNNER_TEMP/$zip" "🔑 KRINTEGRITY · тестовая сборка ${GITHUB_SHA:0:7}: кнопка «Google» сама нажимает Check"
-          send google_check_run.sh "Открывает Play Integrity API Checker и нажимает Check, без прошивки модуля. В терминале: su -c 'sh /sdcard/Download/google_check_run.sh'"
+          send google_check_run.sh "Версия 2. Открывает Play Integrity API Checker и нажимает Check, без прошивки модуля. В терминале: su -c 'sh /sdcard/Download/google_check_run.sh'"
 
       - name: Read version
         id: v

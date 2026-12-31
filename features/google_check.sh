@@ -23,6 +23,11 @@ if [ -d "$_lock" ] && [ "$(( $(date +%s) - $(stat -c %Y "$_lock" 2>/dev/null || 
 mkdir "$_lock" 2>/dev/null || { echo "GOOGLE_CHECK=busy"; exit 0; }
 trap 'rmdir "$_lock" 2>/dev/null' EXIT
 
+# The WebUI starts this inside the manager's own cgroup, which is frozen as soon as the checker opens.
+for _cg in /sys/fs/cgroup /acct /dev/freezer; do
+  [ -w "$_cg/cgroup.procs" ] && echo $$ > "$_cg/cgroup.procs" 2>/dev/null
+done
+
 _out running
 detect_keystore_manager
 _id=$(integrity_inputs_id)

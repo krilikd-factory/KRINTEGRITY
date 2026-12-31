@@ -301,11 +301,32 @@ fi
 # which is more reliable than root on ROMs (incl. ColorOS/OxygenOS) that gate INJECT_EVENTS.
 # uiautomator itself is uid-agnostic, so the dump keeps running as root. $SH_PFX and $p are left
 # UNQUOTED on use so they word-split into "su 2000 -c" + the single command string.
-SH_PFX=""
-for p in "su 2000 -c" "su shell -c" "su -u 2000 -c"; do
-    [ "$($p 'id -u' 2>/dev/null)" = "2000" ] && { SH_PFX="$p"; break; }
-done
-as_shell() { if [ -n "$SH_PFX" ]; then $SH_PFX "$1"; else eval "$1"; fi; }
+# Every outside command has a time limit: a uiautomator that waits for an idle screen, or a su that
+# waits for an answer, would otherwise hold the check for minutes with the app open and nothing pressed.
+limit() {  # <seconds> <command...>
+    if command -v timeout >/dev/null 2>&1; then timeout "$@"; else shift; "$@"; fi
+}
+# A process started from an app (the manager's WebUI, a terminal) stays in that app's cgroup. The
+# checker sends the app to the background, and the cached-app freezer then stops the whole group:
+# the checker stays open and Check is never pressed. The root group is not frozen.
+leave_app_group() {
+    grep -qE 'uid_[0-9]+|/apps|/top-app|/foreground|frozen' /proc/$$/cgroup 2>/dev/null || return 0
+    for _cg in /sys/fs/cgroup /acct /dev/freezer /dev/cpuset /dev/cpuctl /dev/memcg; do
+        [ -w "$_cg/cgroup.procs" ] && echo $$ > "$_cg/cgroup.procs" 2>/dev/null
+    done
+    ! grep -qE 'uid_[0-9]+' /proc/$$/cgroup 2>/dev/null
+}
+find_shell_uid() {
+    SH_PFX=""
+    for p in "su 2000 -c" "su shell -c" "su -u 2000 -c"; do
+        [ "$(limit 5 $p 'id -u' 2>/dev/null </dev/null)" = "2000" ] && { SH_PFX="$p"; break; }
+    done
+}
+as_shell() {
+    if [ -n "$SH_PFX" ]; then limit 12 $SH_PFX "$1" </dev/null; else limit 12 sh -c "$1" </dev/null; fi
+}
+[ "$MODE" = verdict ] && { leave_app_group || log "[!] процесс остался в группе приложения"; }
+find_shell_uid
 
 ANIM_SAVED=0; OLD_W=""; OLD_T=""; OLD_A=""
 anim_off() {
@@ -327,7 +348,7 @@ anim_restore() {
     _anim_put animator_duration_scale "$OLD_A"
     ANIM_SAVED=0
 }
-cleanup() { anim_restore; rm -f "$UIXML" "$UILINES" "$PXRAW" "${KBFILE:-/nonexistent}" 2>/dev/null; }
+cleanup() { anim_restore; rm -f "$UIXML" "$UILINES" "$UILINES.in" "$PXRAW" "${KBFILE:-/nonexistent}" 2>/dev/null; }
 trap 'cleanup' EXIT INT TERM
 
 # ---------------------------------------------------------------------------------------------
@@ -507,10 +528,11 @@ restore_keybox() {
 # accessibility service and no shell uid, so it works where uiautomator returns only system windows.
 # Bounds there are relative to the parent, so they are summed down the tree; hidden branches are
 # skipped. Written in the uiautomator node format; texts and content-desc are not in it.
-UI_VIEWS=0
+UI_VIEWS=0   # source of the last dump: 0 uiautomator, 1 View tree, 2 known layout
 view_nodes() {  # <package> on stdin: dumpsys activity top
     awk -v pkg="$1" '
         /^[ ]*ACTIVITY / { on = index($0, " " pkg "/") > 0; tree = 0; next }
+        on && /mResumed=false/ { on = 0 }
         on && /View Hierarchy:/ { if (!done) { tree = 1; done = 1; match($0, /[^ ]/); base = RSTART; n = 0 } next }
         !tree { next }
         {
@@ -533,16 +555,43 @@ view_nodes() {  # <package> on stdin: dumpsys activity top
         }'
 }
 dump_views() {  # <package> -> $UIXML from the View tree, only if the package is on top
-    { echo '<hierarchy>'; dumpsys activity top 2>/dev/null | view_nodes "$1"; echo '</hierarchy>'; } > "$UIXML" 2>/dev/null
+    { echo '<hierarchy>'; limit 10 dumpsys activity top 2>/dev/null | view_nodes "$1"; echo '</hierarchy>'; } > "$UIXML" 2>/dev/null
     grep -q "package=\"$1\"" "$UIXML" 2>/dev/null
+}
+
+# Last resort: the checker is in front but no tool can describe its screen. Its layout is fixed (three
+# marks and the button, centred), measured on a 1272x2772 screen; the places are used only when the
+# marks really are there by colour, so nothing is ever tapped blindly.
+checker_on_top() {
+    limit 8 dumpsys activity activities 2>/dev/null | grep -iE 'resumedactivity' | grep -q "$1" && return 0
+    limit 8 dumpsys window 2>/dev/null | grep -iE 'mCurrentFocus|mFocusedApp' | grep -q "$1"
+}
+dump_layout() {  # <package>
+    [ "$1" = "gr.nikolasspyr.integritycheck" ] && checker_on_top "$1" && px_capture || return 1
+    _ln=0; _lx=$(( PX_W * 2266 / 10000 ))
+    {
+        echo '<hierarchy>'
+        for _lm in basic:4462 device:5143 strong:5823; do
+            _ly=$(( PX_H * ${_lm#*:} / 10000 ))
+            echo "<node resource-id=\"$1:id/${_lm%%:*}_integrity_icon\" package=\"$1\" bounds=\"[$((_lx-20)),$((_ly-20))][$((_lx+20)),$((_ly+20))]\" />"
+            for _o in "-14 0" "14 0"; do
+                set -- "$1" $_o
+                [ "$(px_classify $((_lx + $2)) $((_ly + $3)))" != unknown ] && { _ln=$((_ln+1)); break; }
+            done
+        done
+        _lx=$(( PX_W / 2 )); _ly=$(( PX_H * 666 / 1000 ))
+        echo "<node resource-id=\"$1:id/check_btn\" package=\"$1\" bounds=\"[$((_lx-20)),$((_ly-10))][$((_lx+20)),$((_ly+10))]\" />"
+        echo '</hierarchy>'
+    } > "$UIXML"
+    [ "$_ln" = 3 ]
 }
 
 # Event injection. ColorOS refuses it to the shell uid until "Disable permission monitoring" is on in
 # the developer options, and `input` then ends with a SecurityException: repeat it as root.
 inject() {  # <input arguments>
-    _inj="$(as_shell "input $1" 2>&1)" && case "$_inj" in *Exception*|*"not allowed"*|*denied*) false ;; esac && return 0
+    as_shell "input $1" > "$UILINES.in" 2>&1 && ! grep -qE 'Exception|not allowed|denied' "$UILINES.in" && return 0
     log "    [i] input $1: shell uid отклонён, повторяю под root" >&2
-    eval "input $1" >/dev/null 2>&1
+    limit 12 input $1 >/dev/null 2>&1
 }
 
 dump_ui() {
@@ -555,26 +604,25 @@ dump_ui() {
     # Uncompressed first (--compressed prunes nodes and can drop the button/icon), --windows as a
     # fallback, root uiautomator only if the shell one produced nothing. Gate on a real <hierarchy>.
     want="${1:-}"; i=0
-    if [ "$UI_VIEWS" = 1 ] && [ -n "$want" ]; then
-        dump_views "$want" && return 0
-        sleep 1; dump_views "$want"; return
+    # The View tree answers at once; uiautomator first waits for an idle screen.
+    if [ -n "$want" ]; then
+        for _v in 1 2; do
+            dump_views "$want" && grep -q "$want:id/check_btn" "$UIXML" && { UI_VIEWS=1; return 0; }
+            [ "$UI_VIEWS" = 1 ] && sleep 1
+        done
+        [ "$UI_VIEWS" = 2 ] && { dump_layout "$want"; return; }
     fi
-    while [ "$i" -lt 6 ]; do
+    while [ "$i" -lt 3 ]; do
         rm -f "$UIXML" 2>/dev/null
         as_shell "uiautomator dump $UIXML" >/dev/null 2>&1
         grep -q '<hierarchy' "$UIXML" 2>/dev/null || as_shell "uiautomator dump --windows $UIXML" >/dev/null 2>&1
-        grep -q '<hierarchy' "$UIXML" 2>/dev/null || { uiautomator dump "$UIXML" >/dev/null 2>&1; grep -q '<hierarchy' "$UIXML" 2>/dev/null || uiautomator dump --windows "$UIXML" >/dev/null 2>&1; }
+        grep -q '<hierarchy' "$UIXML" 2>/dev/null || limit 12 uiautomator dump "$UIXML" >/dev/null 2>&1
         if grep -q '<hierarchy' "$UIXML" 2>/dev/null; then
             [ -z "$want" ] && return 0
-            grep -q "package=\"$want\"" "$UIXML" 2>/dev/null && return 0
+            grep -q "package=\"$want\"" "$UIXML" 2>/dev/null && { UI_VIEWS=0; return 0; }
         fi
-        i=$((i+1))
-        if [ "$i" -ge 2 ] && [ -n "$want" ] && dump_views "$want"; then
-            UI_VIEWS=1
-            log "    [i] uiautomator не видит $want, читаю дерево View" >&2
-            return 0
-        fi
-        [ "$i" -lt 6 ] && sleep 1
+        [ -n "$want" ] && dump_layout "$want" && { UI_VIEWS=2; return 0; }
+        i=$((i+1)); [ "$i" -lt 3 ] && sleep 1
     done
     # wanted package never surfaced -> fail (caller reports it); with no $want, any hierarchy is enough
     [ -n "$want" ] && return 1
@@ -647,7 +695,7 @@ save_dump() {  # $1 tag -> copy the current dump + a screenshot to OUTDIR for di
 # verify with an authoritative focus query before falling back to the UI dump.
 ensure_foreground() {
     _pkg="$1"; _act="$2"; tmo="${3:-20}"; e=0
-    _r="$(cmd package resolve-activity --brief -c android.intent.category.LAUNCHER "$_pkg" 2>/dev/null | tail -n1)"
+    _r="$(limit 8 cmd package resolve-activity --brief -c android.intent.category.LAUNCHER "$_pkg" 2>/dev/null | tail -n1)"
     case "$_r" in "$_pkg/"*) _act="$_r" ;; esac
     while [ "$e" -lt "$tmo" ]; do
         wake_unlock
@@ -655,12 +703,10 @@ ensure_foreground() {
         sleep 1
         as_shell "am start -n $_act -f 0x10020000" >/dev/null 2>&1 \
             || as_shell "monkey -p $_pkg -c android.intent.category.LAUNCHER 1" >/dev/null 2>&1 \
-            || am start -n "$_act" -f 0x10020000 >/dev/null 2>&1
+            || limit 12 am start -n "$_act" -f 0x10020000 >/dev/null 2>&1
         sleep 2; e=$((e+4))
-        dumpsys activity activities 2>/dev/null | grep -iE 'resumedactivity' | grep -q "$_pkg" && return 0
-        dumpsys window 2>/dev/null | grep -iE 'mCurrentFocus|mFocusedApp' | grep -q "$_pkg" && return 0
-        dump_ui || continue
-        grep -q "package=\"$_pkg\"" "$UIXML" 2>/dev/null && return 0
+        checker_on_top "$_pkg" && return 0
+        dump_ui "$_pkg" && return 0
     done
     return 1
 }
@@ -671,7 +717,7 @@ ensure_foreground() {
 PX_W=0; PX_H=0; PX_FMT=0; PX_HDR=16; PX_ROW=0
 px_capture() {
     rm -f "$PXRAW" 2>/dev/null
-    screencap > "$PXRAW" 2>/dev/null || return 1
+    limit 10 screencap > "$PXRAW" 2>/dev/null || return 1
     _u32() { set -- $(dd if="$PXRAW" bs=1 skip="$1" count=4 2>/dev/null | od -An -tu1); echo $(( ${1:-0} + ${2:-0}*256 + ${3:-0}*65536 + ${4:-0}*16777216 )); }
     PX_W="$(_u32 0)"; PX_H="$(_u32 4)"; PX_FMT="$(_u32 8)"
     sz="$(wc -c < "$PXRAW" 2>/dev/null)"; sz="${sz:-0}"
@@ -681,14 +727,15 @@ px_capture() {
     else PX_HDR=16; PX_ROW=$(( (sz-16) / PX_H )); fi
     return 0
 }
-px_classify() {  # $1 cx $2 cy -> pass|fail|unknown (green-dominant vs red-dominant)
+px_classify() {  # $1 cx $2 cy -> pass|fail|unknown |wait
     off=$(( PX_HDR + $2*PX_ROW + $1*4 ))
     [ "$off" -ge 0 ] || { echo unknown; return; }
     set -- $(dd if="$PXRAW" bs=1 skip="$off" count=4 2>/dev/null | od -An -tu1)
     R="${1:-0}"; G="${2:-0}"; B="${3:-0}"
     [ "$PX_FMT" = 5 ] && { t="$R"; R="$B"; B="$t"; }
     if [ "$G" -gt $(( R + 30 )) ] && [ "$G" -gt $(( B + 10 )) ]; then echo pass
-    elif [ "$R" -gt $(( G + 30 )) ] && [ "$R" -gt $(( B + 10 )) ]; then echo fail
+    elif [ "$R" -gt $(( G + 80 )) ] && [ "$R" -gt $(( B + 10 )) ]; then echo fail
+    elif [ "$R" -gt 180 ] && [ "$G" -gt 150 ] && [ "$B" -lt 110 ]; then echo wait    # yellow "?" (255,216,25)
     else echo unknown; fi
 }
 pxv() {  # <icon id fragment> -> Pass|Fail|Unknown via pixel at the icon centre (needs px_capture)
@@ -762,9 +809,7 @@ check_pi() {
     dialog_present && dismiss_dialog
     c="$(find_check)"
     [ -z "$c" ] && { sleep 2; dump_ui "$PI_PKG"; c="$(find_check)"; }
-    # uiautomator showed the package but not its button: ask the View tree
-    [ -z "$c" ] && dump_views "$PI_PKG" && c="$(node_center 'check_btn')" && UI_VIEWS=1
-    log "    [i] Check: ${c:-не найдена} (дерево View: $UI_VIEWS)" >&2
+    log "    [i] Check: ${c:-не найдена} (источник $UI_VIEWS)" >&2
     [ -n "$c" ] || { save_dump pi_nocheck; echo "ERR no_check_btn"; return 1; }
     inject "tap $c"    # tapping resets icons to content-desc="Unknown"
     t=0; _miss=0
@@ -780,17 +825,25 @@ check_pi() {
         if [ -n "$sraw" ] && [ "$(norm_desc "$sraw")" != Unknown ]; then
             set -- $(pi_read); echo "OK ${1:-?} ${2:-?} ${3:-?}"; return 0
         fi
-        if [ "$UI_VIEWS" = 1 ]; then    # no content-desc in the View tree: read the colours
+        if [ "$UI_VIEWS" != 0 ]; then    # no content-desc in the View tree: read the colours
             set -- $(pi_read)
             case "$*" in *Unknown*) ;; *) echo "OK $1 $2 $3"; return 0 ;; esac
         fi
+        # still "?" after 15 s: the tap may have been swallowed; once more, straight as root
+        if [ "$t" = 15 ]; then log "    [i] ответа нет, нажимаю ещё раз под root" >&2; limit 12 input tap $c >/dev/null 2>&1; fi
     done
     # desc never resolved — last attempt via pixel
     if px_capture; then
         set -- $(pi_read)
         case "$1$2$3" in *Pass*|*Fail*) echo "OK ${1:-?} ${2:-?} ${3:-?}"; return 0 ;; esac
     fi
-    save_dump pi_timeout; echo "ERR timeout"; return 3
+    save_dump pi_timeout
+    # an error dialog is a separate window, absent from the View tree
+    if as_shell "uiautomator dump $UIXML" >/dev/null 2>&1; then
+        if dialog_present; then code="$(dialog_code)"; dismiss_dialog; echo "ERR ${code:-api_error}"; return 2; fi
+        set -- $(pi_read); case "$*" in *Unknown*) ;; *) echo "OK $1 $2 $3"; return 0 ;; esac
+    fi
+    echo "ERR timeout"; return 3
 }
 
 # tap a popup/overflow menu row by its visible text (best-effort; each tap re-attests)
@@ -1446,6 +1499,6 @@ snapshot_keybox
 inner_sweep "$CURENG"
 [ "$SOLVE_GREEN" = 1 ] || restore_keybox
 summary
-rm -f "$UIXML" "$UILINES" "$PXRAW" "$KBFILE" 2>/dev/null
+rm -f "$UIXML" "$UILINES" "$UILINES.in" "$PXRAW" "$KBFILE" 2>/dev/null
 log ""; log "Готово."
 exit 0
