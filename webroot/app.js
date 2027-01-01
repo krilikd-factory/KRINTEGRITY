@@ -146,6 +146,10 @@
       st_module: "Модуль", st_data: "Данные и конфиг", st_engine: "Движок keystore", st_keybox: "Keybox",
       st_patch: "Патч безопасности", st_pif: "Профиль KriPIF", st_net_takr: "Сеть · каталог", st_net_rawbin: "Сеть · rawbin", st_rite: "Обряд целостности",
       st_rot_pif: "RootOfTrust ↔ профиль", st_sb_mask: "Маска StrongBox",
+      st_engine_mode: "Выбранный и активный движок", st_rkp_boot: "RKP · verified boot",
+      st_rkp_brand: "RKP · марка донора", st_rkp_levels: "RKP · TEE и StrongBox",
+      st_keybox_stability: "Стабильность keybox", st_soter_payload: "SOTER · payload и TA",
+      st_hma_visibility: "HMA · межAPI-видимость",
       st_timeout: "Проверка не завершилась — нажмите ещё раз",
       cancel: "Отмена", confirm: "Подтвердить", close: "Закрыть", run: "Запустить",
       foot_by: "Скреплено Печатью Великого Архитектора · KRILIKD FACTORY",
@@ -295,6 +299,10 @@
       st_module: "Module", st_data: "Data & config", st_engine: "Keystore engine", st_keybox: "Keybox",
       st_patch: "Security patch", st_pif: "KriPIF profile", st_net_takr: "Network · catalog", st_net_rawbin: "Network · rawbin", st_rite: "Integrity rite",
       st_rot_pif: "RootOfTrust ↔ profile", st_sb_mask: "StrongBox mask",
+      st_engine_mode: "Requested and active engine", st_rkp_boot: "RKP · verified boot",
+      st_rkp_brand: "RKP · donor brand", st_rkp_levels: "RKP · TEE and StrongBox",
+      st_keybox_stability: "Keybox stability", st_soter_payload: "SOTER · payload and TA",
+      st_hma_visibility: "HMA · cross-API visibility",
       st_timeout: "Check didn't finish — tap again",
       cancel: "Cancel", confirm: "Confirm", close: "Close", run: "Run",
       foot_by: "Sealed by the Great Architect's Seal · KRILIKD FACTORY",
@@ -1788,16 +1796,22 @@
     L.push("android: " + (info.android || "?") + "  kernel: " + (info.kernel || "?"));
     L.push("root: " + (info.root || "?") + " " + (info.root_sol || ""));
     L.push("patch: " + (info.security_patch || "?"));
-    L.push("engine: " + engineLabel(String(cfg("keystore_manager", "auto"))) + "  keystore: " + (ks.name || "none") + " (" + (ks.format || "-") + ")");
+    L.push("engine: requested=" + engineLabel(String(cfg("keystore_manager", "auto"))) +
+      " active=" + (ks.name || "none") + " id=" + (ks.id || "?") + " format=" + (ks.format || "?") +
+      " pending=" + (ks.pending === true ? "yes" : (ks.pending === false ? "no" : "unknown")) +
+      " running=" + (ks.running === true ? "yes" : (ks.running === false ? "no" : "unknown")));
     L.push("pif: " + (info.pif_model || "none"));
     L.push("keybox: " + (kb.installed ? ((sourceLabel(kb.source) || "?") + " " + (kb.text || kb.source_version || "") +
       "  cert=" + (kb.cert_validity || "?") +
       (kb.revoked ? " REVOKED" : "") + (kb.expired ? " EXPIRED" : "") + (kb.aosp ? " AOSP" : "")) : "missing"));
-    if (kb.installed && kb.rkp_vb_state) {
-      L.push("rkp: brand=" + (kb.rkp_brand || "?") + " vb_state=" + kb.rkp_vb_state +
+    if (kb.installed && (kb.rkp_vb_state || kb.rkp_brand || kb.rkp_distinct_intermediates !== undefined)) {
+      var sbOverride = kb.strongbox_override || {};
+      L.push("rkp: brand=" + (kb.rkp_brand || "unknown") + " vb_state=" + (kb.rkp_vb_state || "unknown") +
         (kb.rkp_sb_present === true ? " sb=yes" : "") +
         (kb.rkp_distinct_intermediates === false ? " SHARED-INTERMEDIATE" :
-          (kb.rkp_distinct_intermediates === true ? " distinct-intermediates" : "")));
+          (kb.rkp_distinct_intermediates === true ? " distinct-intermediates" : " intermediates=unknown")) +
+        " sb_override=" + (sbOverride.installed === true ?
+          ((sbOverride.level || "unknown") + "/" + (sbOverride.cert_validity || "unknown")) : "not-installed"));
     }
     L.push("auto: target=" + cfg("toggle_auto_target", "1") + " autopif=" + cfg("toggle_autopif", "0") +
       " kbwatch=" + cfg("toggle_keybox_info", "1") + " sched=" + cfg("toggle_scheduler", "1"));

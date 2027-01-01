@@ -115,6 +115,140 @@ fi
 # follow the switch at the next boot (features/omk_early.sh); a split means "reboot
 # pending". system_server is never touched since V3, so on is a normal state.
 detect_keystore_manager >/dev/null 2>&1 || true
+
+# 9a0 — requested/active engine state. A pending choice is not a running second
+# backend, and an unreadable liveness field must stay "unknown", never become pass.
+_kreq=$(_js "$JDIR/keystore_manager.json" requested)
+_kpend=$(_jr "$JDIR/keystore_manager.json" pending)
+_krun=$(_jr "$JDIR/keystore_manager.json" running)
+if [ "$_kpend" = "true" ]; then
+  add engine_mode warn "requested=${_kreq:-unknown}; active=${_eid:-unknown}; full reboot required (one active backend)"
+elif [ "$_krun" = "false" ]; then
+  add engine_mode fail "active=${_eid:-unknown}; backend is not running"
+elif [ "$_krun" = "true" ]; then
+  add engine_mode pass "requested=${_kreq:-unknown}; active=${_eid:-unknown}; one active backend"
+else
+  add engine_mode warn "active=${_eid:-unknown}; runtime liveness is not exposed"
+fi
+
+# 9a1 — Google-signed RKP provisioning. Orange/foreign-brand donor metadata cannot
+# be rewritten without breaking the issuer signature. O=TEE in that signed
+# intermediate is likewise not a standalone text-editing target.
+_rkp_vb=$(_js "$_kf" rkp_vb_state)
+_rkp_brand=$(_js "$_kf" rkp_brand)
+if [ -z "$_rkp_vb" ]; then
+  add rkp_boot warn "RKP verified-boot state is not exposed; signed provisioning cannot be assessed"
+elif [ "$_rkp_vb" = "green" ]; then
+  add rkp_boot pass "signed RKP provisioning is green; no leaf/intermediate contradiction detected"
+else
+  add rkp_boot fail "signed RKP vb_state=$_rkp_vb contradicts VERIFIED; choose a green donor keybox (do not edit certificates)"
+fi
+_rkp_man=$(getprop ro.product.manufacturer 2>/dev/null || echo "")
+_rkp_man_lc=$(printf '%s' "$_rkp_man" | tr '[:upper:]' '[:lower:]' 2>/dev/null || echo "")
+_rkp_brand_lc=$(printf '%s' "$_rkp_brand" | tr '[:upper:]' '[:lower:]' 2>/dev/null || echo "")
+if [ -z "$_rkp_brand" ] || [ -z "$_rkp_man_lc" ]; then
+  add rkp_brand warn "RKP donor brand is not exposed; manufacturer consistency is unknown"
+elif [ "$_rkp_brand_lc" = "$_rkp_man_lc" ]; then
+  add rkp_brand pass "RKP donor brand matches manufacturer"
+else
+  add rkp_brand fail "RKP donor brand does not match manufacturer; choose a matching donor keybox"
+fi
+
+# 9a2 — TEE/StrongBox identity. An independently provisioned SB override or the
+# owner-enabled mask is a real mitigation; merely hiding this report is not.
+_rkp_distinct=$(_jr "$_kf" rkp_distinct_intermediates)
+_sbo=$(sed -n 's/.*"strongbox_override":{\([^}]*\)}.*/\1/p' "$_kf" 2>/dev/null | head -1)
+_sbo_installed=false
+_sbo_valid=false
+_sbo_level=""
+printf '%s' "$_sbo" | grep -q '"installed":true' && _sbo_installed=true || true
+printf '%s' "$_sbo" | grep -q '"cert_validity":"valid"' && _sbo_valid=true || true
+_sbo_level=$(printf '%s' "$_sbo" | sed -n 's/.*"level":"\([^"]*\)".*/\1/p')
+_rkp_mask=$(cfg_get toggle_mask_strongbox 0)
+if [ "$_rkp_distinct" = "true" ]; then
+  add rkp_levels pass "TEE and StrongBox declare separate intermediates"
+elif [ "$_rkp_distinct" = "false" ] && [ "$_sbo_installed" = "true" ]; then
+  if [ "$_sbo_valid" = "true" ] && [ "$_sbo_level" = "strongbox" ]; then
+    add rkp_levels pass "main keybox shares an intermediate; independent valid SB override is installed"
+  else
+    add rkp_levels fail "SB override is installed but its level/validity is not confirmed"
+  fi
+elif [ "$_rkp_distinct" = "false" ] && [ "$_rkp_mask" = "1" ]; then
+  add rkp_levels pass "shared intermediate is declared; owner-enabled StrongBox mask is set (apply state is checked separately)"
+elif [ "$_rkp_distinct" = "false" ]; then
+  add rkp_levels fail "TEE and StrongBox share one intermediate; use an independent SB-keybox or enable the StrongBox mask and reboot"
+else
+  add rkp_levels warn "intermediate separation is not exposed; runtime TEE/StrongBox sharing is unknown"
+fi
+
+# 9a3 — local keybox stability baseline. This detects file rotation between two
+# self-tests; it does NOT claim to reproduce an app's persistent sentinel-key probe.
+_kbox_path=${KSM_KEYBOX:-$(_js "$_kf" file_path)}
+_kbox_pinned=$(_jr "$_kf" pinned)
+_kbox_fp=""
+if [ -n "$_kbox_path" ] && [ -f "$_kbox_path" ]; then
+  if command -v sha256sum >/dev/null 2>&1; then
+    _kbox_fp=$(sha256sum "$_kbox_path" 2>/dev/null | awk '{print $1}' || echo "")
+  elif command -v cksum >/dev/null 2>&1; then
+    _kbox_fp=$(cksum "$_kbox_path" 2>/dev/null | awk '{print $1 ":" $2}' || echo "")
+  fi
+fi
+if [ -z "$_kbox_fp" ]; then
+  add keybox_stability warn "active keybox fingerprint is unavailable; rotation cannot be assessed"
+else
+  _kstate="$SPECTER_DIR/cache/selftest_keybox.fingerprint"
+  _kprevious=$(cat "$_kstate" 2>/dev/null || echo "")
+  if [ -z "$_kprevious" ]; then
+    add keybox_stability warn "baseline recorded; run the check again to detect rotation (pinned=$_kbox_pinned)"
+  elif [ "$_kprevious" != "$_kbox_fp" ]; then
+    add keybox_stability fail "active keybox changed between checks (pinned=$_kbox_pinned); investigate chain/sentinel rotation"
+  elif [ "$_kbox_pinned" != "true" ]; then
+    add keybox_stability warn "keybox is unchanged since the previous check, but device pin is off"
+  else
+    add keybox_stability pass "keybox is unchanged since the previous check and pinned"
+  fi
+  ensure_dir "$SPECTER_DIR/cache"
+  _kstate_tmp="$_kstate.tmp.$$"
+  printf '%s\n' "$_kbox_fp" > "$_kstate_tmp" 2>/dev/null && mv -f "$_kstate_tmp" "$_kstate" 2>/dev/null || rm -f "$_kstate_tmp" 2>/dev/null
+  unset _kstate _kstate_tmp _kprevious
+fi
+
+# 9a4 — SOTER boundary. Shell can verify payload/process presence only. ASK
+# provisioning and vendor TA health are not runtime-discoverable here; never reset
+# or fabricate them from this read-only self-test.
+_soter_pid=""
+if command -v pidof >/dev/null 2>&1; then
+  for _soter_name in soterserver SoterServer; do
+    _soter_pid=$(pidof "$_soter_name" 2>/dev/null || echo "")
+    [ -n "$_soter_pid" ] && break
+  done
+fi
+if [ ! -f "$MODDIR/../zygisk/arm64-v8a.so" ]; then
+  add soter_payload fail "unified OMK payload is missing; SOTER support cannot be confirmed"
+elif [ -n "$_soter_pid" ]; then
+  add soter_payload warn "OMK payload is present and SOTER process is running; ASK/TA health requires an app-scoped probe (no reset attempted)"
+else
+  add soter_payload warn "OMK payload is present; SOTER process is not running or not exposed, ASK/TA health is unknown"
+fi
+
+# 9a5 — HMA configuration presence is not proof of cross-API concealment. In
+# particular, PackageInstaller session corroboration needs an app-scoped detector;
+# do not export package inventories or claim a clean result from root shell.
+if ! command -v pm >/dev/null 2>&1 || ! pm path "$HMAOSS_PKG" >/dev/null 2>&1; then
+  add hma_visibility warn "HMA-OSS is not installed or not visible to root; cross-API visibility is unknown"
+else
+  _hma_dir=$(_hma_find_dir 2>/dev/null || echo "")
+  # HMA-OSS can expose its user config in app-private files while the service
+  # keeps another copy under /data/misc. Presence is checked without reading it.
+  _hma_app_config=${HMAOSS_APP_CONFIG:-/data/data/$HMAOSS_PKG/files/config.json}
+  if { [ -n "$_hma_dir" ] && [ -s "$_hma_dir/config.json" ]; } || [ -s "$_hma_app_config" ]; then
+    add hma_visibility warn "HMA config exists; PackageManager/PackageInstaller consistency still requires an app-scoped report (no package list exported)"
+  else
+    add hma_visibility warn "HMA-OSS is installed but its config is missing; open HMA-OSS once, then review the app-scoped visibility report"
+  fi
+  unset _hma_dir _hma_app_config
+fi
+
 _c_sbw=$(cfg_get toggle_mask_strongbox 0)
 _c_sbf=""
 [ "$KSM_FORMAT" = toml ] && [ -f "$KSM_CONFIG" ] && { _c_sbf=$(_toml_get_main_key "$KSM_CONFIG" mask_strongbox_feature 2>/dev/null) || _c_sbf=""; }

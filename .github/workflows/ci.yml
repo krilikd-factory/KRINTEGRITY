@@ -42,10 +42,11 @@ jobs:
       - name: Live status and Google data tests
         run: sh tests/live_status.sh
 
-      - name: Keybox check keeps its details (mksh and ash)
+      - name: Keybox details and advanced diagnostics (mksh and ash)
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq mksh busybox >/dev/null
           sh tests/keybox_info.sh
+          sh tests/selftest_advanced.sh
 
       - name: Google check button tests
         run: sh tests/google_tap.sh

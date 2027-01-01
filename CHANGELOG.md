@@ -1,5 +1,53 @@
 # KRINTEGRITY — Changelog
 
+## V8 — глубинная read-only диагностика / deeper read-only diagnostics
+
+### Диагностика
+- **«Проверить всё» теперь показывает requested/active/pending/running состояние движка.**
+  Отложенный выбор не принимается за второй запущенный backend, а неизвестная живость процесса
+  не превращается в успешную проверку.
+- Добавлены сигналы, которые раньше уже собирал `keybox_info.sh`, но не попадали в самопроверку:
+  подписанное RKP `vb_state`, соответствие марки донора производителю и разделение промежуточных
+  сертификатов TEE/StrongBox. `orange`, чужая марка и общий intermediate без подтверждённого
+  mitigation получают явные рекомендации. Действующие independent SB-keybox и owner-enabled
+  StrongBox mask учитываются отдельно; применение маски после перезагрузки проверяется своей строкой.
+- **Локальный baseline стабильности keybox** сравнивает активный файл между запусками и хранит
+  только fingerprint в diagnostic cache. Первый запуск создаёт baseline, повторный подтверждает
+  неизменность и pin, ротация файла помечается сбоем. Fingerprint в WebUI и копируемый отчёт не
+  попадает. Это не воспроизведение app-scoped persistent sentinel probe.
+- SOTER-проверка различает наличие общего OMK payload/process и недоказуемое из shell здоровье
+  ASK/vendor TA. HMA-проверка видит оба известных расположения конфига — service-каталог и
+  app-private `files/config.json` — но не выдаёт наличие файла за межAPI-скрытие:
+  PackageManager/PackageInstaller consistency требует app-scoped отчёта. Списки пакетов не
+  экспортируются, ASK не сбрасывается и не подделывается.
+- Копируемая диагностика включает requested/active/pending/running и доступные RKP/SB override
+  сведения. Для новых строк добавлены RU/EN-подписи; остальные языки используют прежний fallback.
+
+### Интерфейс
+- Три повторяющиеся строки «Движок аттестации / Движок» скрыты на Обзоре, в селекторе движка и
+  на вкладке Устройства. Существующие HTML-ID сохранены, поэтому логика рендера не менялась.
+  Основной селектор KriKey/CMK ↔ TEESimulator-RS и его текущее/pending состояние остаются видимыми.
+
+### Проверки
+- `tests/selftest_advanced.sh` покрывает green/orange/unknown RKP, match/mismatch марки,
+  shared/distinct intermediates, valid/invalid SB override, mask, baseline/unchanged/changed keybox,
+  pending/stopped/unknown engine, SOTER/HMA unknown-состояния и отсутствие synthetic serial,
+  package token и fingerprint в JSON. Матрица запускается под sh/dash/mksh/BusyBox ash.
+
+### English
+- Run all checks now exposes requested/active/pending/running engine state, signed RKP boot/brand
+  metadata, TEE–StrongBox intermediate separation, valid SB override/mask mitigations, and a local
+  keybox-stability baseline. Shell-invisible ASK/TA and cross-API HMA results remain unknown.
+- Duplicate engine labels are hidden without removing their HTML IDs. The copied report contains
+  explicit engine and RKP details; no package list or keybox fingerprint is exported.
+
+### Что сознательно не реализовано / не утверждается
+- Подписанные RKP/DER-сертификаты и поле `O=TEE` не редактируются: это сломало бы подпись издателя.
+  Подходящий green/matching donor выбирается вместо текстовой правки сертификата.
+- Не заявляется автоматическое исправление Duck/Honeypot, восстановление SOTER ASK/TA, чистый
+  HMA verdict или app-scoped sentinel результат. Host fixtures не являются физической проверкой
+  OnePlus/ColorOS WebView; установка, перезагрузка и device-тесты в этом изменении не выполнялись.
+
 ## V7 — два KeyMint-движка, строго один активный / two KeyMint engines, exactly one active
 
 ### Движки
