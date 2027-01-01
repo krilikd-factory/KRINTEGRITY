@@ -656,6 +656,40 @@ keybox_latest_for_provider() {
   unset _klp_hist _klp_prov _klp_entries _klp_ver
 }
 
+# keybox_rkp_score <decoded-keybox-file> <manufacturer>
+# Ranks a DOWNLOADED keybox by how well its Google-signed RKP metadata matches a
+# legitimate device, printing "<score> <vb> <brandmatch> <distinct>". Score 0-7:
+#   +4 vb_state green, +2 donor brand == device manufacturer, +1 TEE and StrongBox
+# do not share one intermediate (a single chain counts as distinct). Higher is
+# better; 7 is green + brand match + distinct. An unreadable field scores 0 for
+# that part - it never guesses. Reads only; used by the auto picker in keybox.sh.
+keybox_rkp_score() {
+  _krs_file="$1"
+  _krs_mfr=$(printf '%s' "${2:-}" | tr '[:upper:]' '[:lower:]')
+  _krs_score=0; _krs_vb="unknown"; _krs_bm=0; _krs_distinct=1
+  _krs_prov=$(keybox_rkp_provisioning "$_krs_file" 2>/dev/null || true)
+  if [ -n "$_krs_prov" ]; then
+    _krs_brand=$(printf '%s' "$_krs_prov" | cut -d'|' -f1 | tr '[:upper:]' '[:lower:]')
+    _krs_vb=$(printf '%s' "$_krs_prov" | cut -d'|' -f2)
+    [ -n "$_krs_vb" ] || _krs_vb="unknown"
+    [ "$_krs_vb" = "green" ] && _krs_score=$((_krs_score + 4))
+    if [ -n "$_krs_mfr" ] && [ -n "$_krs_brand" ] && [ "$_krs_brand" = "$_krs_mfr" ]; then
+      _krs_bm=1; _krs_score=$((_krs_score + 2))
+    fi
+  fi
+  _krs_chains=$(keybox_rkp_chains "$_krs_file" 2>/dev/null || true)
+  if [ -n "$_krs_chains" ]; then
+    _krs_tee=$(printf '%s\n' "$_krs_chains" | awk -F'|' '$1=="tee"{print $4; exit}')
+    _krs_sb=$(printf '%s\n' "$_krs_chains" | awk -F'|' '$1=="strongbox"{print $4; exit}')
+    if [ -n "$_krs_tee" ] && [ -n "$_krs_sb" ] && [ "$_krs_tee" = "$_krs_sb" ]; then
+      _krs_distinct=0
+    fi
+  fi
+  [ "$_krs_distinct" = 1 ] && _krs_score=$((_krs_score + 1))
+  printf '%s %s %s %s\n' "$_krs_score" "$_krs_vb" "$_krs_bm" "$_krs_distinct"
+  unset _krs_file _krs_mfr _krs_score _krs_vb _krs_bm _krs_distinct _krs_prov _krs_brand _krs_chains _krs_tee _krs_sb
+}
+
 # keybox_rkp_provisioning <keybox-file>
 # Reads the RKP provisioning extension (OID 1.3.6.1.4.1.11129.2.1.30) from the
 # first certificate in the chain that carries it and prints "brand|vb_state"

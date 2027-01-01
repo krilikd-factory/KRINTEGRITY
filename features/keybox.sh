@@ -19,7 +19,9 @@ ensure_dir "$SPECTER_DIR/tmp"
 chmod 700 "$SPECTER_DIR/tmp" 2>/dev/null || true
 DECODE_FILE="$SPECTER_DIR/tmp/keybox_decode.$$"
 TEMP_FILE="$SPECTER_DIR/tmp/keybox.tmp.$$"
-trap 'rm -f "$DECODE_FILE" "$TEMP_FILE" 2>/dev/null' EXIT
+SMART_BEST="$SPECTER_DIR/tmp/keybox.best.$$"
+SMART_PROBE="$SPECTER_DIR/tmp/keybox.probe.$$"
+trap 'rm -f "$DECODE_FILE" "$TEMP_FILE" "$SMART_BEST" "$SMART_BEST.serial" "$SMART_PROBE" "$SMART_PROBE.serial" 2>/dev/null' EXIT
 
 
 _custom_type=$(cat "$CONFIG_DIR/val/keybox_custom_type.val" 2>/dev/null || echo "")
@@ -156,17 +158,30 @@ if [ "$_if_needed" = "1" ]; then
   unset _ki_info _ki_json
 fi
 
-_try_keybox_url() {
-  _kt_url=$1
-  _kt_fallback=${2:-}
-  _kt_src=${3:-}
-  _kt_ver=${4:-}
+# Commit a validated decoded keybox FILE as the active keybox, pin it, and exit.
+_install_validated() {
+  _iv_file=$1; _iv_src=$2; _iv_ver=$3; _iv_serial=$4
+  ksm_install_keybox "$_iv_file" || die "Failed to move decoded keybox to $KSM_KEYBOX"
+  printf '%s' "" > "$CONFIG_DIR/val/keybox_private.val" 2>/dev/null || true
+  keybox_pin_write "$_iv_serial" "$_iv_src" "$_iv_ver" "$KSM_KEYBOX"
+  log_i "KEYBOX" "Keybox installed successfully"
+  log_i "KEYBOX" "Keybox install complete"
+}
+
+# Download + fully validate a keybox, leaving the valid decoded XML in <outfile>
+# and its serial in <outfile>.serial. No install, no exit: returns 0 only when
+# <outfile> holds a cert-valid, unrevoked keybox, 1 otherwise. The smart picker
+# calls this to probe several candidates before choosing; _try_keybox_url wraps it.
+_fetch_keybox_to() {
+  _ft_url=$1
+  _ft_fallback=${2:-}
+  _ft_out=$3
   rm -f "$TEMP_FILE" "$DECODE_FILE"
   log_i "KEYBOX" "Downloading keybox..."
-  if ! download "$_kt_url" "$TEMP_FILE"; then
-    if [ -n "$_kt_fallback" ] && [ "$_kt_fallback" != "$_kt_url" ]; then
+  if ! download "$_ft_url" "$TEMP_FILE"; then
+    if [ -n "$_ft_fallback" ] && [ "$_ft_fallback" != "$_ft_url" ]; then
       log_w "KEYBOX" "Primary download failed, trying fallback..."
-      download "$_kt_fallback" "$TEMP_FILE" || { log_e "KEYBOX" "Download failed"; return 1; }
+      download "$_ft_fallback" "$TEMP_FILE" || { log_e "KEYBOX" "Download failed"; return 1; }
     else
       log_e "KEYBOX" "Download failed"
       return 1
@@ -214,14 +229,25 @@ _try_keybox_url() {
     log_w "KEYBOX" "Could not extract serial for revocation check"
   fi
 
-  ksm_install_keybox "$DECODE_FILE" || die "Failed to move decoded keybox to $KSM_KEYBOX"
-  printf '%s' "" > "$CONFIG_DIR/val/keybox_private.val" 2>/dev/null || true
-  keybox_pin_write "$_serial" "$_kt_src" "$_kt_ver" "$KSM_KEYBOX"
-  log_i "KEYBOX" "Keybox installed successfully"
-  log_i "KEYBOX" "Keybox install complete"
-  exit 0
+  if [ "$_ft_out" != "$DECODE_FILE" ]; then
+    cp "$DECODE_FILE" "$_ft_out" 2>/dev/null || { log_e "KEYBOX" "Could not stage candidate"; return 1; }
+  fi
+  printf '%s' "$_serial" > "$_ft_out.serial" 2>/dev/null || true
+  return 0
 }
 
+_try_keybox_url() {
+  _kt_url=$1
+  _kt_fallback=${2:-}
+  _kt_src=${3:-}
+  _kt_ver=${4:-}
+  if _fetch_keybox_to "$_kt_url" "$_kt_fallback" "$DECODE_FILE"; then
+    _kt_ser=$(cat "$DECODE_FILE.serial" 2>/dev/null || echo "")
+    _install_validated "$DECODE_FILE" "$_kt_src" "$_kt_ver" "$_kt_ser"
+    exit 0
+  fi
+  return 1
+}
 # When no newer keybox can be fetched (catalog unreachable, imported keybox not
 # catalog-tracked, or every candidate revoked/expired) but the installed keybox
 # is still valid, keep it and exit cleanly instead of erroring — the WebUI
@@ -307,6 +333,52 @@ if [ "$_provider" = "auto" ] && [ "$_count" -gt 1 ]; then
   else
     _rand_hex=$(hexdump -n 4 -e '4/4 "%08X"' /dev/urandom 2>/dev/null) && _start=$(( 0x${_rand_hex} % _count )) || _start=$(( $$ % _count ))
   fi
+fi
+
+# Smart auto pick (toggle_keybox_smart, default on): probe up to a few candidates
+# and install the one whose Google-signed RKP metadata best fits this device -
+# green verified-boot, donor brand matching the manufacturer, and TEE/StrongBox on
+# separate intermediates. A perfect match (score 7) is installed at once; otherwise
+# the best-scoring validated keybox is installed. Bounded by KEYBOX_SMART_SCAN
+# downloads so a big catalog never means a big scan. Deterministic start order
+# (same as the rotation below), so a device keeps landing on the same pick.
+if [ "$_provider" = "auto" ] && [ "$(cfg_get toggle_keybox_smart 1)" = "1" ] && [ "$_count" -gt 1 ]; then
+  _mfr=$(getprop ro.product.manufacturer 2>/dev/null | tr '[:upper:]' '[:lower:]')
+  _scan_cap=${KEYBOX_SMART_SCAN:-6}
+  case "$_scan_cap" in ''|*[!0-9]*) _scan_cap=6 ;; esac
+  [ "$_scan_cap" -le "$_count" ] || _scan_cap=$_count
+  _best_score=-1; _best_src=""; _best_ver=""; _best_ser=""
+  _sn=0
+  while [ "$_sn" -lt "$_scan_cap" ]; do
+    _pos=$(( (_start + _sn) % _count + 1 ))
+    _sn=$((_sn + 1))
+    _entry=$(printf '%s\n' "$_pool" | sed -n "${_pos}p")
+    _src=$(printf '%s' "$_entry" | sed -n 's/.*"source":"\([^"]*\)".*/\1/p')
+    _ver=$(printf '%s' "$_entry" | sed -n 's/.*"version":"\([^"]*\)".*/\1/p')
+    [ -n "$_src" ] && [ -n "$_ver" ] || continue
+    if _fetch_keybox_to "${KEYBOX_URL}/${_src}/${_ver}" "${KEYBOX_URL_FALLBACK}/${_src}/${_ver}" "$SMART_PROBE"; then
+      _sc_line=$(keybox_rkp_score "$SMART_PROBE" "$_mfr")
+      _sc=${_sc_line%% *}
+      case "$_sc" in ''|*[!0-9]*) _sc=0 ;; esac
+      _pser=$(cat "$SMART_PROBE.serial" 2>/dev/null || echo "")
+      log_i "KEYBOX" "Candidate $_src $_ver scored [$_sc_line]"
+      if [ "$_sc" -ge 7 ]; then
+        log_i "KEYBOX" "Best-possible keybox $_src $_ver (green, brand match, distinct chains)"
+        _install_validated "$SMART_PROBE" "$_src" "$_ver" "$_pser"
+        exit 0
+      fi
+      if [ "$_sc" -gt "$_best_score" ]; then
+        _best_score=$_sc; _best_src=$_src; _best_ver=$_ver; _best_ser=$_pser
+        cp "$SMART_PROBE" "$SMART_BEST" 2>/dev/null && printf '%s' "$_pser" > "$SMART_BEST.serial" 2>/dev/null
+      fi
+    fi
+  done
+  if [ "$_best_score" -ge 0 ] && [ -s "$SMART_BEST" ]; then
+    log_i "KEYBOX" "Installing best-ranked keybox $_best_src $_best_ver (score $_best_score)"
+    _install_validated "$SMART_BEST" "$_best_src" "$_best_ver" "$_best_ser"
+    exit 0
+  fi
+  log_w "KEYBOX" "Smart scan installed nothing; falling back to plain rotation"
 fi
 
 _n=0
