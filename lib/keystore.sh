@@ -1,35 +1,41 @@
 # shellcheck shell=sh
-# v3.0.0: OMK (KriKey) is the SINGLE keystore engine, vendored inside
-# KRINTEGRITY and started from $OMK_HOME. KriKey and teesim were removed.
+# KRINTEGRITY carries two KeyMint engines, but exactly one is active:
+#   omk         KriKey/CMK (default; TOML contract)
+#   trickystore TEESimulator-RS (user-facing id "tee"; txt contract)
 #
 # Keystore manager contract (set by detect_keystore_manager):
-#   KSM              backend id: teesim | trickystore | omk | none
-#   KSM_NAME         display name from the module's module.prop
+#   KSM              active backend id: trickystore | omk | none
+#   KSM_NAME         display name
 #   KSM_DIR          the backend's data directory
 #   KSM_KEYBOX       keybox file
 #   KSM_TARGETS      target/app list file
-#   KSM_CONFIG       main config file: security patch level lives here; for
-#                    toml also the trust fields, for json also the profiles
-#   KSM_FORMAT       file format of targets/config: txt | ini | json | toml
-#   KSM_PER_APP_MODES  1 when per-app !/? suffixes are meaningful (txt/ini)
+#   KSM_CONFIG       security-patch/main configuration
+#   KSM_FORMAT       file format: txt | ini | json | toml
+#   KSM_PER_APP_MODES  1 when per-app !/? suffixes are meaningful
+#   KSM_REQUESTED    backend requested in config, before the next reboot
+#   KSM_PENDING      1 when the requested backend differs from the active one
 #
-# Feature scripts and the WebUI consume only this contract; nothing outside
-# this file (plus the per-format helpers) knows backend-specific paths.
+# Feature scripts and the WebUI consume only this contract; backend-specific
+# lifecycle code is limited to engine_start.sh and integrity.sh.
 
 _ksm_auto_pick() {
-  # v3.0.0 monolith: OMK is vendored inside KRINTEGRITY ($OMK_HOME) and is the
-  # ONLY engine. On an unlocked / Android 13+ RKP device the keymint engine
-  # GENERATES the whole attestation chain from the keybox and injects a forged
-  # RootOfTrust (device_boot_locked, verified_boot_state=Verified) for both TEE
-  # and StrongBox — which is what yields MEETS_DEVICE / STRONG. Always OMK.
+  # CMK remains the safe default. TEESimulator-RS is always an explicit choice.
   printf '%s\n' omk
 }
 
-# Write the KriKey generate-mode switch so the engine generates the
-# attestation chain from the keybox (teeBroken) rather than leaf-patching the
-# real RKP/TEE chain. This is what yields MEETS_DEVICE / STRONG on an unlocked
-# bootloader (see TEE_STATUS_FILE in constants.sh). Honours cfg tee_broken
-# (default 1); idempotent. Only meaningful for the trickystore engine.
+_ksm_requested_id() {
+  _kri_override=$(cfg_get keystore_manager auto 2>/dev/null) || _kri_override=auto
+  case "$_kri_override" in
+    tee|trickystore) _kri_id=trickystore ;;
+    omk) _kri_id=omk ;;
+    *) _kri_id=$(_ksm_auto_pick) ;;
+  esac
+  printf '%s\n' "$_kri_id"
+  unset _kri_override _kri_id
+}
+
+# Legacy helper retained for old standalone TrickyStore data. TEESimulator-RS
+# uses its own AUTO/PATCH/GENERATE target modes and does not need this file.
 ksm_write_tee_status() {
   [ -d "$TRICKY_DIR" ] || mkdir -p "$TRICKY_DIR" 2>/dev/null || return 0
   _kwts_on=$(cfg_get tee_broken 1 2>/dev/null) || _kwts_on=1
@@ -46,62 +52,38 @@ ksm_write_tee_status() {
 }
 
 ksm_enforce_singleton() {
-  # Monolith no-op. teesim and trickystore no longer exist as separate modules
-  # that could both be enabled at once; the single active engine is whatever
-  # keystore_manager selects (auto -> trickystore), and ONLY that one is started at
-  # boot by service.sh — so there is nothing to enable/disable here. Kept as a
-  # no-op for the historical call sites (customize.sh, service.sh, desc.sh),
-  # which iterate over the (now empty) list of engines it used to disable.
+  # Both engines are data files inside this module. Only engine_start.sh starts
+  # the active contract; the active id changes solely in ksm_boot_select().
   return 0
 }
 
 detect_keystore_manager() {
-  # NB: keep every command-substitution assignment in this function guarded with
-  # `|| VAR=…`. The vendored engines are NOT standalone modules, so _teesim_prop /
-  # _ts_prop (module_detect) return non-zero; under `set -e` an unguarded
-  # `VAR=$(func-returning-nonzero)` aborts the WHOLE caller silently — which is
-  # exactly what broke keybox_import.sh (died right after its first log line).
-  # v3.0.0: OMK is the only engine. A legacy keystore_manager=trickystore|teesim
-  # from an older install is ignored (those engines no longer exist) — always OMK.
-  _dkm_override=$(cfg_get keystore_manager auto 2>/dev/null) || _dkm_override=auto
-  case "$_dkm_override" in
-    omk) KSM=omk ;;
-    *)
-      KSM=$(_ksm_auto_pick)
-      [ -n "$KSM" ] || KSM=none
-      ;;
-  esac
+  # NB: keep command-substitution assignments guarded for callers using set -e.
+  _dkm_requested=$(_ksm_requested_id) || _dkm_requested=omk
+  _dkm_active=""
+  if [ "${KSM_BOOT_SELECT:-0}" != 1 ] && [ -f "$KSM_ACTIVE_FILE" ]; then
+    IFS= read -r _dkm_active < "$KSM_ACTIVE_FILE" || _dkm_active=""
+  fi
+  case "$_dkm_active" in omk|trickystore) ;; *) _dkm_active=$_dkm_requested ;; esac
+  KSM=$_dkm_active
+  KSM_REQUESTED=$_dkm_requested
+  [ "$KSM" = "$KSM_REQUESTED" ] && KSM_PENDING=0 || KSM_PENDING=1
 
   case "$KSM" in
     trickystore)
-      KSM_NAME=$(_ts_prop 2>/dev/null) || KSM_NAME=""
-      [ -n "$KSM_NAME" ] || KSM_NAME="KriKey"
+      KSM_NAME="TEESimulator-RS"
       KSM_DIR="$TRICKY_DIR"
       KSM_KEYBOX="$TARGET_FILE"
       KSM_TARGETS="$TARGET_TXT"
       KSM_CONFIG="$SECURITY_PATCH_FILE"
+      # TEESimulator-RS reads this txt contract itself. Do not select the legacy
+      # standalone TrickyStore config.ini here: the engine would keep watching
+      # target.txt/security_patch.txt while KRINTEGRITY edited a different file.
       KSM_FORMAT="txt"
-      # Some KriKey versions migrate legacy configuration to INI.
-      # Select the backend from the configuration file present on disk.
-      if [ -f "$TRICKY_CONFIG" ]; then
-        KSM_TARGETS="$TRICKY_CONFIG"
-        KSM_CONFIG="$TRICKY_CONFIG"
-        KSM_FORMAT="ini"
-      fi
       KSM_PER_APP_MODES=1
       ;;
-    teesim)
-      KSM_NAME=$(_teesim_prop 2>/dev/null) || KSM_NAME=""
-      [ -n "$KSM_NAME" ] || KSM_NAME="KriKey"
-      KSM_DIR="$TEESIM_DIR"
-      KSM_KEYBOX="$TEESIM_KEYBOX"
-      KSM_TARGETS="$TEESIM_CONFIG"
-      KSM_CONFIG="$TEESIM_CONFIG"
-      KSM_FORMAT="json"
-      KSM_PER_APP_MODES=0
-      ;;
     omk)
-      KSM_NAME="KriKey"
+      KSM_NAME="KriKey/CMK"
       KSM_DIR="$OMK_DIR"
       KSM_KEYBOX="$OMK_KEYBOX"
       KSM_TARGETS="$OMK_INJECTOR"
@@ -110,6 +92,7 @@ detect_keystore_manager() {
       KSM_PER_APP_MODES=0
       ;;
     *)
+      KSM=none
       KSM_NAME=""
       KSM_DIR=""
       KSM_KEYBOX=""
@@ -120,8 +103,117 @@ detect_keystore_manager() {
       ;;
   esac
 
-  export KSM KSM_NAME KSM_DIR KSM_KEYBOX KSM_TARGETS KSM_CONFIG KSM_FORMAT KSM_PER_APP_MODES
-  unset _dkm_override
+  export KSM KSM_NAME KSM_DIR KSM_KEYBOX KSM_TARGETS KSM_CONFIG KSM_FORMAT \
+    KSM_PER_APP_MODES KSM_REQUESTED KSM_PENDING
+  unset _dkm_requested _dkm_active
+}
+
+# Process-level guard used only to prevent a soft reboot from exchanging one
+# live engine for another. It never kills a process: a full reboot is required
+# while the previous backend still owns KeyMint.
+ksm_backend_alive() {
+  case "$1" in
+    omk)
+      for _kba_f in keymint-daemon.pid injector-daemon.pid; do
+        _kba_p=$(cat "$OMK_RESTART_DIR/$_kba_f" 2>/dev/null) || _kba_p=""
+        case "$_kba_p" in ''|*[!0-9]*) continue ;; esac
+        if kill -0 "$_kba_p" 2>/dev/null &&
+           tr '\0' ' ' < "/proc/$_kba_p/cmdline" 2>/dev/null | grep -qF '/daemon'; then
+          unset _kba_f _kba_p
+          return 0
+        fi
+      done
+      ;;
+    trickystore)
+      if pidof TEESimulator >/dev/null 2>&1 || pgrep -f 'org.matrix.TEESimulator.App' >/dev/null 2>&1; then
+        return 0
+      fi
+      _kba_p=$(cat "$SPECTER_DIR/tee-launch.pid" 2>/dev/null) || _kba_p=""
+      case "$_kba_p" in ''|*[!0-9]*) ;; *)
+        if kill -0 "$_kba_p" 2>/dev/null; then
+          unset _kba_p
+          return 0
+        fi
+        ;;
+      esac
+      ;;
+  esac
+  unset _kba_f _kba_p
+  return 1
+}
+
+# Select a new backend only during the boot path. Existing per-backend files
+# win: a switch never silently replaces an older import, a pin or a hand-edited
+# target list. Only a missing destination receives the previous backend's data.
+ksm_boot_select() {
+  KSM_BOOT_SELECT=1
+  detect_keystore_manager
+  unset KSM_BOOT_SELECT
+  _kbs_new=$KSM
+  _kbs_old=""
+  [ -f "$KSM_ACTIVE_FILE" ] && IFS= read -r _kbs_old < "$KSM_ACTIVE_FILE" || _kbs_old=""
+  case "$_kbs_old" in omk|trickystore) ;; *) _kbs_old="" ;; esac
+  mkdir -p "$SPECTER_DIR" 2>/dev/null || true
+
+  if [ -n "$_kbs_old" ] && [ "$_kbs_old" != "$_kbs_new" ] && ksm_backend_alive "$_kbs_old"; then
+    log_w "KSM" "Previous KeyMint engine is still alive; keeping it until a full reboot"
+    _kbs_new=$_kbs_old
+    printf '%s\n' "$_kbs_old" > "$KSM_ACTIVE_FILE.soft.$$" 2>/dev/null || true
+    mv -f "$KSM_ACTIVE_FILE.soft.$$" "$KSM_ACTIVE_FILE" 2>/dev/null || rm -f "$KSM_ACTIVE_FILE.soft.$$"
+    detect_keystore_manager
+  fi
+
+  if [ -n "$_kbs_old" ] && [ "$_kbs_old" != "$_kbs_new" ]; then
+    case "$_kbs_old:$_kbs_new" in
+      omk:trickystore)
+        if [ ! -f "$TARGET_FILE" ] && [ -f "$OMK_KEYBOX" ]; then
+          mkdir -p "$TRICKY_DIR" 2>/dev/null || true
+          if cp "$OMK_KEYBOX" "$TARGET_FILE.migrate.$$" 2>/dev/null; then
+            mv -f "$TARGET_FILE.migrate.$$" "$TARGET_FILE" 2>/dev/null || rm -f "$TARGET_FILE.migrate.$$"
+          fi
+        fi
+        if [ ! -f "$TARGET_TXT" ] && [ -f "$OMK_INJECTOR" ]; then
+          mkdir -p "$TRICKY_DIR" 2>/dev/null || true
+          _toml_read_scoop "$OMK_INJECTOR" | _ksm_filter_pkgs > "$TARGET_TXT.migrate.$$"
+          mv -f "$TARGET_TXT.migrate.$$" "$TARGET_TXT" 2>/dev/null || rm -f "$TARGET_TXT.migrate.$$"
+        fi
+        ;;
+      trickystore:omk)
+        if [ ! -f "$OMK_KEYBOX" ] && [ -f "$TARGET_FILE" ]; then
+          mkdir -p "$OMK_DIR" 2>/dev/null || true
+          if cp "$TARGET_FILE" "$OMK_KEYBOX.migrate.$$" 2>/dev/null; then
+            mv -f "$OMK_KEYBOX.migrate.$$" "$OMK_KEYBOX" 2>/dev/null || rm -f "$OMK_KEYBOX.migrate.$$"
+          fi
+        fi
+        _kbs_seed_omk=0
+        if [ ! -f "$OMK_INJECTOR" ] && [ -f "$OMK_HOME/injector.toml" ]; then
+          mkdir -p "$OMK_DIR" 2>/dev/null || true
+          cp "$OMK_HOME/injector.toml" "$OMK_INJECTOR" 2>/dev/null && _kbs_seed_omk=1 || true
+        fi
+        if [ -f "$OMK_INJECTOR" ] && [ -f "$TARGET_TXT" ] &&
+           { [ "$_kbs_seed_omk" = 1 ] ||
+             ! grep -Eq '^[[:space:]]*scoop[[:space:]]*=' "$OMK_INJECTOR" 2>/dev/null; }; then
+          awk '
+            { sub(/\r$/, ""); if ($0 == "" || $0 ~ /^\[/) next
+              sub(/[!?]$/, ""); if ($0 ~ /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)*$/) print }
+          ' "$TARGET_TXT" | _toml_write_scoop "$OMK_INJECTOR" ||
+            log_w "KSM" "Could not carry the TEESimulator target list into CMK"
+        fi
+        unset _kbs_seed_omk
+        ;;
+    esac
+  fi
+
+  _kbs_tmp="$KSM_ACTIVE_FILE.new.$$"
+  if printf '%s\n' "$_kbs_new" > "$_kbs_tmp" 2>/dev/null; then
+    mv -f "$_kbs_tmp" "$KSM_ACTIVE_FILE" 2>/dev/null || rm -f "$_kbs_tmp"
+  else
+    rm -f "$_kbs_tmp"
+  fi
+  [ "$KSM" = "$KSM_REQUESTED" ] && KSM_PENDING=0 || KSM_PENDING=1
+  export KSM_PENDING
+  log_i "KSM" "Boot engine: $KSM_NAME ($_kbs_new)"
+  unset _kbs_new _kbs_old _kbs_tmp
 }
 
 ksm_available() {

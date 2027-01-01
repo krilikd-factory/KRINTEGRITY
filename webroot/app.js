@@ -118,7 +118,10 @@
       en_title: "Движок аттестации", en_auto: "Авто", en_auto_sub: "рекоменд.",
       en_teesim_sub: "программный TEE", en_ts_sub: "аппаратный",
       en_engine_name: "Движок keystore",
-      en_note: "Горнило аттестации: здесь куётся цепочка доверия и выдаётся вердикт DEVICE / STRONG. Движок несменяем — он всегда на страже.",
+      en_note: "Два KeyMint-движка, но активен строго один. KriKey/CMK используется по умолчанию; TEESimulator-RS включается только по явному выбору и после полной перезагрузки.",
+      en_current_backend: "Сейчас: %s",
+      en_pending_backend: "После полной перезагрузки: %s. До неё управление keybox и таргетами продолжает использовать текущий движок.",
+      en_payload_note: "Выбор меняет только KeyMint-backend. Общий OMK Zygisk payload остаётся нужен для PIF и других функций, поэтому исчезновение надписи «OMK или аналогичный модуль» не обещается.",
       sb_title: "Уровень StrongBox", sb_mask: "Маскировать StrongBox", sb_mask_sub: "PackageManager + Keystore · после перезагрузки",
       sb_keybox_title: "Отдельный SB-keybox", sb_keybox_path: "/sdcard/keybox_strongbox.xml", sb_keybox_import: "Импортировать", sb_keybox_remove: "Удалить override", sb_keybox_mask_warning: "Для использования SB-keybox отключите маску и перезагрузитесь.",
       sb_keybox_missing: "Не установлен — используется TEE", sb_keybox_installed: "Установлен · StrongBox", sb_keybox_unknown: "Уровень неизвестен", sb_keybox_imported: "SB-keybox проверен и установлен", sb_keybox_removed: "SB override удалён", sb_keybox_path_required: "Укажите путь к SB-keybox XML", sb_keybox_remove_confirm: "Удалить отдельный SB-keybox? StrongBox снова будет использовать основной TEE-keybox. TEE-файл не изменится.",
@@ -264,7 +267,10 @@
       en_title: "Attestation engine", en_auto: "Auto", en_auto_sub: "recommended",
       en_teesim_sub: "software TEE", en_ts_sub: "hardware",
       en_engine_name: "Keystore engine",
-      en_note: "The attestation forge: the chain of trust is wrought here and yields a DEVICE / STRONG verdict. The engine is fixed — always on guard.",
+      en_note: "Two KeyMint engines are bundled, but exactly one is active. KriKey/CMK is the default; TEESimulator-RS is an explicit choice applied after a full reboot.",
+      en_current_backend: "Active now: %s",
+      en_pending_backend: "After a full reboot: %s. Until then keybox and target management keep using the current engine.",
+      en_payload_note: "This selects only the KeyMint backend. The shared OMK Zygisk payload remains required for PIF and other features, so disappearance of an OMK-family detector label is not promised.",
       sb_title: "StrongBox level", sb_mask: "Mask StrongBox", sb_mask_sub: "PackageManager + Keystore · after a reboot",
       sb_keybox_title: "Dedicated SB keybox", sb_keybox_path: "/sdcard/keybox_strongbox.xml", sb_keybox_import: "Import", sb_keybox_remove: "Remove override", sb_keybox_mask_warning: "To use the SB keybox, disable the mask and reboot.",
       sb_keybox_missing: "Not installed — TEE fallback", sb_keybox_installed: "Installed · StrongBox", sb_keybox_unknown: "Unknown level", sb_keybox_imported: "SB keybox validated and installed", sb_keybox_removed: "SB override removed", sb_keybox_path_required: "Enter the SB keybox XML path", sb_keybox_remove_confirm: "Remove the dedicated SB keybox? StrongBox will follow the main TEE keybox again. The TEE file is not changed.",
@@ -619,9 +625,9 @@
     if (cls !== undefined) { el.className = el.className.replace(/\b(good|warn|bad)\b/g, "").trim(); if (cls) el.classList.add(cls); }
   }
 
-  function engineLabel() {
-    // Single keystore engine — always KriKey.
-    return "KriKey";
+  function engineLabel(id) {
+    if (id === "tee" || id === "trickystore") return "TEESimulator-RS";
+    return "KriKey/CMK";
   }
 
   // The attestation engine is presented to the user as the lodge, not by any
@@ -715,7 +721,7 @@
     // ---- overview card
     setText("ov-keybox", keyboxSummary(kb), kb.installed ? (ver.kbHealthy ? "good" : "warn") : "bad");
     var eng = String(cfg("keystore_manager", "auto"));
-    setText("ov-engine", lodgeName(), (live && live.engine ? live.engine === "running" : ver.engineActive) ? "good" : "warn");
+    setText("ov-engine", ks.name || engineLabel(eng), (live && live.engine ? live.engine === "running" : ver.engineActive) ? "good" : "warn");
     setText("ov-pif", info.pif_model || t("st_none"), ver.pif ? "good" : "warn");
     setText("ov-patch", info.security_patch || "—");
     var seen = (live && live.checked_at) || S.config_ts;
@@ -765,10 +771,21 @@
     setSwitch("sw-kb-watch", cfgBool("toggle_keybox_info", true));
     renderKbInterval();
 
-    // ---- engine view (single engine, presented as the KRILIKD FACTORY forge)
-    var _enOn = ks.id && ks.id !== "none";
+    // ---- engine view: requested and active backends are deliberately separate
+    var _enOn = ks.running === true || (live && live.engine === "running");
     var _enActive = $("en-active"); if (_enActive) { _enActive.textContent = _enOn ? t("en_active_on") : t("en_active_off"); _enActive.className = "tail " + (_enOn ? "good" : "warn"); }
     var _enCard = $("card-engine-seal"); if (_enCard) _enCard.classList.toggle("is-dormant", !_enOn);
+    var _enRequested = eng === "tee" ? "trickystore" : "omk";
+    $$("#seg-engine button").forEach(function (b) {
+      var id = b.getAttribute("data-engine");
+      b.setAttribute("aria-pressed", String((id === "tee" ? "trickystore" : "omk") === _enRequested));
+    });
+    setText("en-engine-current", t("en_current_backend").replace("%s", ks.name || engineLabel(ks.id)), _enOn ? "good" : "warn");
+    var _enPending = $("en-engine-pending");
+    if (_enPending) {
+      _enPending.hidden = _enRequested === ks.id;
+      _enPending.textContent = t("en_pending_backend").replace("%s", engineLabel(_enRequested));
+    }
     setText("pif-model", info.pif_model || t("st_none"), ver.pif ? "good" : "warn");
     setSwitch("sw-auto-target", cfgBool("toggle_auto_target", true));
     setSwitch("sw-autopif", cfgBool("toggle_autopif", false));
@@ -806,7 +823,7 @@
     setText("dv-root", info.root_sol ? (info.root + " · " + info.root_sol) : (info.root || "—"));
     setText("dv-patch", info.security_patch || "—");
     setText("dv-profile", info.pif_model || t("st_none"));
-    setText("dv-engine", lodgeName());
+    setText("dv-engine", ks.name || engineLabel(eng));
     setText("dv-module", info.version || readModuleVer());
 
     // ---- header / footer version

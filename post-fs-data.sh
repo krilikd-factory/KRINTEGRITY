@@ -13,7 +13,12 @@ log_d "POSTFS" "detected $ROOT_TYPE ($ROOT_SOL), resolving conflicts"
 resolve_conflicts
 log_d "POSTFS" "conflicts resolved"
 
-# OMK keystore engine: seed its data dir and replay the synced security-patch /
-# vbmeta.digest props BEFORE the Android framework starts caching them, so the
-# attestation and the system properties a verifier reads stay in agreement.
+# Freeze the requested engine for this boot before any management script reads
+# the contract. A WebUI change made during the previous boot becomes active only
+# here, so two KeyMint backends can never be started by the same control plane.
+ksm_boot_select || log_w "POSTFS" "keystore engine selection/migration was incomplete"
+
+# Seed the shared OMK payload data used by PIF. Its KeyMint-specific trust and
+# patch replay runs only when CMK is the selected engine; TEESimulator-RS needs
+# no early daemon and keeps its own txt configuration.
 [ -f "$MODDIR/features/omk_early.sh" ] && sh "$MODDIR/features/omk_early.sh" 2>/dev/null || true

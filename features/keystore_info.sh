@@ -3,36 +3,37 @@
 MODDIR=${0%/*}
 . "$MODDIR/../lib/common.sh"
 . "$MODDIR/../lib/constants.sh"
+. "$MODDIR/../lib/integrity.sh"
 
 detect_keystore_manager
 
 INFO_PATH="$MODDIR/../webroot/json/keystore_manager.json"
 ensure_dir "$(dirname "$INFO_PATH")"
 
-# Honest runtime state for the WebUI verdict: a seeded keybox + fingerprint +
-# a configured engine id do NOT mean the engine is actually attesting. The
-# KriKey daemons only come up once the device has been consecrated (the rite
-# writes $SPECTER_DIR/.consecrated and starts them; service.sh restores them on
-# every later boot). So the Overview must not claim DEVICE/STRONG until the
-# device is consecrated AND both daemons are alive.
+# A selected backend is not necessarily the running one: WebUI changes remain
+# pending until ksm_boot_select() freezes them at the next boot. Runtime state
+# comes from the engine-neutral process check, never from the presence of files.
 _ksi_consecrated=false
 [ -f "$SPECTER_DIR/.consecrated" ] && _ksi_consecrated=true
-_ksi_alive() {               # $1 = pidfile; true only if it names a live pid
-  [ -f "$1" ] || return 1
-  _ksi_p=$(cat "$1" 2>/dev/null)
-  [ -n "$_ksi_p" ] && kill -0 "$_ksi_p" 2>/dev/null
-}
+_ksi_state=stopped
+[ "$_ksi_consecrated" = true ] && _ksi_state=$(integrity_engine_state)
 _ksi_running=false
-if [ "$_ksi_consecrated" = true ] &&
-   _ksi_alive "$OMK_RESTART_DIR/keymint-daemon.pid" &&
-   _ksi_alive "$OMK_RESTART_DIR/injector-daemon.pid"; then
-  _ksi_running=true
-fi
+[ "$_ksi_state" = running ] && _ksi_running=true
+_ksi_requested=$KSM_REQUESTED
+[ "$_ksi_requested" = trickystore ] && _ksi_requested=tee
+_ksi_requested_name="KriKey/CMK"
+[ "$_ksi_requested" = tee ] && _ksi_requested_name="TEESimulator-RS"
+_ksi_pending=false
+[ "$KSM_PENDING" = 1 ] && _ksi_pending=true
 
 cat <<EOF > "$INFO_PATH"
 {
   "id": "$KSM",
   "name": "$(_escape_json "$KSM_NAME")",
+  "requested": "$(_escape_json "$_ksi_requested")",
+  "requestedName": "$(_escape_json "$_ksi_requested_name")",
+  "pending": $_ksi_pending,
+  "engineState": "$_ksi_state",
   "format": "$(_escape_json "$KSM_FORMAT")",
   "dir": "$(_escape_json "$KSM_DIR")",
   "targets": "$(_escape_json "$KSM_TARGETS")",
@@ -42,7 +43,7 @@ cat <<EOF > "$INFO_PATH"
   "running": $_ksi_running
 }
 EOF
-unset _ksi_consecrated _ksi_running _ksi_p
+unset _ksi_consecrated _ksi_running _ksi_state _ksi_requested _ksi_requested_name _ksi_pending
 
 log_i "KEYSTORE_INFO" "Active manager: ${KSM_NAME:-none}"
 if [ "$KSM" != "none" ]; then

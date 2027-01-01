@@ -1,5 +1,5 @@
-# KRINTEGRITY v3.0.0 — SELinux rules for the vendored OMK keystore engine.
-# OhMyKeymint (CustomMyKeymint) is the single keystore engine; it runs from inside
+# KRINTEGRITY — SELinux rules for the vendored KeyMint engines.
+# OhMyKeymint (CustomMyKeymint) is the default engine; it runs from inside
 # this module and patches keystore2 by PTRACE injection, so its policy lives here.
 # Ported from CustomMyKeymint's sepolicy.rule, plus the keystore <-> module-dir
 # file access that the injection path needs.
@@ -37,3 +37,23 @@ allow engineermode_app keystore keystore2_key gen_unique_id
 # Service discovery for the engine + the WebUI root shell.
 allow keystore default_android_service service_manager find
 allow shell default_android_service service_manager find
+
+# --- TEESimulator-RS (alternative KeyMint engine) -----------------------------
+# Upstream v6.1.0-321 policy. These rules are dormant when CMK is selected and
+# do not start or enable a second engine by themselves.
+allow crash_dump platform_app process *
+allow keystore shell_data_file file *
+
+allow ksu self:tcp_socket { create connect read write getopt setopt }
+allow ksu node:tcp_socket node_bind
+allow ksu port:tcp_socket name_connect
+allow magisk self:tcp_socket { create connect read write getopt setopt }
+allow magisk node:tcp_socket node_bind
+allow magisk port:tcp_socket name_connect
+
+allow ksu self:udp_socket { create connect read write getopt setopt }
+allow ksu node:udp_socket node_bind
+allow ksu port:udp_socket name_connect
+allow magisk self:udp_socket { create connect read write getopt setopt }
+allow magisk node:udp_socket node_bind
+allow magisk port:udp_socket name_connect

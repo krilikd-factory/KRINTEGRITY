@@ -267,7 +267,16 @@
           </div>
           <div class="eng-name">KRILIKD&nbsp;FACTORY</div>
           <div class="eng-caption" data-i18n="en_lodge_caption">Аттестация KRILIKD FACTORY</div>
-          <div class="eng-sub note hint-eye" id="en-note" data-i18n="en_note">Горнило аттестации: здесь куётся цепочка доверия и выдаётся вердикт DEVICE / STRONG. Движок несменяем — он всегда на страже.</div>
+          <div class="eng-sub note hint-eye" id="en-note" data-i18n="en_note">Два KeyMint-движка, но активен строго один. KriKey/CMK используется по умолчанию; TEESimulator-RS включается только по явному выбору и после полной перезагрузки.</div>
+          <div class="card-rule" style="margin:16px 0 12px"></div>
+          <div class="row-title" data-i18n="en_engine_name">Движок keystore</div>
+          <div class="segmented" id="seg-engine" role="group" aria-label="KeyMint engine" style="margin-top:10px">
+            <button type="button" data-engine="omk" aria-pressed="true">KriKey/CMK</button>
+            <button type="button" data-engine="tee" aria-pressed="false">TEESimulator-RS</button>
+          </div>
+          <div class="note" id="en-engine-current" style="margin-top:10px">—</div>
+          <div class="note warn" id="en-engine-pending" hidden></div>
+          <div class="note hint-eye" data-i18n="en_payload_note" style="margin-top:10px">Выбор меняет только KeyMint-backend. Общий OMK Zygisk payload остаётся нужен для PIF и других функций, поэтому исчезновение надписи «OMK или аналогичный модуль» не обещается.</div>
         </div>
       </div>
 

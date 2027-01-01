@@ -65,7 +65,7 @@ google=none
 integrity_google_load && google=current
 # A full verdict given to this very run of the engine proves that it attests, even when the
 # mapping cannot be recognised.
-[ "$reason" = engine_starting ] && [ -z "$restarted" ] && [ "$INTEGRITY_GOOGLE" -nt "$OMK_RESTART_DIR/injector-daemon.pid" ] \
+[ "$KSM" = omk ] && [ "$reason" = engine_starting ] && [ -z "$restarted" ] && [ "$INTEGRITY_GOOGLE" -nt "$OMK_RESTART_DIR/injector-daemon.pid" ] \
   && integrity_google_full && reason=""
 confirmed=false
 case "$reason" in
