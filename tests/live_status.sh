@@ -72,6 +72,19 @@ healthy; printf 'FINGERPRINT=x\n# Estimated Expiry: 2020-01-01\n' > "$T/pif.prop
 healthy; rm "$T/spec/cache/google_revocation.json"; want ready:crl_old:false
 healthy; rm "$T/spec/.consecrated"; want await:await:false
 
+# TEESimulator has its own process lifecycle: missing OMK pidfiles do not make it down.
+cat >> "$T/m/lib/common.sh" <<X
+detect_keystore_manager() { KSM=trickystore; KSM_NAME=TEESimulator-RS; KSM_KEYBOX=$T/keybox.xml; }
+X
+cat > "$T/bin/pidof" <<X
+#!/bin/sh
+case "\$1" in TEESimulator) echo 99 ;; keystore2) echo 77 ;; *) exit 1 ;; esac
+X
+chmod 755 "$T/bin/pidof"
+healthy
+rm -f "$T/omk/keymint-daemon.pid" "$T/omk/injector-daemon.pid"
+want ready::false
+
 # The reset needs the explicit word of the user and refuses while Google confirms everything.
 healthy; : > "$T/pm.log"
 sh "$T/m/features/gms_reset.sh" >/dev/null && fail "reset without confirmation"

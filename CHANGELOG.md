@@ -1,5 +1,44 @@
 # KRINTEGRITY — Changelog
 
+## V7 — два KeyMint-движка, строго один активный / two KeyMint engines, exactly one active
+
+### Движки
+- **KriKey/CMK остаётся основным движком.** `auto` и `omk` выбирают прежний CMK v1.4.6;
+  обновление существующей установки не меняет движок само.
+- **TEESimulator-RS v6.1.0-321 добавлен как явная альтернатива.** На вкладке «Движок»
+  выбирается `tee`; применение происходит после полной перезагрузки. До неё WebUI,
+  keybox, таргеты и патч продолжают работать с текущим backend’ом.
+- **Singleton на уровне жизненного цикла.** CMK запускает свои два демона ранним этапом;
+  TEESimulator-RS использует отдельный `supervisor → daemon → app_process` после
+  `boot_completed`. Повторный Action/scheduler не создаёт второй supervisor. Если мягкая
+  перезагрузка сохранила прежний процесс, выбор откладывается до полной перезагрузки.
+- **Данные не затираются.** При первом переходе недостающие keybox и target-list
+  переносятся между OMK TOML/scoop и TEESimulator txt/target.txt. Существующие
+  backend-файлы, режимы `!`/`?`, ручной импорт и pin не перезаписываются.
+- Статус процесса и WebUI различают **текущий** и **ожидающий перезагрузки** движки.
+  OMK trust/patch early-replay выполняется только для CMK; у TEESimulator свой txt-контракт.
+
+### Совместимость и атрибуция
+- Единый OMK Zygisk payload сохраняется для PIF, Soter/EngineerMode и связанных функций
+  при любом KeyMint-backend. Поэтому выбор TEESimulator-RS **не обещает** исчезновения
+  надписи «OMK или аналогичный модуль».
+- Встроены только engine-файлы TEESimulator-RS: демонстрационный upstream keybox,
+  стандартный target-list и debug-диагностика не копируются. Добавлены GPL-3.0,
+  upstream NOTICE, атрибуция AlwaysStrong/Enginex0/JingMatrix и corresponding-source patch.
+- `tests/multi_engine.sh` проверяет default, отложенный выбор, миграцию без перезаписи,
+  soft-reboot singleton, поздний запуск и engine-neutral статус.
+
+### English
+- **KriKey/CMK remains the default.** TEESimulator-RS v6.1.0-321 is an explicit alternative
+  applied after a full reboot, with separate late startup and runtime state.
+- Exactly one KeyMint backend is active. A soft reboot keeps a live previous engine rather
+  than starting its replacement alongside it.
+- Missing keybox/target files are migrated between TOML and txt contracts; existing files,
+  per-app modes and pins are preserved.
+- The shared OMK Zygisk payload remains required for PIF and related features, so removal
+  of an OMK-family detector label is not claimed. Physical OnePlus/ColorOS validation was
+  not performed.
+
 ## V6 — настоящие марки у keybox и точная проверка / real phone brands and a check that keeps its data
 
 ### Keybox

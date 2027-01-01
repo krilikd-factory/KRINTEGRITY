@@ -39,6 +39,19 @@ grep -aq 'dedicated StrongBox keybox requires an issuer chain' krintegrity_backe
   || die "self-signed StrongBox rejection missing"
 test ! -e zygisk/armeabi-v7a.so && pass "unverified 32-bit Zygisk absent" || die "stale 32-bit Zygisk remains"
 
+echo "== TEESimulator-RS alternative engine =="
+for f in supervisor daemon classes.dex inject libTEESimulator.so libcertgen.so; do
+  test -f "krintegrity_backends/tee/$f" && pass "TEE payload $f" || die "TEE payload missing: $f"
+done
+for f in LICENSE NOTICE SOURCE.md corresponding-source.patch upstream-module.prop sepolicy.rule; do
+  test -f "krintegrity_backends/tee/$f" && pass "TEE attribution $f" || die "TEE attribution missing: $f"
+done
+grep -q '6d241e56d6e8146cd67ed4ac3dadc9c632969549' krintegrity_backends/tee/SOURCE.md \
+  && pass "exact corresponding-source revision recorded" || die "corresponding-source revision missing"
+test ! -e krintegrity_backends/tee/keybox.xml \
+  && test ! -e krintegrity_backends/tee/target.txt \
+  && pass "upstream demo keybox/target list not bundled" || die "upstream demo configuration was bundled"
+
 echo "== module.prop sanity =="
 mid=$(sed -n 's/^id=//p' module.prop | head -1)
 [ "$mid" = "krintegrity" ] && pass "id=krintegrity" || die "id != krintegrity ($mid)"

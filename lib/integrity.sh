@@ -24,9 +24,28 @@ integrity_inputs_id() {
   unset _iid_pif
 }
 
-# running | starting | stopped. "running" needs the keymint process and the payload mapped in
-# the live keystore2: the same evidence the injector daemon itself uses.
+# running | starting | stopped. CMK "running" needs both daemons and the
+# payload mapped in live keystore2. TEESimulator-RS has no OMK pidfiles: its
+# own app_process/supervisor lifecycle is measured instead.
 integrity_engine_state() {
+  if [ "${KSM:-omk}" = trickystore ]; then
+    if pidof TEESimulator >/dev/null 2>&1 || pgrep -f 'org.matrix.TEESimulator.App' >/dev/null 2>&1; then
+      printf running
+      return 0
+    fi
+    _ies_p=$(cat "$SPECTER_DIR/tee-launch.pid" 2>/dev/null) || _ies_p=""
+    case "$_ies_p" in ''|*[!0-9]*) _ies_p="" ;; esac
+    if [ -n "$_ies_p" ] && kill -0 "$_ies_p" 2>/dev/null &&
+       tr '\0' ' ' < "$INTEGRITY_PROC/$_ies_p/cmdline" 2>/dev/null | grep -q 'engine_start.sh'; then
+      unset _ies_p
+      printf starting
+      return 0
+    fi
+    unset _ies_p
+    printf stopped
+    return 0
+  fi
+
   _ies_alive=0
   for _ies_f in keymint-daemon.pid injector-daemon.pid; do
     _ies_p=$(cat "$OMK_RESTART_DIR/$_ies_f" 2>/dev/null) || _ies_p=""

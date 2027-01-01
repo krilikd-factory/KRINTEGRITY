@@ -65,6 +65,10 @@ unset _bf _bf_default
 
 [ "$(cfg_get toggle_prop_handler 1)" != "0" ] && sh "$MODDIR/features/boot_state_props.sh" >"$SPECTER_DIR/log/boot_state_props.log" 2>&1 || true
 
+# post-fs-data normally freezes the engine for this boot. Keep a safe fallback
+# for root solutions that skip that stage; this still runs only in the boot path.
+[ -f "$KSM_ACTIVE_FILE" ] || ksm_boot_select || log_w "SERVICE" "keystore engine selection was incomplete"
+
 # KriPIF must not serve its own keystore provider — the active engine
 # owns attestation. Force spoofProvider to the configured value (default 0) so a
 # migrated/old config with spoofProvider=1 cannot override the engine's chain.
@@ -75,16 +79,14 @@ omk_sync_pif_profile "$PIF_DIR/custom.pif.prop" >/dev/null 2>&1 ||
 # Before keystore_info / first_boot (refresh_module_description enforces again later).
 ksm_enforce_singleton >/dev/null || true
 
-# --- Monolith: start the single vendored keystore engine (OMK) ----------------
-# OMK (KriKey) is vendored INSIDE this module under krintegrity_backends/omk
-# and is the only engine. STRONG comes from its two daemons patching keystore2 via
-# ptrace (daemon = keymint supervisor, daemon-injector = keystore2 injector).
-# The single root Zygisk slot belongs to OMK's unified payload: it imports PIF,
-# covers Soter/EngineerMode and masks the StrongBox PackageManager feature in
-# system_server. Each daemon is single-instance (self-locking); we also guard
-# with a pidfile so a userspace
-# (KernelSU soft) reboot does not spawn duplicates. Their SELinux rules are merged
-# into this module's sepolicy.rule; data lives in $OMK_DIR.
+# --- Start exactly one vendored KeyMint engine -------------------------------
+# KriKey/CMK is the default and starts two early daemons. TEESimulator-RS is the
+# explicit alternative and its canonical starter waits for boot_completed before
+# launching supervisor -> daemon -> app_process. Both are pid/liveness guarded.
+# The single root Zygisk slot still belongs to OMK's unified payload for PIF,
+# Soter/EngineerMode and the StrongBox PackageManager feature mask even when the
+# alternative KeyMint engine is selected. Thus engine choice does not remove the
+# OMK family payload or prove that an OMK-family detector label will disappear.
 # Consecration gate (owner's choice): on a fresh install the keystore daemons do
 # NOT auto-start — the device stays at base attestation until the user runs the
 # rite ("Освятить" / Action card), which writes $SPECTER_DIR/.consecrated and

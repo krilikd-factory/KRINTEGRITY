@@ -29,7 +29,7 @@ print_banner() {
 
 print_credits() {
   ui_print "  ── built on open source ──"
-  ui_print "   engines: KriKey · KriPIF"
+  ui_print "   engines: KriKey/CMK · TEESimulator-RS · KriPIF"
   ui_print "   full attribution & licenses: CREDITS.md / LICENSES/"
   ui_print ""
 }
@@ -248,7 +248,7 @@ install_inotifyd "$MODPATH"
 # ======================================================================
 # Monolith layout (v3.0.0) — the whole stack runs from INSIDE this one module.
 # Nothing is installed as a separate module in the manager anymore:
-#   · KriKey (OMK) -> the single keystore engine, vendored under
+#   · KriKey/CMK (OMK) -> the default KeyMint engine, vendored under
 #       krintegrity_backends/omk, started by service.sh (daemon + daemon-injector,
 #       keystore2 ptrace injection). Its data lives in $OMK_DIR; config.toml is
 #       generated on-device. SELinux rules merged into this module's sepolicy.rule.
@@ -274,6 +274,10 @@ TRICKY_DIR=/data/adb/tricky_store
   abort "! This KRINTEGRITY build supports arm64-v8a only (this device: $ABI_DIR)"
 [ -f "$BK/omk/libs/$ABI_DIR/keymint" ] && [ -f "$BK/omk/libs/$ABI_DIR/inject" ] ||
   abort "! OMK engine payload missing for $ABI_DIR"
+for _tee_payload in supervisor daemon classes.dex inject libTEESimulator.so libcertgen.so; do
+  [ -f "$BK/tee/$_tee_payload" ] || abort "! TEESimulator-RS payload missing: $_tee_payload"
+done
+unset _tee_payload
 [ -f "$MODPATH/zygisk/$ABI_DIR.so" ] && [ -f "$MODPATH/libs/$ABI_DIR/libomk_engineer.so" ] ||
   abort "! Unified OMK Zygisk/engineer payload missing for $ABI_DIR"
 
@@ -315,7 +319,7 @@ fi
 . "$MODPATH/lib/conflicts_purge.sh"
 purge_conflicting_modules
 
-# ---- KriKey (OMK) engine — the SINGLE vendored keystore engine ----------
+# ---- KriKey/CMK (OMK) — default vendored KeyMint engine -------------------
 # KriKey's Rust KeyMint v300 replacement: it GENERATES the whole
 # attestation chain from the keybox and injects a forged RootOfTrust
 # (device_boot_locked=true, verified_boot_state=Verified) for both TEE and
@@ -464,16 +468,19 @@ unset _pif_src _pif_restored _d _f
 print_next_steps
 set_perm_recursive "$MODPATH" 0 0 0755 0644
 
-# The blanket 0644 above would strip the exec bit from the vendored OMK engine
-# binaries and launchers under the module tree — restore it for exactly those.
+# The blanket 0644 above would strip exec bits from vendored engine binaries
+# and launchers under the module tree — restore them for exactly those files.
 for _ob in "$MODPATH/krintegrity_backends/omk/daemon" \
            "$MODPATH/krintegrity_backends/omk/daemon-injector" \
            "$MODPATH/krintegrity_backends/omk/libs/$ABI_DIR/keymint" \
-           "$MODPATH/krintegrity_backends/omk/libs/$ABI_DIR/inject"; do
+           "$MODPATH/krintegrity_backends/omk/libs/$ABI_DIR/inject" \
+           "$MODPATH/krintegrity_backends/tee/daemon" \
+           "$MODPATH/krintegrity_backends/tee/supervisor" \
+           "$MODPATH/krintegrity_backends/tee/inject"; do
   if [ -f "$_ob" ]; then
     chmod 0755 "$_ob"
     case "$_ob" in
-      */keymint|*/inject) chcon u:object_r:system_file:s0 "$_ob" 2>/dev/null || true ;;
+      */keymint|*/inject|*/supervisor) chcon u:object_r:system_file:s0 "$_ob" 2>/dev/null || true ;;
     esac
   fi
 done

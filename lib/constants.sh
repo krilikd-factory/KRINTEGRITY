@@ -216,8 +216,8 @@ omk_sync_pif_profile() {
   return 0
 }
 
-# -- KriKey (OMK) paths (defaults, overridable by env) --
-# v3.0.0: OMK is the SINGLE keystore engine and is vendored INSIDE KRINTEGRITY
+# -- KriKey/CMK (OMK) paths (defaults, overridable by env) --
+# OMK is the default KeyMint engine and is vendored INSIDE KRINTEGRITY
 # (binaries under $OMK_HOME), not a separate oh_my_keymint module. OMK_MODULE is
 # kept only so a legacy standalone install is still detected and disabled.
 : "${OMK_MODULE:=$MODULES_BASE/oh_my_keymint}"
@@ -243,17 +243,18 @@ omk_sync_pif_profile() {
 : "${TEESIM_KEYBOX:=$TEESIM_DIR/keybox.xml}"
 
 # -- Vendored keystore engines (monolith: run from INSIDE KRINTEGRITY) --------
-# teesim and trickystore are no longer separate modules; KRINTEGRITY ships them
-# under its own tree and service.sh starts exactly one. Their DATA dirs stay as
-# above ($TEESIM_DIR) and $TRICKY_DIR — independent of the module dir.
+# KRINTEGRITY ships CMK/OMK and TEESimulator-RS under its own tree and starts
+# exactly one. TEESimulator-RS keeps the compatible $TRICKY_DIR txt contract.
 : "${KRINT_HOME:=$MODULES_BASE/krintegrity}"
 : "${ENGINES_DIR:=$KRINT_HOME/krintegrity_backends}"
-# v3.0.0: OMK is the only vendored engine. (TEESIM_HOME/TS_HOME kept for the
-# install-time cleanup of any leftover older layout; the engines themselves are
-# gone from the tree.)
 : "${OMK_HOME:=$ENGINES_DIR/omk}"
+: "${TEE_HOME:=$ENGINES_DIR/tee}"
 : "${TEESIM_HOME:=$ENGINES_DIR/teesim}"
 : "${TS_HOME:=$ENGINES_DIR/trickystore}"
+# Requested engine and running engine are separate: a WebUI change is pending
+# until the next boot, so management commands never switch a live keystore
+# backend underneath its daemon or start a second one.
+: "${KSM_ACTIVE_FILE:=$SPECTER_DIR/active_keystore_engine}"
 
 # -- HMA-OSS (service data dir is /data/misc/hide_my_applist<random>) --
 : "${HMAOSS_BASE:=/data/misc}"

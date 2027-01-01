@@ -245,7 +245,14 @@ _oe_reapply_vbmeta_public_key_digest() (
   return 0
 )
 
-_oe_reapply_security_patch || true
-_oe_reapply_vbmeta_digest || true
-_oe_reapply_vbmeta_public_key_digest || true
+# These values belong to CMK's [trust] contract. Replaying them for the txt
+# backend would apply one engine's attestation state to another. The shared OMK
+# Zygisk payload above remains seeded for PIF even when TEESimulator-RS is active.
+if [ "$KSM" = omk ]; then
+  _oe_reapply_security_patch || true
+  _oe_reapply_vbmeta_digest || true
+  _oe_reapply_vbmeta_public_key_digest || true
+else
+  log_i "OMK_EARLY" "CMK trust replay skipped; active KeyMint engine is $KSM_NAME"
+fi
 exit 0

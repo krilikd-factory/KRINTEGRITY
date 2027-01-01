@@ -13,7 +13,8 @@ KRINTEGRITY — слой **аттестации** стека KRILIKD: Play Integ
   модули-сиблинги (`tricky_store`/`teesim`/`TA_utl`/`oh_my_keymint` и standalone PIF),
   раскладывает PIF-стеш в `modules/playintegrityfork` БЕЗ `module.prop` (чтобы менеджер его
   не показывал), гасит конфликты (`config/conflicts.txt`), сохраняет PIF-конфиг.
-- `lib/` — контракты: `keystore.sh` (единственный движок — `omk`; формат `toml`),
+- `lib/` — контракты: `keystore.sh` (два встроенных движка: основной `omk` и явно выбираемый
+  `trickystore`/TEESimulator-RS; активен строго один, выбор применяется при загрузке),
   `keystore_toml.sh` ([trust]/scoop), `keybox.sh` (каталог/валидность/RKP),
   `props.sh` (boot-state), `pif_preferred.sh`, `constants.sh`, `common.sh`.
 - `features/` — действия WebUI и пайплайна (keybox, pif, security_patch, gms,
@@ -49,7 +50,9 @@ KRINTEGRITY — слой **аттестации** стека KRILIKD: Play Integ
 - **Один владелец на поверхность.** KRINTEGRITY — единственный писатель свойств аттестации,
   когда установлен; KriSUSFS отдаёт их через `stack_props_owned()`. Не дублировать проходы
   (PIF не должен повторно ставить boot-state ключи, которые ставит `lib/props.sh`).
-- **Ровно один keystore-движок активен.** Это OMK (KriKey); других нет.
+- **Ровно один keystore-движок активен.** KriKey/CMK остаётся default; TEESimulator-RS —
+  явная альтернатива после полной перезагрузки. Requested и active состояния не смешивать;
+  живой прежний backend при soft reboot не убивать и не запускать второй поверх него.
 - При правке функции обновляй её спутников: README (EN/RU), тексты WebUI (RU/EN), CHANGELOG.
 - Никогда не добавляй в репозиторий серийники, IMEI, данные аккаунтов, идентификаторы сети
   или логи устройства.

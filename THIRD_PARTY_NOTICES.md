@@ -10,10 +10,13 @@ KRINTEGRITY is a modified and extended version of the [Specter](https://github.c
 | UI name | Upstream | Role in KRINTEGRITY | Author | License |
 |---------|----------|---------------------|--------|---------|
 | — (base) | [dpejoh/specter](https://github.com/dpejoh/specter) | The KRINTEGRITY plane itself (installer, selectors, WebUI, props) | dpejoh | GPL-3.0 |
-| KriKey | [ITxiao6666/CustomMyKeymint](https://github.com/ITxiao6666/CustomMyKeymint) | Vendored keystore engine (keystore2 daemons: attestation chain + injector → DEVICE/STRONG) | James Clef, ITxiao6666 | General License Agreement v4 |
+| KriKey/CMK | [ITxiao6666/CustomMyKeymint](https://github.com/ITxiao6666/CustomMyKeymint) | Default vendored KeyMint engine (keystore2 daemons: attestation chain + injector → DEVICE/STRONG) | James Clef, ITxiao6666 | General License Agreement v4 |
+| TEESimulator-RS | [Enginex0/TEESimulator-RS](https://github.com/Enginex0/TEESimulator-RS), based on [JingMatrix/TEESimulator](https://github.com/JingMatrix/TEESimulator) | Alternative vendored KeyMint engine, v6.1.0-321 | Enginex0, JingMatrix | GPL-3.0 |
 | KriPIF | [osm0sis/PlayIntegrityFork](https://github.com/osm0sis/PlayIntegrityFork) | Play Integrity fingerprint / props spoofing | osm0sis & chiteroman | GPL-3.0 |
 
 The full General License Agreement v4 for CustomMyKeymint (© James Clef) ships at [`krintegrity_backends/omk/LICENSE.md`](krintegrity_backends/omk/LICENSE.md).
+
+TEESimulator-RS v6.1.0-321 is redistributed from AlwaysStrong v1.0.7 with its GPL-3.0 license, upstream NOTICE and corresponding-source patch under [`krintegrity_backends/tee/`](krintegrity_backends/tee/). `SOURCE.md` names the exact upstream base commit and binary source. The upstream demonstration keybox and default target list are not bundled.
 
 ## Brand marks
 
