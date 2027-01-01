@@ -38,6 +38,7 @@ js = (root / "webroot/app.js").read_text()
 checks = ["engine_mode", "rkp_boot", "rkp_brand", "rkp_levels", "keybox_stability", "soter_payload", "hma_visibility"]
 for check in checks:
     assert js.count("st_" + check + ":") == 2, check + ": RU/EN label missing"
+assert js.count('st_na: "') == 2, "st_na: RU/EN label missing"
 for field in ["requested=", "active=", "pending=", "running="]:
     assert field in js, field + ": diagnostics field missing"
 PY
@@ -269,14 +270,14 @@ run_matrix() {
   mv "$T/payload.hold" "$MODULE/zygisk/arm64-v8a.so"
 
   # StrongBox mask off: the feature has to be in PackageManager when the firmware
-  # declares it. pm=0 is a pass only on a phone that never had StrongBox.
+  # declares it. A phone that never had StrongBox gets a neutral "na" line.
   sb_dir="$SELFTEST_ROOT/vendor/etc/permissions"
   rm -rf "$SELFTEST_ROOT"; rm -f "$T/pm-features"; mkdir -p "$sb_dir"
   run_selftest
   expect sb_mask warn "could not be read"
   printf '%s\n' feature:android.hardware.nfc > "$T/pm-features"
   run_selftest
-  expect sb_mask pass "does not declare"
+  expect sb_mask na "does not declare"
   echo '<permissions><feature name="android.hardware.strongbox_keystore" version="300" /></permissions>' > "$sb_dir/strongbox.xml"
   run_selftest
   expect sb_mask warn "full reboot"

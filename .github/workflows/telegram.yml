@@ -16,7 +16,7 @@ on:
   workflow_dispatch:
     inputs:
       owner_build:
-        description: 'Send the build and the standalone check script to the owner only, never to a group'
+        description: 'Send the build to the owner only, never to a group'
         type: boolean
         required: false
         default: false
@@ -56,7 +56,6 @@ jobs:
           owner="$(bash .github/scripts/tg_owner.sh)"
           [[ "$owner" =~ ^[0-9]+$ ]] || { echo "::error::No private chat id of the owner."; exit 1; }
           zip="KRINTEGRITY-$(sed -n 's/^version=//p' module.prop | head -1)-${GITHUB_SHA:0:7}.zip"
-          bash scripts/make-check-script.sh google_check_run.sh
           bash scripts/build-zip.sh "$RUNNER_TEMP/$zip"
           send() {
             curl -sS --retry 3 --max-time 300 --form-string chat_id="$owner" --form-string caption="$2" \
@@ -65,8 +64,7 @@ jobs:
               || { echo "::error::Not sent: $(jq -r '.description // "?"' r.json 2>/dev/null)"; exit 1; }
             echo "TG: delivered to the owner: $(basename "$1")"
           }
-          send "$RUNNER_TEMP/$zip" "🔑 KRINTEGRITY · тестовая сборка ${GITHUB_SHA:0:7}: кнопка «Google» сама нажимает Check"
-          send google_check_run.sh "Версия 2. Открывает Play Integrity API Checker и нажимает Check, без прошивки модуля. В терминале: su -c 'sh /sdcard/Download/google_check_run.sh'"
+          send "$RUNNER_TEMP/$zip" "🔑 KRINTEGRITY · тестовая сборка ${GITHUB_SHA:0:7}"
 
       - name: Read version
         id: v

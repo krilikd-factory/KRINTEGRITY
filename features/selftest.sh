@@ -36,9 +36,9 @@ _esc()  { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g; s/	/ /g'; }
 _js()   { sed -n 's/.*"'"$2"'"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$1" 2>/dev/null | head -1; }
 _jr()   { sed -n 's/.*"'"$2"'"[[:space:]]*:[[:space:]]*\([^,}" ]*\).*/\1/p' "$1" 2>/dev/null | head -1; }
 
-add() { # id status detail
+add() { # id status detail; "na" (not applicable) is listed but not counted
   _d=$(_esc "$(_mask "$3")")
-  case "$2" in pass) PASS=$((PASS + 1)) ;; warn) WARN=$((WARN + 1)) ;; *) FAIL=$((FAIL + 1)) ;; esac
+  case "$2" in pass) PASS=$((PASS + 1)) ;; warn) WARN=$((WARN + 1)) ;; na) ;; *) FAIL=$((FAIL + 1)) ;; esac
   [ -n "$CHECKS" ] && CHECKS="$CHECKS,"
   CHECKS="$CHECKS{\"id\":\"$1\",\"status\":\"$2\",\"detail\":\"$_d\"}"
 }
@@ -278,7 +278,7 @@ case "$_c_sbw:$_c_sbf:$_c_sbx" in
     elif [ -z "$_c_sbp" ]; then add sb_mask warn "off, but the PackageManager feature list could not be read"
     elif [ -n "$_c_sbh" ]; then add sb_mask warn "off, but StrongBox is missing from PackageManager (pm=0), hidden by $_c_sbh"
     elif [ "$_c_sbd" = 1 ]; then add sb_mask warn "off, but StrongBox is missing from PackageManager (pm=0) although the firmware declares it: do a full reboot"
-    else add sb_mask pass "off: the firmware does not declare StrongBox (pm=0)"
+    else add sb_mask na "the firmware does not declare StrongBox, nothing to mask (pm=0)"
     fi ;;
   1:true:1)
     if [ "$_c_sbp" = 1 ]; then add sb_mask warn "on, but PackageManager still lists StrongBox: reboot once more"
