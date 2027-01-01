@@ -24,6 +24,11 @@
   сведения. Для новых строк добавлены RU/EN-подписи; остальные языки используют прежний fallback.
 
 ### Интерфейс
+- **Отдельный SB-keybox выбирается в обзоре папок телефона**, путь больше не вводится вручную. Видны
+  папки и XML-файлы, файлы с keybox внутри отмечены. Список читает `features/file_browse.sh`, он
+  ничего не записывает; проверка при импорте прежняя.
+- Убраны пять золотистых пояснений: под движком аттестации, под выбором движка, у Play/GMS, у патча
+  безопасности и у интервала проверки keybox. Предупреждение о перезагрузке после смены движка осталось.
 - Три повторяющиеся строки «Движок аттестации / Движок» скрыты на Обзоре, в селекторе движка и
   на вкладке Устройства. Существующие HTML-ID сохранены, поэтому логика рендера не менялась.
   Основной селектор KriKey/CMK ↔ TEESimulator-RS и его текущее/pending состояние остаются видимыми.
@@ -35,6 +40,8 @@
   package token и fingerprint в JSON. Матрица запускается под sh/dash/mksh/BusyBox ash.
 
 ### English
+- The dedicated SB keybox is picked in a folder browser instead of typing its path; XML files that hold
+  a keybox are marked. Five golden explanatory notes are gone from the WebUI.
 - Run all checks now exposes requested/active/pending/running engine state, signed RKP boot/brand
   metadata, TEE–StrongBox intermediate separation, valid SB override/mask mitigations, and a local
   keybox-stability baseline. Shell-invisible ASK/TA and cross-API HMA results remain unknown.

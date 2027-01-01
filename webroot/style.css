@@ -616,6 +616,17 @@ main{flex:1;padding:4px var(--pad) 120px;display:flex;flex-direction:column;gap:
 .picker-opt[aria-selected="true"] .dot{border-color:var(--accent)}
 .picker-opt[aria-selected="true"] .dot::after{content:"";position:absolute;inset:3px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent-2))}
 
+/* file picker: one folder of the phone at a time */
+.picker-wide{display:flex;width:100%;padding:12px 14px;margin-top:4px}
+.picker-wide>span{flex:1;text-align:left}
+.picker-wide .btn-ico,.picker-opt .btn-ico{width:20px;height:20px;flex:0 0 auto}
+.picker-wide .btn-ico{color:var(--accent)}
+.fb-path{margin:0 0 12px;font-family:var(--mono);font-size:12px;color:var(--text-3);overflow-wrap:anywhere}
+#file-sheet-list{height:54vh}
+.picker-opt .btn-ico{color:var(--text-3)}
+.picker-opt.is-key .btn-ico{color:var(--accent)}
+.picker-opt .fb-tag{flex:0 0 auto;font-size:11px;color:var(--accent)}
+
 /* ---------- press + busy feedback (tap responsiveness) ----------
  * Every interactive control already has an :active press; touch-action:manipulation
  * removes the WebView tap delay and the double-tap-zoom that swallows :active, and
@@ -682,7 +693,6 @@ main{flex:1;padding:4px var(--pad) 120px;display:flex;flex-direction:column;gap:
 
 /* misc */
 [hidden]{display:none!important}
-.hint-eye{color:var(--gold)}
 .stack{display:flex;flex-direction:column;gap:12px}
 
 /* ---------- the lodge: full-screen scene of the rite ---------- */

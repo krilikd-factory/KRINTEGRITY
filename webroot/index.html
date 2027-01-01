@@ -235,7 +235,6 @@
                 <span class="spin"></span><span data-i18n="kb_interval_apply">Задать</span>
               </button>
             </div>
-            <div class="note hint-eye" id="kb-interval-note" data-i18n="kb_interval_note" style="margin-top:10px">Как часто планировщик проверяет и заменяет отозванный/просроченный keybox.</div>
           </div>
         </div>
       </div>
@@ -267,7 +266,6 @@
           </div>
           <div class="eng-name">KRILIKD&nbsp;FACTORY</div>
           <div class="eng-caption" data-i18n="en_lodge_caption">Аттестация KRILIKD FACTORY</div>
-          <div class="eng-sub note hint-eye" id="en-note" data-i18n="en_note">Два KeyMint-движка, но активен строго один. KriKey/CMK используется по умолчанию; TEESimulator-RS включается только по явному выбору и после полной перезагрузки.</div>
           <div class="card-rule" style="margin:16px 0 12px"></div>
           <div class="row-title" data-i18n="en_engine_name" hidden>Движок keystore</div>
           <div class="segmented" id="seg-engine" role="group" aria-label="KeyMint engine" style="margin-top:10px">
@@ -276,7 +274,6 @@
           </div>
           <div class="note" id="en-engine-current" style="margin-top:10px">—</div>
           <div class="note warn" id="en-engine-pending" hidden></div>
-          <div class="note hint-eye" data-i18n="en_payload_note" style="margin-top:10px">Выбор меняет только KeyMint-backend. Общий OMK Zygisk payload остаётся нужен для PIF и других функций, поэтому исчезновение надписи «OMK или аналогичный модуль» не обещается.</div>
         </div>
       </div>
 
@@ -298,8 +295,10 @@
           <div class="kv"><span class="k" data-i18n="sb_keybox_title">Отдельный SB-keybox</span><span class="v" id="sb-keybox-state">—</span></div>
           <div class="kv"><span class="k" data-i18n="kb_validity">Сертификат</span><span class="v" id="sb-keybox-validity">—</span></div>
           <div class="kv" id="sb-keybox-expires-row" hidden><span class="k" data-i18n="kb_expires">Истекает</span><span class="v" id="sb-keybox-expires">—</span></div>
-          <input id="sb-keybox-path" type="text" data-i18n-ph="sb_keybox_path" placeholder="/sdcard/keybox_strongbox.xml" autocomplete="off" spellcheck="false"
-            style="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:12px;border:1px solid rgba(127,127,127,.28);background:rgba(127,127,127,.08);color:inherit;font:inherit">
+          <button class="picker picker-wide" id="sb-keybox-file" type="button">
+            <svg class="btn-ico" viewBox="0 0 24 24" fill="none"><use href="#i-folder"/></svg>
+            <span id="sb-keybox-file-name" data-i18n="fb_choose">Выбрать файл keybox</span>
+          </button>
           <div class="btn-row" style="margin-top:10px">
             <button class="btn primary" id="btn-sb-keybox-import"><span class="spin"></span><span data-i18n="sb_keybox_import">Импортировать</span></button>
             <button class="btn ghost" id="btn-sb-keybox-remove"><span class="spin"></span><span data-i18n="sb_keybox_remove">Удалить override</span></button>
@@ -333,7 +332,6 @@
               <span class="spin"></span><span data-i18n="en_gms_refresh">Play/GMS</span>
             </button>
           </div>
-          <div class="note hint-eye" id="gms-refresh-note" data-i18n="en_gms_refresh_sub" style="margin-top:8px">Перезапуск Play Integrity останавливает GMS/Play и чистит только их кэш. Аккаунты и пары сохраняются.</div>
           <button class="btn ghost danger" id="btn-gms-reset" style="margin-top:12px;width:100%">
             <svg class="btn-ico" viewBox="0 0 24 24" fill="none"><use href="#i-warn"/></svg>
             <span class="spin"></span><span data-i18n="gr_btn">Сбросить данные Play services</span>
@@ -411,7 +409,6 @@
               <span class="spin"></span><span data-i18n="patch_apply">Задать</span>
             </button>
           </div>
-          <div class="note hint-eye" id="patch-note" data-i18n="patch_note" style="margin-top:10px">При ритуале патч ставится из выбранного источника. «Своя дата» задаёт фиксированное значение сразу (нужен KriKey).</div>
         </div>
       </div>
 
@@ -674,6 +671,8 @@
   <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3.5v11m0 0 4-4m-4 4-4-4M4.5 19.5h15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4H5.5A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
   <symbol id="i-doc" viewBox="0 0 24 24"><path d="M6 3.5h8l4 4V20a1.5 1.5 0 0 1-1.5 1.5h-10A1.5 1.5 0 0 1 5 20V5A1.5 1.5 0 0 1 6 3.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M14 3.5V8h4M8.5 13h7M8.5 16.5h7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 7A1.5 1.5 0 0 1 5 5.5h4.2l2 2.5H19A1.5 1.5 0 0 1 20.5 9.5V17a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 17Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5.5m0 0-5.5 5.5M12 5.5l5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3.5 21.5 20H2.5Z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M12 9.5v4.5M12 17h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
   <symbol id="i-telegram" viewBox="0 0 24 24"><path style="fill:currentColor;stroke:none" d="M21.9 4.27 18.9 19c-.22 1.02-.82 1.27-1.65.79l-4.57-3.37-2.2 2.12c-.25.25-.45.46-.92.46l.33-4.66 8.48-7.66c.37-.33-.08-.51-.57-.18L7.3 13.6l-4.52-1.41c-.98-.31-1-.98.21-1.45l17.67-6.81c.82-.3 1.53.2 1.26 1.45z"/></symbol>
@@ -684,6 +683,13 @@
   <p data-i18n="pif_sheet_sub">KriPIF подставит профиль выбранного Pixel. «Авто» берёт случайный свежий Pixel при каждом ритуале.</p>
   <div class="picker-list" id="pif-device-sheet-list"></div>
   <div class="btn-row"><button class="btn ghost" id="pif-device-sheet-close" data-i18n="close">Закрыть</button></div>
+</dialog>
+
+<dialog class="sheet" id="file-sheet">
+  <h3 data-i18n="fb_choose">Выбрать файл keybox</h3>
+  <div class="fb-path" id="file-sheet-path">/sdcard</div>
+  <div class="picker-list" id="file-sheet-list"></div>
+  <div class="btn-row"><button class="btn ghost" id="file-sheet-close" data-i18n="close">Закрыть</button></div>
 </dialog>
 
 <dialog class="sheet takr-sheet" id="takr-sheet">
