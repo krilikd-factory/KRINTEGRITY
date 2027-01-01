@@ -253,16 +253,41 @@ _c_sbw=$(cfg_get toggle_mask_strongbox 0)
 _c_sbf=""
 [ "$KSM_FORMAT" = toml ] && [ -f "$KSM_CONFIG" ] && { _c_sbf=$(_toml_get_main_key "$KSM_CONFIG" mask_strongbox_feature 2>/dev/null) || _c_sbf=""; }
 _c_sbx=0; [ -f "${KRINT_HOME:-$MODULES_BASE/krintegrity}/$SBMASK_XML_REL" ] && _c_sbx=1
-_c_sbp=""; command -v pm >/dev/null 2>&1 && { pm list features 2>/dev/null | grep -q 'android.hardware.strongbox_keystore' && _c_sbp=1 || _c_sbp=0; }
+# pm: 1 listed, 0 not listed, empty when PackageManager gave no list at all.
+_c_sbp=""
+_c_sbl=$(pm list features 2>/dev/null) || _c_sbl=""
+case "$_c_sbl" in
+  *feature:android.hardware.strongbox_keystore*) _c_sbp=1 ;;
+  *feature:*) _c_sbp=0 ;;
+esac
+# With the mask off a missing feature is normal only on a phone that never declared
+# it. Otherwise name the <unavailable-feature> file that hides it, when there is one.
+_c_sbd=0; _c_sbh=""
+if [ "$_c_sbp" = 0 ]; then
+  for _c_sbr in system vendor odm product system_ext my_product my_engineering my_stock my_heytap my_region my_carrier my_company my_bigball my_manifest; do
+    for _c_sbm in "${SELFTEST_ROOT:-}/$_c_sbr"/etc/permissions/*.xml "${SELFTEST_ROOT:-}/$_c_sbr"/etc/sysconfig/*.xml; do
+      [ -f "$_c_sbm" ] || continue
+      grep -q '<feature[^>]*"android\.hardware\.strongbox_keystore"' "$_c_sbm" 2>/dev/null && _c_sbd=1
+      [ -n "$_c_sbh" ] || { grep -q '<unavailable-feature[^>]*"android\.hardware\.strongbox_keystore"' "$_c_sbm" 2>/dev/null && _c_sbh=${_c_sbm#"${SELFTEST_ROOT:-}"}; } || true
+    done
+  done
+fi
 case "$_c_sbw:$_c_sbf:$_c_sbx" in
-  0:false:0|0::0) add sb_mask pass "off: StrongBox advertised${_c_sbp:+ (pm=$_c_sbp)}" ;;
+  0:false:0|0::0)
+    if [ "$_c_sbp" = 1 ]; then add sb_mask pass "off: StrongBox advertised (pm=1)"
+    elif [ -z "$_c_sbp" ]; then add sb_mask warn "off, but the PackageManager feature list could not be read"
+    elif [ -n "$_c_sbh" ]; then add sb_mask warn "off, but StrongBox is missing from PackageManager (pm=0), hidden by $_c_sbh"
+    elif [ "$_c_sbd" = 1 ]; then add sb_mask warn "off, but StrongBox is missing from PackageManager (pm=0) although the firmware declares it: do a full reboot"
+    else add sb_mask pass "off: the firmware does not declare StrongBox (pm=0)"
+    fi ;;
   1:true:1)
     if [ "$_c_sbp" = 1 ]; then add sb_mask warn "on, but PackageManager still lists StrongBox: reboot once more"
+    elif [ -z "$_c_sbp" ]; then add sb_mask warn "on, but the PackageManager feature list could not be read"
     else add sb_mask pass "on: Keystore TEE-only, PackageManager without StrongBox"
     fi ;;
   *) add sb_mask warn "switch=$_c_sbw config=${_c_sbf:-?} xml=$_c_sbx: applied at the next reboot" ;;
 esac
-unset _c_sbw _c_sbf _c_sbx _c_sbp
+unset _c_sbw _c_sbf _c_sbx _c_sbp _c_sbl _c_sbd _c_sbh _c_sbr _c_sbm
 
 # 10 — RootOfTrust <-> profile coherence (#46 A). FLAG-ONLY: checks that the boot-state
 # KRINTEGRITY presents is a self-consistent green/locked WHEN the module owns those props,

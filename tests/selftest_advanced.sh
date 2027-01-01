@@ -50,6 +50,7 @@ export MODULES_BASE="$T/modules"
 export KRINT_HOME="$MODULES_BASE/krintegrity"
 export HMAOSS_BASE="$T/hma"
 export HMAOSS_APP_CONFIG="$T/hma-app-config.json"
+export SELFTEST_ROOT="$T/fw"
 export SPECTER_SELFTEST="$T/selftest.json"
 export PATH="$T/bin:$PATH"
 MODULE="$T/module"
@@ -102,7 +103,7 @@ if [ "$1" = path ]; then
   [ -f "$FIXTURE_DIR/hma-installed" ]
   exit
 fi
-if [ "$1" = list ] && [ "$2" = features ]; then exit 0; fi
+if [ "$1" = list ] && [ "$2" = features ]; then cat "$FIXTURE_DIR/pm-features" 2>/dev/null; exit 0; fi
 exit 1
 EOF
 cat > "$T/bin/pidof" <<'EOF'
@@ -266,6 +267,25 @@ run_matrix() {
   expect hma_visibility warn "config is missing"
   expect soter_payload fail "payload is missing"
   mv "$T/payload.hold" "$MODULE/zygisk/arm64-v8a.so"
+
+  # StrongBox mask off: the feature has to be in PackageManager when the firmware
+  # declares it. pm=0 is a pass only on a phone that never had StrongBox.
+  sb_dir="$SELFTEST_ROOT/vendor/etc/permissions"
+  rm -rf "$SELFTEST_ROOT"; rm -f "$T/pm-features"; mkdir -p "$sb_dir"
+  run_selftest
+  expect sb_mask warn "could not be read"
+  printf '%s\n' feature:android.hardware.nfc > "$T/pm-features"
+  run_selftest
+  expect sb_mask pass "does not declare"
+  echo '<permissions><feature name="android.hardware.strongbox_keystore" version="300" /></permissions>' > "$sb_dir/strongbox.xml"
+  run_selftest
+  expect sb_mask warn "full reboot"
+  echo '<permissions><unavailable-feature name="android.hardware.strongbox_keystore" /></permissions>' > "$sb_dir/zz-hide.xml"
+  run_selftest
+  expect sb_mask warn "hidden by /vendor/etc/permissions/zz-hide.xml"
+  printf '%s\n' feature:android.hardware.strongbox_keystore=300 > "$T/pm-features"
+  run_selftest
+  expect sb_mask pass "pm=1"
 
   # No readable active file means no stability claim and no fingerprint cache rewrite.
   mv "$FIXTURE_KEYBOX" "$T/keybox.hold"
