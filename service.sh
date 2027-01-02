@@ -94,6 +94,7 @@ ksm_enforce_singleton >/dev/null || true
 # by itself (features/engine_start.sh is the single pid-guarded starter), so
 # banking / Wallet keep working across reboots.
 if [ -f "$SPECTER_DIR/.consecrated" ]; then
+  rm -f "$SPECTER_DIR/engine_restarts"
   sh "$MODDIR/features/engine_start.sh" >/dev/null 2>&1 || log_w "SERVICE" "keystore engine start failed"
 else
   log_i "SERVICE" "Not consecrated yet — keystore engine idle until the rite (tap «Освятить»)"

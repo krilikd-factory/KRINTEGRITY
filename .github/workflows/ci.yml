@@ -50,6 +50,11 @@ jobs:
           sh tests/selftest_advanced.sh
           sh tests/stack_reader.sh
 
+      - name: Package file list and certificate checks
+        run: |
+          sh tests/verify_files.sh
+          sh tests/pif_fetch.sh
+
       - name: Google check button tests
         run: sh tests/google_tap.sh
 

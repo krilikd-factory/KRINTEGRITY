@@ -640,9 +640,35 @@ node_center() {  # <id-or-attr fragment> -> "cx cy" from the first matching node
     bounds_center "$node"
 }
 
+# Second checker, SPIC (com.henrikherzig.playintegritychecker, open source). Its screen is drawn by
+# Compose: no resource ids, so only the texts of a uiautomator dump are read. It shows the highest
+# level reached, and each level includes the lower ones.
+spic() { [ "${PI_PKG:-}" = com.henrikherzig.playintegritychecker ]; }
+spic_read() {  # prints "B D S"
+    case "$(grep -oE 'text="(NO_INTEGRITY|MEETS_(BASIC|DEVICE|STRONG)_INTEGRITY)"' "$UIXML" 2>/dev/null | head -n1)" in
+        *STRONG*) echo "Pass Pass Pass" ;;
+        *DEVICE*) echo "Pass Pass Fail" ;;
+        *BASIC*) echo "Pass Fail Fail" ;;
+        *NO_INTEGRITY*) echo "Fail Fail Fail" ;;
+        *) echo "Unknown Unknown Unknown" ;;
+    esac
+}
+spic_error() {  # Play Integrity error on the screen -> its name, as the first checker shows it
+    case "$(grep -oE 'Integrity API error \(-[0-9]+\)' "$UIXML" 2>/dev/null | head -n1)" in
+        "") return 1 ;;
+        *"(-3)") echo NETWORK_ERROR ;;
+        *"(-8)") echo TOO_MANY_REQUESTS ;;
+        *) echo api_error ;;
+    esac
+}
+
 # find the Check button: resource-id (1nikolas exposes gr...:id/check_btn), then localized text,
 # then any clickable-with-text, then bottom-most clickable. No hardcoded coordinates.
 find_check() {
+    if spic; then
+        node_center 'text="\(Make Play Integrity Request\|Play Integrity Anfrage\|Testar Play Integrity\|Play Integrity 認証をリクエスト\)"'
+        return
+    fi
     c="$(node_center 'check_btn')"; [ -n "$c" ] && { echo "$c"; return 0; }
     # split into per-node lines and DROP overlay windows (ColorOS smart-sidebar edge handle, system UI)
     # so a text/clickable fallback can never tap the sidebar strip (x~1255) instead of the app's button.
@@ -749,6 +775,7 @@ pxv() {  # <icon id fragment> -> Pass|Fail|Unknown via pixel at the icon centre 
 }
 
 pi_read() {  # read B D S from the current dump; pixel-fallback any Unknown. prints "B D S"
+    spic && { spic_read; return; }
     b="$(norm_desc "$(icon_desc 'basic_integrity_icon')")"
     d="$(norm_desc "$(icon_desc 'device_integrity_icon')")"
     s="$(norm_desc "$(icon_desc 'strong_integrity_icon')")"
@@ -825,7 +852,12 @@ check_pi() {
         if [ -n "$sraw" ] && [ "$(norm_desc "$sraw")" != Unknown ]; then
             set -- $(pi_read); echo "OK ${1:-?} ${2:-?} ${3:-?}"; return 0
         fi
-        if [ "$UI_VIEWS" != 0 ]; then    # no content-desc in the View tree: read the colours
+        if spic && code="$(spic_error)"; then echo "ERR $code"; return 2; fi
+        if spic && [ "$t" = 30 ] && command -v wm >/dev/null 2>&1; then    # the result may be below the screen edge
+            _sz="$(wm size 2>/dev/null | tail -n1 | grep -oE '[0-9]+x[0-9]+')"
+            [ -n "$_sz" ] && inject "swipe $((${_sz%x*}/2)) $((${_sz#*x}*7/10)) $((${_sz%x*}/2)) $((${_sz#*x}*3/10)) 300"
+        fi
+        if [ "$UI_VIEWS" != 0 ] || spic; then    # no content-desc in the View tree: read the colours
             set -- $(pi_read)
             case "$*" in *Unknown*) ;; *) echo "OK $1 $2 $3"; return 0 ;; esac
         fi
@@ -1241,11 +1273,17 @@ fi
 # --verdict  (one live reading, no setting is touched)
 # ---------------------------------------------------------------------------------------------
 if [ "$MODE" = "verdict" ]; then
-    pm path "$PI_PKG" >/dev/null 2>&1 || { echo "VERDICT ERR no_app"; exit 1; }
     rm -f "$OUTDIR"/dump-* "$OUTDIR"/shot-* "$OUTDIR"/tuner-* 2>/dev/null
-    am force-stop "$PI_PKG" >/dev/null 2>&1    # marks of an earlier check must not be read as new
-    POLL_MAX=60
-    echo "VERDICT $(check_pi | tail -n1)"
+    POLL_MAX=60; _v="ERR no_app"
+    # Every checker has its own daily limit at Google: when one gives no answer, the other is asked.
+    for PI_PKG in gr.nikolasspyr.integritycheck com.henrikherzig.playintegritychecker; do
+        pm path "$PI_PKG" >/dev/null 2>&1 || continue
+        PI_ACT="$PI_PKG/.MainActivity"; UI_VIEWS=0
+        am force-stop "$PI_PKG" >/dev/null 2>&1    # marks of an earlier check must not be read as new
+        _v="$(check_pi | tail -n1)"
+        case "$_v" in OK*|*pi_nowin) break ;; esac
+    done
+    echo "VERDICT $_v"
     inject "keyevent KEYCODE_HOME"
     exit 0
 fi

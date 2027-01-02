@@ -110,6 +110,18 @@ else
   add rite warn "no action log yet"
 fi
 
+# 9a — can the root manager's resetprop compact property areas? features/prop_heal.sh relies on it
+# at boot. KernelSU calls the option --rebuild, Magisk has --compact since 31.0. Only the help is read.
+if [ "$(cfg_get toggle_prop_heal 1)" = 0 ]; then
+  add prop_compact na "turned off in the settings"
+elif ! command -v resetprop >/dev/null 2>&1; then
+  add prop_compact warn "resetprop not found"
+elif resetprop --help 2>&1 | grep -qE -- '--(compact|rebuild)'; then
+  add prop_compact pass "supported by resetprop"
+else
+  add prop_compact warn "resetprop cannot compact: traces of changed properties stay (Magisk: update to 31.0 or newer)"
+fi
+
 # 9b — StrongBox mask. Keystore half: [main].mask_strongbox_feature (OMK keymint).
 # PackageManager half: the module's <unavailable-feature> XML (lib/keystore.sh). Both
 # follow the switch at the next boot (features/omk_early.sh); a split means "reboot

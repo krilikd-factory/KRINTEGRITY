@@ -52,6 +52,7 @@
       d_confirmed: "Google подтвердил три галочки", d_ready: "Keybox, движок и отпечаток работают. Нажмите «Google», чтобы подтвердить STRONG",
       d_wait: "Движок подключается к keystore, проверю снова через несколько секунд",
       r_engine_down: "Движок аттестации остановлен: DEVICE и STRONG сейчас не проходят. Нажмите «Освятить устройство»",
+      r_engine_unstable: "Движок аттестации не держится: 5 запусков подряд не помогли, до перезагрузки новых не будет. Нажмите «Освятить устройство» или перезагрузите телефон",
       r_no_keybox: "Keybox не установлен: DEVICE и STRONG не пройдут", r_revoked: "Google отозвал keybox: нужен другой",
       r_suspended: "Google приостановил keybox: нужен другой", r_expired: "Срок keybox истёк: нужен другой",
       r_aosp: "Стоит программный keybox AOSP: только BASIC", r_keybox_bad: "Сертификат keybox не распознан",
@@ -59,9 +60,9 @@
       r_google_no_strong: "DEVICE проходит, STRONG нет. Попробуйте другой keybox", r_google_no_device: "Проходит только BASIC. Проверьте keybox и отпечаток",
       r_google_none: "Google не засчитал ни одной галочки", r_fp_old: "Отпечаток, вероятно, устарел: обновите его и сверьте с Google",
       r_crl_old: "Список отзыва Google старше суток: нужна сеть", 
-      gc_btn: "Сверить с Google", gc_sub: "Живой ответ Google через приложение Play Integrity API Checker. Настройки не меняются",
-      gc_confirm: "Откроется Play Integrity API Checker, модуль сам нажмёт Check и прочитает три галочки. Обычно это меньше минуты: не гасите экран и ничего не нажимайте. Потом вернитесь сюда.",
-      gc_no_app: "Установите Play Integrity API Checker из Play Store и повторите", gc_running: "Спрашиваю Google…", gc_error: "Ответ не прочитан. Повторите позже",
+      gc_btn: "Сверить с Google", gc_sub: "Живой ответ Google через приложение Play Integrity API Checker или SPIC. Настройки не меняются",
+      gc_confirm: "Откроется приложение-чекер, модуль сам нажмёт кнопку проверки и прочитает ответ. Обычно это меньше минуты: не гасите экран и ничего не нажимайте. Потом вернитесь сюда.",
+      gc_no_app: "Установите Play Integrity API Checker или SPIC из Play Store и повторите", gc_running: "Спрашиваю Google…", gc_error: "Ответ не прочитан. Повторите позже",
       gc_e_limit: "Google просит паузу: слишком много проверок. Повторите позже", gc_e_net: "Нет связи с Google. Проверьте интернет",
       gc_e_window: "Checker не удержался на экране. Разблокируйте телефон и повторите", gc_e_time: "Google не ответил вовремя. Повторите ещё раз",
       gr_btn: "Сбросить данные Play services", gr_sub: "Крайняя мера. Обычно Google обновляет статус сам за несколько дней. Сам модуль данные не сбрасывает",
@@ -147,7 +148,7 @@
       st_engine_mode: "Выбранный и активный движок", st_rkp_boot: "RKP · verified boot",
       st_rkp_brand: "RKP · марка донора", st_rkp_levels: "RKP · TEE и StrongBox",
       st_keybox_stability: "Стабильность keybox", st_soter_payload: "SOTER · payload и TA",
-      st_hma_visibility: "HMA · межAPI-видимость",
+      st_hma_visibility: "HMA · межAPI-видимость", st_prop_compact: "Уборка следов в свойствах",
       st_timeout: "Проверка не завершилась — нажмите ещё раз",
       cancel: "Отмена", confirm: "Подтвердить", close: "Закрыть", run: "Запустить",
       foot_by: "Скреплено Печатью Великого Архитектора · KRILIKD FACTORY",
@@ -201,6 +202,7 @@
       d_confirmed: "Google confirmed all three checks", d_ready: "Keybox, engine and fingerprint work. Tap “Google” to confirm STRONG",
       d_wait: "The engine is attaching to keystore, checking again in a few seconds",
       r_engine_down: "The attestation engine is stopped: DEVICE and STRONG do not pass now. Tap “Consecrate device”",
+      r_engine_unstable: "The attestation engine does not stay up: 5 starts in a row did not help, no more until a reboot. Tap “Consecrate device” or reboot the phone",
       r_no_keybox: "No keybox installed: DEVICE and STRONG will not pass", r_revoked: "Google revoked the keybox: use another one",
       r_suspended: "Google suspended the keybox: use another one", r_expired: "The keybox has expired: use another one",
       r_aosp: "AOSP software keybox: BASIC only", r_keybox_bad: "The keybox certificate is not recognized",
@@ -208,9 +210,9 @@
       r_google_no_strong: "DEVICE passes, STRONG does not. Try another keybox", r_google_no_device: "Only BASIC passes. Check the keybox and the fingerprint",
       r_google_none: "Google granted none of the checks", r_fp_old: "The fingerprint has probably expired: update it and ask Google",
       r_crl_old: "Google's revocation list is older than a day: network needed",
-      gc_btn: "Ask Google", gc_sub: "Google's live answer through the Play Integrity API Checker app. No setting is changed",
-      gc_confirm: "Play Integrity API Checker will open; the module taps Check by itself and reads the three marks. It usually takes under a minute: keep the screen on and do not touch it. Then come back here.",
-      gc_no_app: "Install Play Integrity API Checker from the Play Store and try again", gc_running: "Asking Google…", gc_error: "No answer was read. Try again later",
+      gc_btn: "Ask Google", gc_sub: "Google's live answer through the Play Integrity API Checker or SPIC app. No setting is changed",
+      gc_confirm: "The checker app will open; the module taps its button by itself and reads the answer. It usually takes under a minute: keep the screen on and do not touch it. Then come back here.",
+      gc_no_app: "Install Play Integrity API Checker or SPIC from the Play Store and try again", gc_running: "Asking Google…", gc_error: "No answer was read. Try again later",
       gc_e_limit: "Google asks for a pause: too many checks. Try again later", gc_e_net: "No connection to Google. Check the internet",
       gc_e_window: "The checker did not stay on screen. Unlock the phone and try again", gc_e_time: "Google did not answer in time. Try once more",
       gr_btn: "Reset Play services data", gr_sub: "Last resort. Google usually refreshes the status by itself in a few days. The module never resets data on its own",
@@ -296,7 +298,7 @@
       st_engine_mode: "Requested and active engine", st_rkp_boot: "RKP · verified boot",
       st_rkp_brand: "RKP · donor brand", st_rkp_levels: "RKP · TEE and StrongBox",
       st_keybox_stability: "Keybox stability", st_soter_payload: "SOTER · payload and TA",
-      st_hma_visibility: "HMA · cross-API visibility",
+      st_hma_visibility: "HMA · cross-API visibility", st_prop_compact: "Property trace cleanup",
       st_timeout: "Check didn't finish — tap again",
       cancel: "Cancel", confirm: "Confirm", close: "Close", run: "Run",
       foot_by: "Sealed by the Great Architect's Seal · KRILIKD FACTORY",
@@ -1041,7 +1043,7 @@
   function askGoogle() {
     var btn = $("btn-google");
     if (!BRIDGE_OK || btn.classList.contains("busy")) return;
-    run("pm path gr.nikolasspyr.integritycheck >/dev/null 2>&1 && echo yes").then(function (r) {
+    run("for p in gr.nikolasspyr.integritycheck com.henrikherzig.playintegritychecker; do pm path $p >/dev/null 2>&1 && echo yes; done").then(function (r) {
       if ((r.stdout || "").indexOf("yes") < 0) { toast(t("gc_no_app"), "err"); return; }
       confirmSheet(t("gc_btn"), t("gc_confirm"), t("gc_btn")).then(function (ok) {
         if (!ok) return;

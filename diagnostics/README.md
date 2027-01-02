@@ -7,6 +7,8 @@
 
 - **Play Integrity API Checker** (`gr.nikolasspyr.integritycheck`) — жмёт **Check**, читает
   **BASIC / DEVICE / STRONG** по `content-desc` иконок (а если не прочиталось — по цвету пикселя).
+  Кнопка «Сверить с Google» (`--verdict`) понимает ещё **SPIC** (`com.henrikherzig.playintegritychecker`):
+  он спрашивается, если первого чекера нет или тот не дал ответа. Перебор настроек идёт только через первый.
 - **Key Attestation** (`io.github.vvb2060.keyattestation`, vvb2060) — читает **состояние
   загрузчика** (locked/unlocked), **тип корневого сертификата** (google-hw / rkp / knox / oem /
   aosp-sw / untrusted), **уровень** (StrongBox / TEE / Software) и, по запросу, **ID-аттестацию

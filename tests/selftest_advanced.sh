@@ -35,7 +35,7 @@ p.feed((root / "webroot/index.html").read_text())
 assert p.hidden == {"ov_engine", "en_engine_name", "dv_engine"}, p.hidden
 assert {"ov-engine", "en-engine-current", "dv-engine"} <= p.ids, p.ids
 js = (root / "webroot/app.js").read_text()
-checks = ["engine_mode", "rkp_boot", "rkp_brand", "rkp_levels", "keybox_stability", "soter_payload", "hma_visibility"]
+checks = ["engine_mode", "rkp_boot", "rkp_brand", "rkp_levels", "keybox_stability", "soter_payload", "hma_visibility", "prop_compact"]
 for check in checks:
     assert js.count("st_" + check + ":") == 2, check + ": RU/EN label missing"
 assert js.count('st_na: "') == 2, "st_na: RU/EN label missing"
@@ -112,7 +112,8 @@ cat > "$T/bin/pidof" <<'EOF'
 [ -f "$FIXTURE_DIR/soter-running" ] || exit 1
 printf '%s\n' 4242
 EOF
-chmod +x "$T/bin/pm" "$T/bin/pidof"
+printf '#!/bin/sh\n[ "$*" = --help ] || exit 9\ncat "$FIXTURE_DIR/resetprop-help" >&2\n' > "$T/bin/resetprop"
+chmod +x "$T/bin/pm" "$T/bin/pidof" "$T/bin/resetprop"
 
 cat > "$T/omk.toml" <<'EOF'
 [main]
@@ -195,6 +196,11 @@ reset_base() {
 
 run_matrix() {
   reset_base
+  echo '   -c,--compact      compact property area' > "$T/resetprop-help"; run_selftest; expect prop_compact pass
+  echo '  -c, --rebuild' > "$T/resetprop-help"; run_selftest; expect prop_compact pass
+  echo '   -n      set properties' > "$T/resetprop-help"; run_selftest; expect prop_compact warn 31.0
+  echo 0 > "$CONFIG_DIR/val/toggle_prop_heal.val"; run_selftest; expect prop_compact na
+  rm -f "$CONFIG_DIR/val/toggle_prop_heal.val"; reset_base
 
   # First run records a local baseline; the second proves an unchanged pinned keybox.
   run_selftest

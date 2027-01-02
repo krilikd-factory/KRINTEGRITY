@@ -66,6 +66,15 @@ healthy; google Pass Pass Pass; rm "$T/proc/11/cmdline"; want basic:engine_down:
 [ ! -e "$T/engine_started" ] || fail "a plain look started the engine"
 want wait:engine_starting:false --watch
 [ -e "$T/engine_started" ] || fail "the scheduler pass left a dead engine"
+# An engine that never comes up: five starts, then an honest word instead of endless restarts.
+mkdir -p "$T/proc/sys/kernel/random"; echo boot-a > "$T/proc/sys/kernel/random/boot_id"
+healthy; rm -f "$T/spec/engine_restarts" "$T/proc/11/cmdline"
+for n in 1 2 3 4 5; do want wait:engine_starting:false --watch; done
+want basic:engine_unstable:false --watch; want basic:engine_unstable:false
+[ "$(wc -l < "$T/engine_started")" -eq 5 ] || fail "started $(wc -l < "$T/engine_started") times, not 5"
+echo boot-b > "$T/proc/sys/kernel/random/boot_id"; want wait:engine_starting:false --watch       # a new boot counts anew
+healthy; want ready::false; [ -e "$T/spec/engine_restarts" ] || fail "a plain look reset the count"
+want ready::false --watch; [ ! -e "$T/spec/engine_restarts" ] || fail "a working engine keeps the count"
 healthy; echo 'r-xp other' > "$T/proc/77/maps"; want wait:engine_starting:false
 healthy; rm "$T/pif.prop"; want basic:no_pif:false
 healthy; printf 'FINGERPRINT=x\n# Estimated Expiry: 2020-01-01\n' > "$T/pif.prop"; want ready:fp_old:false

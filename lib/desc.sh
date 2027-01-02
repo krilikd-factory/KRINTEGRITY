@@ -71,7 +71,7 @@ refresh_module_description() {
   # invites consecration rather than flagging the engine as broken.
   if [ -n "${SPECTER_DIR:-}" ] && [ ! -f "$SPECTER_DIR/.consecrated" ]; then
     _problems="🔑 KRINTEGRITY · $L_AWAIT"
-  elif [ "$KSM" = "none" ] || grep -q '"reason":"engine_down"' "$_desc_root/webroot/json/integrity.json" 2>/dev/null; then
+  elif [ "$KSM" = "none" ] || grep -qE '"reason":"engine_(down|unstable)"' "$_desc_root/webroot/json/integrity.json" 2>/dev/null; then
     _problems="🚨 KRINTEGRITY · $L_ENGINE"
   fi
 
