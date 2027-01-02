@@ -87,6 +87,7 @@
       kb_validity: "Сертификат", kb_expires: "Истекает", kb_serial: "Серийный №",
       kb_pinned: "Привязка", kb_pin_on: "Закреплён", kb_pin_off: "Выкл", kb_pin_none: "Не закреплён",
       kb_pin_title: "Привязка keybox к устройству", kb_pin_sub: "Держать один keybox; менять только при реальном отзыве/истечении",
+      kb_smart_title: "Умный выбор keybox", kb_smart_sub: "При автозамене брать green, марку устройства и раздельные цепочки TEE/StrongBox",
       rt_now: "только что", rt_m: " мин назад", rt_h: " ч назад", rt_d: " дн. назад", kb_left_d: "%s дн. · до", kb_left_h: "%s ч · до", kb_check: "Проверить", kb_update: "Обновить keybox", kb_rkp: "RKP-донор",
       kb_auto_title: "Автоматика keybox",
       kb_auto_replace: "Автозамена нездорового keybox",
@@ -237,6 +238,7 @@
       kb_validity: "Certificate", kb_expires: "Expires", kb_serial: "Serial №",
       kb_pinned: "Pinning", kb_pin_on: "Pinned", kb_pin_off: "Off", kb_pin_none: "Not pinned",
       kb_pin_title: "Pin keybox to this device", kb_pin_sub: "Keep one keybox; rotate only on a real revocation/expiry",
+      kb_smart_title: "Smart keybox selection", kb_smart_sub: "On auto-replace prefer green, the device brand and separate TEE/StrongBox chains",
       rt_now: "just now", rt_m: " min ago", rt_h: " h ago", rt_d: " d ago", kb_left_d: "%s days · until", kb_left_h: "%s h · until", kb_check: "Check", kb_update: "Update keybox", kb_rkp: "RKP donor",
       kb_auto_title: "Keybox automation",
       kb_auto_replace: "Auto-replace unhealthy keybox",
@@ -777,6 +779,7 @@
 
     // keybox switches
     setSwitch("sw-kb-pin", cfgBool("toggle_keybox_pin", true));
+    setSwitch("sw-kb-smart", cfgBool("toggle_keybox_smart", true));
     setSwitch("sw-force-keybox", cfgBool("toggle_keybox_auto_replace", true));
     setSwitch("sw-kb-watch", cfgBool("toggle_keybox_info", true));
     renderKbInterval();
@@ -2022,6 +2025,7 @@
     // separate "Обновить keybox" button that also opened the picker — removed, so
     // the keybox status + fresh catalog now live in one card with no overlap.
     var swKbPin = $("sw-kb-pin"); if (swKbPin) swKbPin.addEventListener("click", function () { onSwitch(this, "toggle_keybox_pin"); });
+    var swKbSmart = $("sw-kb-smart"); if (swKbSmart) swKbSmart.addEventListener("click", function () { onSwitch(this, "toggle_keybox_smart"); });
     $("sw-force-keybox").addEventListener("click", function () { onSwitch(this, "toggle_keybox_auto_replace"); });
     $("sw-kb-watch").addEventListener("click", function () { onSwitch(this, "toggle_keybox_info"); renderKbInterval(); });
     $$("#seg-kb-interval button").forEach(function (b) {
