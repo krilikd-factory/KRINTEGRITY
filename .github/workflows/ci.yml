@@ -48,6 +48,7 @@ jobs:
           sh tests/keybox_info.sh
           sh tests/file_browse.sh
           sh tests/selftest_advanced.sh
+          sh tests/stack_reader.sh
 
       - name: Google check button tests
         run: sh tests/google_tap.sh
@@ -77,7 +78,7 @@ jobs:
       - name: JS syntax (node --check)
         run: |
           set -eu
-          for f in webroot/app.js webroot/brands.js webroot/kernelsu.js; do
+          for f in webroot/app.js webroot/brands.js webroot/kernelsu.js webroot/krilikd_stack.js; do
             [ -f "$f" ] && node --check "$f"
           done
 

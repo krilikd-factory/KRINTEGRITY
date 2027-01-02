@@ -32,6 +32,8 @@ KRINTEGRITY — слой **аттестации** стека KRILIKD: Play Integ
 - `LICENSES/`, `NOTICE`, `THIRD_PARTY_NOTICES.md`, `CREDITS.md` — атрибуция бэкендов.
 
 ## Проверки перед пушем
+- Контракт стека: `sh tests/stack_reader.sh`; `lib/krilikd_stack.sh` и `webroot/krilikd_stack.js` —
+  копии эталона из KRILIKD-KERNEL `docs/stack`: правь сначала эталон, потом копии (CI `krilikd-stack.yml`).
 - Шелл: `for f in $(git ls-files '*.sh'); do sh -n "$f" || echo "FAIL $f"; done`.
 - On-device скрипты (`service.sh`, `post-fs-data.sh`, `features/*.sh`, `lib/*.sh`) —
   дополнительно `mksh -n`, т.к. менеджеры рута исполняют их через mksh.

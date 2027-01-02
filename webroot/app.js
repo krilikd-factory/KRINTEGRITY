@@ -365,6 +365,7 @@
       if (I18N[LANG] && I18N[LANG][k] != null) el.setAttribute("placeholder", I18N[LANG][k]);
     });
     render();
+    paintStack();
     fitBrand();
   }
 
@@ -466,6 +467,13 @@
 
   function loadSetup() {
     return readJSON(JSON_DIR + "/setup_info.json").then(function (x) { S.setup = x; });
+  }
+  // The neighbours of this module (lib/krilikd_stack.sh); without an answer the card stays hidden.
+  function paintStack() { window.KrilikdStack.paint($("stack-card"), $("stack-body"), S.stack, LANG); }
+  function loadStack() {
+    return run("sh " + MOD + "/lib/krilikd_stack.sh 2>/dev/null").then(function (r) {
+      S.stack = (r && r.stdout) || ""; paintStack();
+    }, function () {});
   }
   function loadCredits() {
     return readJSON(JSON_DIR + "/dev.json").then(function (x) { S.dev = x; });
@@ -1906,6 +1914,7 @@
 
   function copyDiag() {
     var text = buildDiagnostics();
+    if (S.stack) text += "\n\n--- stack ---\n" + S.stack.trim();
     if (S.selftest && S.selftest.checks) {
       text += "\n\n--- self-test ---\n" + S.selftest.checks.map(function (c) {
         return "[" + c.status + "] " + c.id + ": " + (c.detail || "");
@@ -2243,7 +2252,7 @@
     probeBridge().then(function () {
       return loadState();
     }).then(function (ok) {
-      render(); loadSetup(); loadCredits().then(render);
+      render(); loadSetup(); loadStack(); loadCredits().then(render);
       nextPaint().then(function () { return liveCheck(true); });
       gcRestore();
       document.addEventListener("visibilitychange", function () { if (!document.hidden) { pollGoogle(); liveCheck(false); } });

@@ -37,6 +37,12 @@
   на вкладке Устройства. Существующие HTML-ID сохранены, поэтому логика рендера не менялась.
   Основной селектор KriKey/CMK ↔ TEESimulator-RS и его текущее/pending состояние остаются видимыми.
 
+### Стек KRILIKD FACTORY
+- На вкладке «Устройство» появилась карточка «KRILIKD FACTORY»: какие части стека установлены, их версии,
+  состояние и конфликты. Те же данные входят в копируемую диагностику. Соседние модули не обязательны.
+- Сводка устройства видит KriZygisk под его собственным id; раньше она искала только `zygisksu` и
+  любую найденную там реализацию называла Zygisk Next.
+
 ### Проверки
 - `tests/selftest_advanced.sh` покрывает green/orange/unknown RKP, match/mismatch марки,
   shared/distinct intermediates, valid/invalid SB override, mask, baseline/unchanged/changed keybox,
@@ -51,6 +57,8 @@
   keybox-stability baseline. Shell-invisible ASK/TA and cross-API HMA results remain unknown.
 - Duplicate engine labels are hidden without removing their HTML IDs. The copied report contains
   explicit engine and RKP details; no package list or keybox fingerprint is exported.
+- The Device tab shows the KRILIKD FACTORY stack: installed parts, versions, states and conflicts. The
+  setup summary finds KriZygisk by its own id and no longer calls every `zygisksu` module Zygisk Next.
 
 ### Что сознательно не реализовано / не утверждается
 - Подписанные RKP/DER-сертификаты и поле `O=TEE` не редактируются: это сломало бы подпись издателя.

@@ -49,11 +49,18 @@ _prop_value() {
   return 1
 }
 
+# KriZygisk has its own id; zygisksu is shared by Zygisk Next and its relatives.
+_zygisk_id=zygisksu
+for _zi_base in "$MODULES_BASE" "${MODULES_BASE}_update"; do
+  [ ! -f "$_zi_base/krizygisk/module.prop" ] || _zygisk_id=krizygisk
+done
+unset _zi_base
+
 _module_id_for() {
   case "$1" in
     omk) printf '%s' "krintegrity" ;;
     pif) pif_module_id | tr -d '\n' ;;
-    zygisk) printf '%s' "zygisksu" ;;
+    zygisk) printf '%s' "$_zygisk_id" ;;
     *) printf '%s' "$1" ;;
   esac
 }
@@ -237,14 +244,16 @@ else
 fi
 unset _hma_dir
 
-# ── Zygisk Next ─────────────────────────────────────────────
+# ── Zygisk ─────────────────────────────────────────────
 if _module_dir_for zygisk >/dev/null 2>&1; then
   _zn_version=$(_module_version zygisk 2>/dev/null || true)
   if _module_enabled zygisk 2>/dev/null; then _zn_state=true; else _zn_state=false; fi
   _rows=""
   _row "State" "$([ "$_zn_state" = true ] && echo "Enabled" || echo "Disabled")"
-  _emit_module "zygisk" "Zygisk Next" "$_zn_version" "$_rows"
-  unset _zn_version _zn_state
+  _zn_name="KriZygisk"
+  [ "$_zygisk_id" = krizygisk ] || _zn_name=$(_prop_value "$(_module_dir_for zygisk)/module.prop" name 2>/dev/null || true)
+  _emit_module "zygisk" "${_zn_name:-Zygisk Next}" "$_zn_version" "$_rows"
+  unset _zn_version _zn_state _zn_name
 fi
 
 # ── Specter feature states ───────────────────────────────────
