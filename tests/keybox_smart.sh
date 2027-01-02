@@ -24,8 +24,10 @@ strongbox|oneplus|green|bbb"; check perfect oneplus 7
 strongbox|google|green|xxx"; check green_mismatch_shared oneplus 4
   MOCK_PROV="oneplus|orange"; MOCK_CHAINS="tee|oneplus|orange|aaa
 strongbox|oneplus|orange|bbb"; check orange_brand_distinct oneplus 3
-  MOCK_PROV="OnePlus|green"; MOCK_CHAINS=""; check case_insensitive_brand oneplus 7
-  MOCK_PROV=""; MOCK_CHAINS=""; check no_metadata oneplus 1
+  MOCK_PROV="OnePlus|green"; MOCK_CHAINS=""; check case_insensitive_brand oneplus 6
+  MOCK_PROV=""; MOCK_CHAINS=""; check no_metadata oneplus 0
+  MOCK_PROV="oneplus|green"; MOCK_CHAINS="tee|oneplus|green|
+strongbox|oneplus|green|"; check unreadable_intermediates oneplus 6
   MOCK_PROV="google|orange"; MOCK_CHAINS="tee|google|orange|xxx
 strongbox|google|orange|xxx"; check worst oneplus 0
   rm -f "$f"

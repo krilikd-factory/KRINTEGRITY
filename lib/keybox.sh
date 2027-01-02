@@ -666,7 +666,7 @@ keybox_latest_for_provider() {
 keybox_rkp_score() {
   _krs_file="$1"
   _krs_mfr=$(printf '%s' "${2:-}" | tr '[:upper:]' '[:lower:]')
-  _krs_score=0; _krs_vb="unknown"; _krs_bm=0; _krs_distinct=1
+  _krs_score=0; _krs_vb="unknown"; _krs_bm=0; _krs_distinct=0
   _krs_prov=$(keybox_rkp_provisioning "$_krs_file" 2>/dev/null || true)
   if [ -n "$_krs_prov" ]; then
     _krs_brand=$(printf '%s' "$_krs_prov" | cut -d'|' -f1 | tr '[:upper:]' '[:lower:]')
@@ -681,8 +681,9 @@ keybox_rkp_score() {
   if [ -n "$_krs_chains" ]; then
     _krs_tee=$(printf '%s\n' "$_krs_chains" | awk -F'|' '$1=="tee"{print $4; exit}')
     _krs_sb=$(printf '%s\n' "$_krs_chains" | awk -F'|' '$1=="strongbox"{print $4; exit}')
-    if [ -n "$_krs_tee" ] && [ -n "$_krs_sb" ] && [ "$_krs_tee" = "$_krs_sb" ]; then
-      _krs_distinct=0
+    # Only a chain that was read earns the point: no data is not "distinct".
+    if [ -n "$_krs_tee$_krs_sb" ] && [ "$_krs_tee" != "$_krs_sb" ]; then
+      _krs_distinct=1
     fi
   fi
   [ "$_krs_distinct" = 1 ] && _krs_score=$((_krs_score + 1))
