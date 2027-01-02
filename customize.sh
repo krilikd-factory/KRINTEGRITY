@@ -174,6 +174,19 @@ case "$ARCH" in
   *)     abort "! Unsupported architecture: $ARCH" ;;
 esac
 
+# --- Package check, before anything on the phone is changed ---
+[ -f "$MODPATH/lib/verify_files.sh" ] || abort "! The package is damaged: lib/verify_files.sh is missing"
+. "$MODPATH/lib/verify_files.sh"
+_vf_rc=0; verify_module_files "$MODPATH" || _vf_rc=$?
+case "$_vf_rc" in
+  0) ui_print "- Package files verified" ;;
+  1) ui_print "! Damaged files:$(printf '%s' "$VERIFY_BAD" | cut -c1-300)"
+     abort "! The package is damaged, download it again. Nothing was changed" ;;
+  *) ui_print "- Package has no file list, the check is skipped" ;;
+esac
+rm -f "$MODPATH/files.sha256"
+unset _vf_rc VERIFY_BAD
+
 # --- Specter control-plane setup ---
 . "$MODPATH/lib/common.sh"
 

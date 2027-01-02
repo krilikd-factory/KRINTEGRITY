@@ -44,7 +44,7 @@ SRC="$ROOT/diagnostics/integrity_tuner.sh"
 fn() { sed -n "/^$1() {/,/^}/p" "$SRC"; }
 PXRAW="$T/px";  UIXML="$T/ui.xml"; UILINES="$T/lines"; UI_VIEWS=0; PI=gr.nikolasspyr.integritycheck
 log() { echo "$*" >> "$T/log"; }
-for f in limit checker_on_top px_capture px_classify dump_layout view_nodes dump_views inject dump_ui bounds_center node_center find_check; do
+for f in limit checker_on_top px_capture px_classify dump_layout view_nodes dump_views inject dump_ui bounds_center node_center spic spic_read spic_error find_check; do
   body=$(grep -E "^$f\(\) \{.*\}\$" "$SRC" || fn "$f"); [ -n "$body" ] || fail "no function $f"; eval "$body"
 done
 as_shell() { eval "$1"; }
@@ -128,6 +128,29 @@ mk wait; UI_VIEWS=0; dump_ui "$PI" || fail "the known layout was not used"
 [ "$(px_classify 300 1614)" = wait ] || fail "the yellow mark was read as an answer"
 mk none; UI_VIEWS=0; dump_ui "$PI" && fail "a screen without the marks must never be tapped"
 pass "without any dump the button is found by the real layout, and yellow is not Fail"
+
+# SPIC, the second checker: the button and the answer are found by text, and nothing else is tapped.
+PI_PKG=com.henrikherzig.playintegritychecker
+spic_ui() { printf '<hierarchy><node text="" clickable="true" bounds="[0,0][9,9]"/><node text="%s" bounds="[100,900][500,1000]"/><node text="%s" bounds="[0,0][9,9]"/></hierarchy>' "$1" "$2" > "$UIXML"; }
+for b in "Make Play Integrity Request" "Play Integrity Anfrage" "Testar Play Integrity" "Play Integrity 認証をリクエスト"; do
+  spic_ui "$b" ""; [ "$(find_check)" = "300 950" ] || fail "SPIC button: $b"
+done
+spic_ui "Play Integ." ""; [ -z "$(find_check)" ] || fail "SPIC: something else was taken for the button"
+for c in "MEETS_STRONG_INTEGRITY=Pass Pass Pass" "MEETS_DEVICE_INTEGRITY=Pass Pass Fail" "MEETS_BASIC_INTEGRITY=Pass Fail Fail" \
+  "NO_INTEGRITY=Fail Fail Fail" "MEETS_VIRTUAL_INTEGRITY=Unknown Unknown Unknown" "loading=Unknown Unknown Unknown"; do
+  spic_ui x "${c%%=*}"; [ "$(spic_read)" = "${c#*=}" ] || fail "SPIC answer ${c%%=*}: $(spic_read)"
+done
+spic_ui x "-8: Integrity API error (-8): too many"; [ "$(spic_error)" = TOO_MANY_REQUESTS ] || fail "SPIC error"
+spic_ui x MEETS_BASIC_INTEGRITY; spic_error && fail "SPIC: an answer was taken for an error"
+# The whole --verdict run: the first checker is over its limit, the second one answers.
+sed -n '/^if \[ "$MODE" = "verdict" \]; then/,/^fi/p' "$SRC" > "$T/verdict.sh"; grep -q SPIC "$T/verdict.sh" && fail "test needs the block only"
+out=$(MODE=verdict; OUTDIR="$T/none"; am() { :; }; pm() { :; }; inject() { :; }
+  check_pi() { case "$PI_PKG" in gr.*) echo "ERR TOO_MANY_REQUESTS" ;; *) echo "OK Pass Pass Fail" ;; esac; }; . "$T/verdict.sh")
+[ "$out" = "VERDICT OK Pass Pass Fail" ] || fail "no second checker: $out"
+out=$(MODE=verdict; OUTDIR="$T/none"; am() { :; }; pm() { return 1; }; inject() { :; }; . "$T/verdict.sh")
+[ "$out" = "VERDICT ERR no_app" ] || fail "no checker: $out"
+PI_PKG=$PI
+pass "SPIC is read by text and replaces a checker that gives no answer"
 
 # A uiautomator that never returns must not hold the check.
 printf '#!/bin/sh\nexec /bin/sleep 60\n' > "$T/bin/hang"; chmod +x "$T/bin/hang"

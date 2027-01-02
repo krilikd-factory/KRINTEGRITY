@@ -48,6 +48,7 @@ _force_keybox=$(cfg_get toggle_action_force_keybox 0)
   rm -f "$SPECTER_DIR/.awaiting_consecration" 2>/dev/null || true
   log_u "ACTION" ""
   log_u "ACTION" "-> Keystore engine (KriKey):"
+  rm -f "$SPECTER_DIR/engine_restarts"
   sh "$MODDIR/features/engine_start.sh" || log_w "ACTION" "keystore engine start skipped/failed"
 
   if _feature_should_run "target"; then

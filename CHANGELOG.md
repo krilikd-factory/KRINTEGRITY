@@ -47,6 +47,26 @@
   на вкладке Устройства. Существующие HTML-ID сохранены, поэтому логика рендера не менялась.
   Основной селектор KriKey/CMK ↔ TEESimulator-RS и его текущее/pending состояние остаются видимыми.
 
+### Стек KRILIKD FACTORY
+- На вкладке «Устройство» появилась карточка «KRILIKD FACTORY»: какие части стека установлены, их версии,
+  состояние и конфликты. Те же данные входят в копируемую диагностику. Соседние модули не обязательны.
+- Сводка устройства видит KriZygisk под его собственным id; раньше она искала только `zygisksu` и
+  любую найденную там реализацию называла Zygisk Next.
+
+### Надёжность
+- **Данные Pixel для KriPIF качаются с проверкой сертификата сервера.** Раньше проверка была выключена во всех
+  восьми запросах, и подменённый ответ был бы принят. Если curl отказал, повтора без проверки нет. Без проверки
+  качает только телефон, где curl отсутствует, и об этом пишется предупреждение.
+- **Упавший движок перезапускается не больше пяти раз подряд.** Раньше планировщик поднимал его каждые 15 минут
+  без конца. После пятой неудачи карточка честно говорит, что движок не держится. Счёт начинается заново
+  после перезагрузки, обряда или успешной работы.
+- **Установщик сверяет файлы модуля со списком SHA-256 из ZIP** до первых изменений на телефоне. Повреждённый
+  архив не ставится, испорченные файлы названы. Это защита от битой загрузки, а не подпись.
+- **«Сверить с Google» понимает второй чекер, SPIC.** Он спрашивается, если Play Integrity API Checker не
+  установлен или не дал ответа, например исчерпал свой лимит запросов.
+- «Проверить всё» показывает, умеет ли `resetprop` менеджера убирать следы изменённых свойств
+  (в Magisk с 31.0). Раньше это было видно только в журнале.
+
 ### Проверки
 - `tests/selftest_advanced.sh` покрывает green/orange/unknown RKP, match/mismatch марки,
   shared/distinct intermediates, valid/invalid SB override, mask, baseline/unchanged/changed keybox,
@@ -54,6 +74,14 @@
   package token и fingerprint в JSON. Матрица запускается под sh/dash/mksh/BusyBox ash.
 
 ### English
+- Pixel data for KriPIF is downloaded with the server certificate checked; there is no retry without the check.
+  Only a phone without curl downloads unchecked, with a warning.
+- A dead engine is restarted at most five times in a row, then the card says so. A reboot, the rite or a working
+  engine starts the count again.
+- The installer compares the module files with a SHA-256 list from the ZIP before it changes anything. This
+  catches a damaged download; it is not a signature.
+- Ask Google also understands SPIC, used when Play Integrity API Checker is missing or gives no answer. Run all
+  checks shows whether resetprop can clean up property traces (Magisk 31.0 or newer).
 - The dedicated SB keybox is picked in a folder browser instead of typing its path; XML files that hold
   a keybox are marked. Five golden explanatory notes are gone from the WebUI.
 - Run all checks now exposes requested/active/pending/running engine state, signed RKP boot/brand
@@ -61,6 +89,8 @@
   keybox-stability baseline. Shell-invisible ASK/TA and cross-API HMA results remain unknown.
 - Duplicate engine labels are hidden without removing their HTML IDs. The copied report contains
   explicit engine and RKP details; no package list or keybox fingerprint is exported.
+- The Device tab shows the KRILIKD FACTORY stack: installed parts, versions, states and conflicts. The
+  setup summary finds KriZygisk by its own id and no longer calls every `zygisksu` module Zygisk Next.
 
 ### Что сознательно не реализовано / не утверждается
 - Подписанные RKP/DER-сертификаты и поле `O=TEE` не редактируются: это сломало бы подпись издателя.

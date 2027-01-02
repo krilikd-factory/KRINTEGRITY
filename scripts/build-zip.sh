@@ -21,6 +21,16 @@ zip -r9 -X "$OUT" . \
      'README.md' 'README.ru.md' 'CHANGELOG.md' 'AGENTS.md' '.gitignore' '.gitattributes' \
      'banner.png' >/dev/null
 
+# The list of file hashes the installer checks (lib/verify_files.sh). Left out: META-INF is not
+# unpacked into the module, and root managers handle module.prop on their own.
+LIST="$(mktemp -d)"
+trap 'rm -rf "$LIST"' EXIT
+unzip -q "$OUT" -d "$LIST/tree"
+(cd "$LIST/tree" && find . -type f ! -path './META-INF/*' ! -path ./module.prop | sed 's|^\./||' |
+  LC_ALL=C sort | while IFS= read -r f; do sha256sum "$f"; done) > "$LIST/files.sha256"
+[ -s "$LIST/files.sha256" ] || { echo "! empty file list" >&2; exit 1; }
+(cd "$LIST" && zip -q -X "$OUT" files.sha256)
+
 echo "Built: $OUT"
 echo "Size:  $(du -h "$OUT" | cut -f1)"
 echo "--- contents (top) ---"

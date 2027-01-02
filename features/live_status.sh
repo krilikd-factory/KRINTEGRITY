@@ -16,11 +16,23 @@ _kb_is()  { grep -Eq "\"$1\"[[:space:]]*:[[:space:]]*true" "$KB" 2>/dev/null; }
 
 consecrated=false
 [ -f "$SPECTER_DIR/.consecrated" ] && consecrated=true
-engine=stopped; restarted=""
+engine=stopped; restarted=""; gave_up=""
+# Scheduler restarts in a row that did not help. A new boot and the rite start the count again.
+tries_file="$SPECTER_DIR/engine_restarts"
+max_tries=5
+boot_id=$(cat "$INTEGRITY_PROC/sys/kernel/random/boot_id" 2>/dev/null)
+tries=$(sed -n "s/^${boot_id:-none} \([0-9]\{1,3\}\)\$/\1/p" "$tries_file" 2>/dev/null)
+tries=${tries:-0}
 if [ "$consecrated" = true ]; then
   engine=$(integrity_engine_state)
-  if [ "$engine" = stopped ] && [ "${1:-}" = --watch ]; then
-    log_w "INTEGRITY" "Keystore engine is down, starting it again"
+  if [ "$engine" = running ]; then
+    [ "${1:-}" != --watch ] || rm -f "$tries_file"
+  elif [ "$engine" = stopped ] && [ "$tries" -ge "$max_tries" ]; then
+    gave_up=1
+  elif [ "$engine" = stopped ] && [ "${1:-}" = --watch ]; then
+    tries=$((tries + 1))
+    echo "${boot_id:-none} $tries" > "$tries_file"
+    log_w "INTEGRITY" "Keystore engine is down, starting it again ($tries of $max_tries)"
     sh "$MODDIR/engine_start.sh" >/dev/null 2>&1 || true
     engine=starting; restarted=1
   fi
@@ -50,6 +62,7 @@ fi
 # Hard faults, newest evidence first: each one breaks DEVICE/STRONG whatever Google said before.
 reason=""
 if [ "$consecrated" != true ]; then reason=await
+elif [ -n "$gave_up" ]; then reason=engine_unstable
 elif [ "$engine" = stopped ]; then reason=engine_down
 elif [ ! -f "$KSM_KEYBOX" ]; then reason=no_keybox
 elif _kb_is revoked; then reason=revoked

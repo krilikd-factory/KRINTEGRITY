@@ -6,7 +6,7 @@ set -eu
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SRC="$ROOT/diagnostics/integrity_tuner.sh"
 OUT="${1:-google_check_run.sh}"
-FUNCS="limit leave_app_group find_shell_uid as_shell view_nodes dump_views checker_on_top dump_layout inject dump_ui bounds_center node_center find_check icon_desc norm_desc
+FUNCS="limit leave_app_group find_shell_uid as_shell view_nodes dump_views checker_on_top dump_layout inject dump_ui bounds_center node_center spic spic_read spic_error find_check icon_desc norm_desc
 dialog_present dialog_code dismiss_dialog wake_unlock save_dump ensure_foreground px_capture px_classify
 pxv pi_read fg_pkg check_pi"
 {
