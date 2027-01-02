@@ -19,7 +19,7 @@ PAYLOAD='
   }
   MOCK_PROV="oneplus|green"; MOCK_CHAINS="tee|oneplus|green|aaa
 strongbox|oneplus|green|bbb"; check perfect oneplus 7
-  MOCK_PROV="oneplus|green"; MOCK_CHAINS="tee|oneplus|green|aaa"; check tee_only_green oneplus 7
+  MOCK_PROV="oneplus|green"; MOCK_CHAINS="tee|oneplus|green|aaa"; check tee_only_green oneplus 6
   MOCK_PROV="google|green"; MOCK_CHAINS="tee|google|green|xxx
 strongbox|google|green|xxx"; check green_mismatch_shared oneplus 4
   MOCK_PROV="oneplus|orange"; MOCK_CHAINS="tee|oneplus|orange|aaa
@@ -28,6 +28,10 @@ strongbox|oneplus|orange|bbb"; check orange_brand_distinct oneplus 3
   MOCK_PROV=""; MOCK_CHAINS=""; check no_metadata oneplus 0
   MOCK_PROV="oneplus|green"; MOCK_CHAINS="tee|oneplus|green|
 strongbox|oneplus|green|"; check unreadable_intermediates oneplus 6
+  MOCK_PROV="oneplus|green"; MOCK_CHAINS="tee|oneplus|green|
+strongbox|oneplus|green|bbb"; check tee_id_missing oneplus 6
+  MOCK_PROV="oneplus|green"; MOCK_CHAINS="tee|oneplus|green|aaa
+strongbox|oneplus|green|"; check strongbox_id_missing oneplus 6
   MOCK_PROV="google|orange"; MOCK_CHAINS="tee|google|orange|xxx
 strongbox|google|orange|xxx"; check worst oneplus 0
   rm -f "$f"

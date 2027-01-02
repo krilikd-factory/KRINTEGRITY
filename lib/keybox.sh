@@ -660,7 +660,7 @@ keybox_latest_for_provider() {
 # Ranks a DOWNLOADED keybox by how well its Google-signed RKP metadata matches a
 # legitimate device, printing "<score> <vb> <brandmatch> <distinct>". Score 0-7:
 #   +4 vb_state green, +2 donor brand == device manufacturer, +1 TEE and StrongBox
-# do not share one intermediate (a single chain counts as distinct). Higher is
+# intermediates were both read and differ (one chain proves nothing). Higher is
 # better; 7 is green + brand match + distinct. An unreadable field scores 0 for
 # that part - it never guesses. Reads only; used by the auto picker in keybox.sh.
 keybox_rkp_score() {
@@ -681,8 +681,8 @@ keybox_rkp_score() {
   if [ -n "$_krs_chains" ]; then
     _krs_tee=$(printf '%s\n' "$_krs_chains" | awk -F'|' '$1=="tee"{print $4; exit}')
     _krs_sb=$(printf '%s\n' "$_krs_chains" | awk -F'|' '$1=="strongbox"{print $4; exit}')
-    # Only a chain that was read earns the point: no data is not "distinct".
-    if [ -n "$_krs_tee$_krs_sb" ] && [ "$_krs_tee" != "$_krs_sb" ]; then
+    # Both must be known to be compared: a missing one is not "distinct".
+    if [ -n "$_krs_tee" ] && [ -n "$_krs_sb" ] && [ "$_krs_tee" != "$_krs_sb" ]; then
       _krs_distinct=1
     fi
   fi
